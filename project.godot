@@ -54,3 +54,14 @@ enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[shader_globals]
+
+wetness={
+"type": "float",
+"value": 0.0
+}
+night_glow={
+"type": "float",
+"value": 0.0
+}

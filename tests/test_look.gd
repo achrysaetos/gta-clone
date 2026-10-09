@@ -1,0 +1,110 @@
+extends RefCounted
+## Look: weather and night window lighting survive save/load, plus review shots
+## at noon, dusk, night and in rain (windowed runs with --shots).
+
+
+func _key(h: GameHarness, code: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await h.step(2)
+	ev = ev.duplicate()
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	await h.step(2)
+
+
+func test_rain_toggles_and_persists_across_save_load(h: GameHarness) -> void:
+	var weather: Weather = Game.entity("weather")
+	h.check(weather != null, "weather registers as a persistent entity")
+	h.check(not weather.raining, "a new world starts dry")
+	await _key(h, KEY_F7)
+	h.check(weather.raining, "the debug key starts rain")
+	await h.seconds(1.0)
+	h.check(weather.wet > 0.05 and weather.wet < 1.0, "streets soak gradually (wet %.2f)" % weather.wet)
+	SaveSystem.save("test_look")
+	await _key(h, KEY_F7)
+	h.check(not weather.raining, "the debug key stops rain")
+	await SaveSystem.load_slot("test_look")
+	await h.step(2)
+	weather = Game.entity("weather")
+	h.check(weather.raining, "rain restored from the save")
+	h.check_eq(weather.wet, 1.0, "loaded rain is already soaked")
+	weather.raining = false
+	SaveSystem.save("test_look")
+	weather.raining = true
+	await SaveSystem.load_slot("test_look")
+	await h.step(2)
+	h.check(not Game.entity("weather").raining, "dry weather restored from the save")
+	DirAccess.remove_absolute(SaveSystem.path_for("test_look"))
+
+
+func test_lit_windows_are_stable_across_save_load(h: GameHarness) -> void:
+	var before := _lit_windows(h)
+	h.check(before["panes"] > 100, "backdrop buildings expose window grids (%d panes)" % before["panes"])
+	var share: float = before["lit"].size() / float(before["panes"])
+	h.check(share > 0.25 and share < 0.6, "a share of panes is lit (%.2f)" % share)
+	SaveSystem.save("test_look")
+	await SaveSystem.load_slot("test_look")
+	await h.step(2)
+	var after := _lit_windows(h)
+	var moved: Array = after["lit"].filter(func(k): return not before["lit"].has(k))
+	h.check(after["lit"] == before["lit"], "the same %d panes are lit after save/load (%d differ)" % [before["lit"].size(), moved.size()])
+	DirAccess.remove_absolute(SaveSystem.path_for("test_look"))
+	await h.world.rebuild(4242)
+	h.check(_lit_windows(h)["lit"] != before["lit"], "another world seed lights other panes")
+
+
+## Every lit pane as "x,z:face:bay:floor", from each building's seed and grid.
+func _lit_windows(h: GameHarness) -> Dictionary:
+	var lit: Array[String] = []
+	var panes := 0
+	for mi: MeshInstance3D in h.world.find_children("*", "MeshInstance3D", true, false):
+		var s: int = mi.get_instance_shader_parameter("window_seed") if mi.get_instance_shader_parameter("window_seed") != null else 0
+		if s == 0:
+			continue
+		var grid: Vector4 = mi.get_instance_shader_parameter("window_grid")
+		var bays: Vector4 = mi.get_instance_shader_parameter("window_bays")
+		for face in 4:
+			for bay in int(bays.z if face < 2 else bays.w):
+				for fl in range(-1, int(grid.w)):
+					panes += 1
+					if Materials.window_lit(s, face, bay, fl):
+						lit.append("%d,%d:%d:%d:%d" % [mi.global_position.x, mi.global_position.z, face, bay, fl])
+	lit.sort()
+	return {"lit": lit, "panes": panes}
+
+
+func test_look_at_noon_dusk_night_and_rain(h: GameHarness) -> void:
+	h.world.camera.zoom = 26.0
+	h.player.global_position = Vector3(-4, 0.15, 7.5)
+	h.world.camera.snap()
+	await h.set_hour(12.5)
+	await h.seconds(0.5)
+	h.check(h.world.night_glow < 0.01, "windows dark at noon")
+	await h.shot("look_noon")
+	await h.set_hour(17.6)
+	await h.seconds(0.5)
+	await h.shot("look_dusk")
+	await h.set_hour(21.5)
+	await h.seconds(0.5)
+	h.check(h.world.night_glow > 0.99, "windows glow at night")
+	var sign: MeshInstance3D = h.world.find_child("CornerShop", true, false).get_node("Sign")
+	h.check(sign.material_override and sign.material_override.get_shader_parameter("sign_emits"), "shop sign uses the emissive palette")
+	await h.shot("look_night")
+	Game.entity("weather").raining = true
+	Game.entity("weather").wet = 1.0
+	await h.seconds(0.5)
+	await h.shot("look_night_rain")
+	await h.set_hour(12.5)
+	await h.seconds(0.5)
+	await h.shot("look_rain")
+	h.world.camera.zoom = 12.0
+	h.world.camera.snap()
+	await h.seconds(0.3)
+	await h.shot("look_rain_close")
+	Game.entity("weather").raining = false
+	Game.entity("weather").wet = 0.0
+	await h.seconds(0.3)
+	await h.shot("look_close")

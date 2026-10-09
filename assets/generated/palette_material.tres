@@ -1,6 +1,34 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://src/world/shaders/palette.gdshader" id="1_l4nfh"]
+[ext_resource type="Texture2D" path="res://assets/third_party/ambientcg/Bricks085/Bricks085_1K-JPG_Color.jpg" id="2_2sgon"]
+[ext_resource type="Texture2D" path="res://assets/third_party/ambientcg/Bricks085/Bricks085_1K-JPG_NormalGL.jpg" id="3_fx0w3"]
+[ext_resource type="Texture2D" path="res://assets/third_party/ambientcg/Concrete034/Concrete034_1K-JPG_Color.jpg" id="4_wqx7a"]
+[ext_resource type="Texture2D" path="res://assets/third_party/ambientcg/Concrete034/Concrete034_1K-JPG_NormalGL.jpg" id="5_ihhpp"]
+[ext_resource type="Texture2D" path="res://assets/third_party/ambientcg/Plaster001/Plaster001_1K-JPG_Color.jpg" id="6_3hm5b"]
+[ext_resource type="Texture2D" path="res://assets/third_party/ambientcg/Plaster001/Plaster001_1K-JPG_NormalGL.jpg" id="7_3m5nj"]
 
 [resource]
 resource_name = "Palette"
-vertex_color_use_as_albedo = true
-roughness = 0.8
+render_priority = 0
+shader = ExtResource("1_l4nfh")
+shader_parameter/brick_albedo = ExtResource("2_2sgon")
+shader_parameter/brick_normal = ExtResource("3_fx0w3")
+shader_parameter/plaster_albedo = ExtResource("6_3hm5b")
+shader_parameter/plaster_normal = ExtResource("7_3m5nj")
+shader_parameter/concrete_albedo = ExtResource("4_wqx7a")
+shader_parameter/concrete_normal = ExtResource("5_ihhpp")
+shader_parameter/brick_colors = PackedVector3Array(0.32314324, 0.102241725, 0.061246056, 0.19461781, 0.061246056, 0.039546225, -1, -1, -1, -1, -1, -1)
+shader_parameter/plaster_colors = PackedVector3Array(0.6724432, 0.61049557, 0.50888133, 0.58407843, 0.47353154, 0.32314324, -1, -1, -1, -1, -1, -1)
+shader_parameter/concrete_colors = PackedVector3Array(0.47932023, 0.43415362, 0.3613068, 0.2746773, 0.25015828, 0.20863685, 0.32314324, 0.29613826, 0.2541521, -1, -1, -1)
+shader_parameter/brick_avg = Vector3(0.20863685, 0.09530746, 0.064803265)
+shader_parameter/plaster_avg = Vector3(0.6724432, 0.64447975, 0.6239604)
+shader_parameter/concrete_avg = Vector3(0.46207705, 0.46207705, 0.46207705)
+shader_parameter/window_color = Vector3(0.043735027, 0.06847817, 0.09084171)
+shader_parameter/sign_color = Vector3(0.80695224, 0.47932023, 0.04231141)
+shader_parameter/brick_tile = 2.4
+shader_parameter/plaster_tile = 3.0
+shader_parameter/concrete_tile = 5.0
+shader_parameter/upper_share = 0.38
+shader_parameter/storefront_share = 0.8
+shader_parameter/sign_emits = false
