@@ -19,6 +19,8 @@ class AssetSpec:
     size: tuple | None = None       # expected visual bbox (x, y, z) in Blender axes, +-tol
     size_tol: float = 0.15
     notes: str = ""
+    bake: bool = False              # collapse palette materials into vertex colors + one "Palette" material
+    kept: tuple = ()                # baked assets: materials that must survive as their own surfaces
 
 
 SPECS = [
@@ -40,21 +42,21 @@ SPECS = [
                      "FloorCol-colonly", "WallFrontACol-colonly", "WallFrontBCol-colonly", "WallBackCol-colonly",
                      "WallLeftCol-colonly", "WallRightCol-colonly"),
               colliders=(6, 6), size=(10.6, 9.6, 4.86), size_tol=0.1,
-              notes="awning projects 1.0 m past the front wall; footprint centered"),
+              notes="awning projects 1.0 m past the front wall; footprint centered", bake=True, kept=("Glass",)),
     AssetSpec("door", buildings.door, tris=600, mats=3, nodes=("Door",), colliders=(1, 1),
               center_xy=False, size=(1.2, 0.14, 2.3), size_tol=0.1, notes="origin at hinge edge bottom"),
     AssetSpec("apartment_a", buildings.apartment_a, tris=6000, mats=12, nodes=("Building",),
-              colliders=(1, 1)),
+              colliders=(1, 1), bake=True),
     AssetSpec("apartment_b", buildings.apartment_b, tris=6000, mats=12, nodes=("Building",),
-              colliders=(1, 1), notes="fire escape on +X side"),
-    AssetSpec("office_c", buildings.office_c, tris=6000, mats=12, nodes=("Building",), colliders=(1, 1)),
+              colliders=(1, 1), notes="fire escape on +X side", bake=True),
+    AssetSpec("office_c", buildings.office_c, tris=6000, mats=12, nodes=("Building",), colliders=(1, 1), bake=True),
     # shop interior
     AssetSpec("shelf", interior.shelf, tris=1500, mats=7, nodes=("Shelf",), colliders=(1, 1),
-              size=(2.0, 0.5, 1.6), size_tol=0.1),
+              size=(2.0, 0.5, 1.6), size_tol=0.1, bake=True),
     AssetSpec("counter", interior.counter, tris=1500, mats=7, nodes=("Counter", "Register"),
-              colliders=(1, 1), size=(2.4, 0.7, 1.33), size_tol=0.1),
+              colliders=(1, 1), size=(2.4, 0.7, 1.33), size_tol=0.1, bake=True),
     AssetSpec("fridge", interior.fridge, tris=1500, mats=8, nodes=("Fridge", "FridgeGlass"),
-              colliders=(1, 1), size=(1.2, 0.84, 2.0), size_tol=0.1),
+              colliders=(1, 1), size=(1.2, 0.84, 2.0), size_tol=0.1, bake=True, kept=("Glass",)),
     # pickups
     AssetSpec("soda_can", interior.soda_can, tris=400, mats=3, nodes=("SodaCan",), colliders=(0, 0)),
     AssetSpec("chips_bag", interior.chips_bag, tris=400, mats=2, nodes=("ChipsBag",), colliders=(0, 0)),
@@ -63,26 +65,26 @@ SPECS = [
     AssetSpec("medkit", interior.medkit, tris=400, mats=3, nodes=("Medkit",), colliders=(0, 0)),
     # street props
     AssetSpec("lamp_post", props.lamp_post, tris=1500, mats=3, nodes=("LampPost",),
-              size=(0.4, 1.7, 4.5), size_tol=0.15, notes="origin at pole base; arm overhangs toward -Z"),
+              size=(0.4, 1.7, 4.5), size_tol=0.15, notes="origin at pole base; arm overhangs toward -Z", bake=True, kept=("LampGlow",)),
     AssetSpec("lamp_post_broken", props.lamp_post_broken, tris=1500, mats=3, nodes=("LampPostBroken",),
-              center_xy=False, notes="origin at stump base; pole lies toward Godot -Z"),
-    AssetSpec("hydrant", props.hydrant, tris=1500, mats=2, nodes=("Hydrant",)),
-    AssetSpec("hydrant_broken", props.hydrant_broken, tris=1500, mats=3, nodes=("HydrantBroken",)),
-    AssetSpec("trash_bin", props.trash_bin, tris=1500, mats=3, nodes=("TrashBin",)),
-    AssetSpec("bench", props.bench, tris=1500, mats=2, nodes=("Bench",), size=(1.8, 0.6, 0.86)),
+              center_xy=False, notes="origin at stump base; pole lies toward Godot -Z", bake=True),
+    AssetSpec("hydrant", props.hydrant, tris=1500, mats=2, nodes=("Hydrant",), bake=True),
+    AssetSpec("hydrant_broken", props.hydrant_broken, tris=1500, mats=3, nodes=("HydrantBroken",), bake=True),
+    AssetSpec("trash_bin", props.trash_bin, tris=1500, mats=3, nodes=("TrashBin",), bake=True),
+    AssetSpec("bench", props.bench, tris=1500, mats=2, nodes=("Bench",), size=(1.8, 0.6, 0.86), bake=True),
     AssetSpec("traffic_cone", props.traffic_cone, tris=1500, mats=3, nodes=("TrafficCone",),
-              size=(0.38, 0.38, 0.7)),
-    AssetSpec("street_tree", props.street_tree, tris=1500, mats=6, nodes=("StreetTree",)),
-    AssetSpec("dumpster", props.dumpster, tris=1500, mats=4, nodes=("Dumpster",)),
-    AssetSpec("newspaper_box", props.newspaper_box, tris=1500, mats=4, nodes=("NewspaperBox",)),
-    AssetSpec("barrier", props.barrier, tris=1500, mats=3, nodes=("Barrier",), size=(2.0, 0.6, 0.81)),
+              size=(0.38, 0.38, 0.7), bake=True),
+    AssetSpec("street_tree", props.street_tree, tris=1500, mats=6, nodes=("StreetTree",), bake=True),
+    AssetSpec("dumpster", props.dumpster, tris=1500, mats=4, nodes=("Dumpster",), bake=True),
+    AssetSpec("newspaper_box", props.newspaper_box, tris=1500, mats=4, nodes=("NewspaperBox",), bake=True, kept=("Glass",)),
+    AssetSpec("barrier", props.barrier, tris=1500, mats=3, nodes=("Barrier",), size=(2.0, 0.6, 0.81), bake=True),
     # ground kit
     AssetSpec("road_tile", ground.road_tile, tris=500, mats=3, nodes=("Road",), colliders=(1, 1),
-              size=(8, 8, 0.03), size_tol=0.05),
+              size=(8, 8, 0.03), size_tol=0.05, bake=True),
     AssetSpec("sidewalk_tile", ground.sidewalk_tile, tris=500, mats=2, nodes=("Sidewalk",),
-              colliders=(1, 1), size=(4, 4, 0.17), size_tol=0.05),
+              colliders=(1, 1), size=(4, 4, 0.17), size_tol=0.05, bake=True),
     AssetSpec("crosswalk_tile", ground.crosswalk_tile, tris=500, mats=2, nodes=("Crosswalk",),
-              colliders=(1, 1), size=(8, 8, 0.03), size_tol=0.05),
+              colliders=(1, 1), size=(8, 8, 0.03), size_tol=0.05, bake=True),
 ]
 
 BY_NAME = {s.name: s for s in SPECS}

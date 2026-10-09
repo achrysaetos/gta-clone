@@ -12,6 +12,7 @@
       "Trim"
     ],
     "colliders": 0,
+    "surfaces": 5,
     "bbox_min": [
       -1.02,
       -2.27,
@@ -40,6 +41,7 @@
       "Tire"
     ],
     "colliders": 0,
+    "surfaces": 3,
     "bbox_min": [
       -0.14,
       -0.36,
@@ -70,6 +72,7 @@
       "Skin"
     ],
     "colliders": 0,
+    "surfaces": 17,
     "bbox_min": [
       -0.284,
       -0.123,
@@ -98,6 +101,7 @@
       "Trim"
     ],
     "colliders": 0,
+    "surfaces": 3,
     "bbox_min": [
       -0.016,
       -0.05,
@@ -121,22 +125,11 @@
     "tris": 3088,
     "tri_budget": 6000,
     "materials": [
-      "AccentRed",
-      "Appliance",
-      "Brick",
-      "Concrete",
-      "ConcreteDark",
-      "DarkMetal",
-      "FloorTile",
       "Glass",
-      "Metal",
-      "Plaster",
-      "RoofMembrane",
-      "SignYellow",
-      "Teal",
-      "Trim"
+      "Palette"
     ],
     "colliders": 6,
+    "surfaces": 11,
     "bbox_min": [
       -5.31,
       -4.31,
@@ -165,6 +158,7 @@
       "Teal"
     ],
     "colliders": 1,
+    "surfaces": 3,
     "bbox_min": [
       0.0,
       -0.08,
@@ -188,20 +182,10 @@
     "tris": 3220,
     "tri_budget": 6000,
     "materials": [
-      "Appliance",
-      "Brick",
-      "Concrete",
-      "ConcreteDark",
-      "DarkMetal",
-      "Metal",
-      "PaintedMetal",
-      "RoofMembrane",
-      "Teal",
-      "Trim",
-      "WindowDark",
-      "Wood"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -6.15,
       -6.15,
@@ -225,19 +209,10 @@
     "tris": 3184,
     "tri_budget": 6000,
     "materials": [
-      "Appliance",
-      "BrickDark",
-      "CanvasMuted",
-      "Concrete",
-      "DarkMetal",
-      "Metal",
-      "PaintedMetal",
-      "RoofMembrane",
-      "Stucco",
-      "Trim",
-      "WindowDark"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -7.15,
       -6.15,
@@ -261,16 +236,10 @@
     "tris": 4240,
     "tri_budget": 6000,
     "materials": [
-      "Appliance",
-      "Concrete",
-      "ConcreteDark",
-      "Metal",
-      "RoofMembrane",
-      "Teal",
-      "Trim",
-      "WindowDark"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -8.0,
       -7.0,
@@ -294,15 +263,10 @@
     "tris": 1324,
     "tri_budget": 1500,
     "materials": [
-      "AccentRed",
-      "GoodsBlue",
-      "GoodsGreen",
-      "GoodsWhite",
-      "PaintedMetal",
-      "SignYellow",
-      "Trim"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -1.0,
       -0.25,
@@ -326,14 +290,10 @@
     "tris": 364,
     "tri_budget": 1500,
     "materials": [
-      "Appliance",
-      "ConcreteDark",
-      "GoodsGreen",
-      "Teal",
-      "Trim",
-      "Wood"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 2,
     "bbox_min": [
       -1.2,
       -0.35,
@@ -357,16 +317,11 @@
     "tris": 808,
     "tri_budget": 1500,
     "materials": [
-      "AccentRed",
-      "Appliance",
       "Glass",
-      "GoodsBlue",
-      "GoodsGreen",
-      "GoodsWhite",
-      "Metal",
-      "Trim"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 2,
     "bbox_min": [
       -0.6,
       -0.4,
@@ -395,6 +350,7 @@
       "Metal"
     ],
     "colliders": 0,
+    "surfaces": 3,
     "bbox_min": [
       -0.043,
       -0.043,
@@ -422,6 +378,7 @@
       "SignYellow"
     ],
     "colliders": 0,
+    "surfaces": 2,
     "bbox_min": [
       -0.14,
       -0.049,
@@ -449,6 +406,7 @@
       "PaperBand"
     ],
     "colliders": 0,
+    "surfaces": 2,
     "bbox_min": [
       -0.1,
       -0.1,
@@ -476,6 +434,7 @@
       "VelvetNavy"
     ],
     "colliders": 0,
+    "surfaces": 2,
     "bbox_min": [
       -0.071,
       -0.071,
@@ -504,6 +463,7 @@
       "Trim"
     ],
     "colliders": 0,
+    "surfaces": 3,
     "bbox_min": [
       -0.163,
       -0.118,
@@ -527,11 +487,11 @@
     "tris": 236,
     "tri_budget": 1500,
     "materials": [
-      "ConcreteDark",
-      "DarkMetal",
-      "LampGlow"
+      "LampGlow",
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 2,
     "bbox_min": [
       -0.2,
       -0.2,
@@ -555,11 +515,10 @@
     "tris": 220,
     "tri_budget": 1500,
     "materials": [
-      "ConcreteDark",
-      "DarkMetal",
-      "Trim"
+      "Palette"
     ],
     "colliders": 2,
+    "surfaces": 1,
     "bbox_min": [
       -0.636,
       -0.2,
@@ -583,10 +542,10 @@
     "tris": 540,
     "tri_budget": 1500,
     "materials": [
-      "HydrantRed",
-      "Metal"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -0.21,
       -0.2,
@@ -610,11 +569,10 @@
     "tris": 356,
     "tri_budget": 1500,
     "materials": [
-      "DarkMetal",
-      "HydrantRed",
-      "Metal"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -0.19,
       -0.2,
@@ -638,11 +596,10 @@
     "tris": 356,
     "tri_budget": 1500,
     "materials": [
-      "BinGreen",
-      "DarkMetal",
-      "Trim"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -0.32,
       -0.32,
@@ -666,10 +623,10 @@
     "tris": 748,
     "tri_budget": 1500,
     "materials": [
-      "DarkMetal",
-      "Wood"
+      "Palette"
     ],
     "colliders": 2,
+    "surfaces": 1,
     "bbox_min": [
       -0.9,
       -0.279,
@@ -693,11 +650,10 @@
     "tris": 132,
     "tri_budget": 1500,
     "materials": [
-      "ConeOrange",
-      "LaneWhite",
-      "Rubber"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -0.19,
       -0.19,
@@ -721,14 +677,10 @@
     "tris": 372,
     "tri_budget": 1500,
     "materials": [
-      "Bark",
-      "Concrete",
-      "DarkMetal",
-      "Foliage",
-      "FoliageDark",
-      "Soil"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -2.018,
       -1.563,
@@ -752,12 +704,10 @@
     "tris": 436,
     "tri_budget": 1500,
     "materials": [
-      "DarkMetal",
-      "DumpsterGreen",
-      "Rubber",
-      "SignYellow"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -1.03,
       -0.57,
@@ -781,12 +731,11 @@
     "tris": 232,
     "tri_budget": 1500,
     "materials": [
-      "DarkMetal",
       "Glass",
-      "Metal",
-      "NewsBlue"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 2,
     "bbox_min": [
       -0.25,
       -0.22,
@@ -810,11 +759,10 @@
     "tris": 140,
     "tri_budget": 1500,
     "materials": [
-      "Concrete",
-      "ConcreteDark",
-      "SignYellow"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -1.0,
       -0.31,
@@ -838,11 +786,10 @@
     "tris": 60,
     "tri_budget": 500,
     "materials": [
-      "Asphalt",
-      "LaneWhite",
-      "SignYellow"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -4.0,
       -4.0,
@@ -866,10 +813,10 @@
     "tris": 220,
     "tri_budget": 500,
     "materials": [
-      "Concrete",
-      "Pavement"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -2.0,
       -2.0,
@@ -893,10 +840,10 @@
     "tris": 144,
     "tri_budget": 500,
     "materials": [
-      "Asphalt",
-      "LaneWhite"
+      "Palette"
     ],
     "colliders": 1,
+    "surfaces": 1,
     "bbox_min": [
       -4.0,
       -4.0,

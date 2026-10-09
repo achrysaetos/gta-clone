@@ -26,7 +26,8 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 1.8 | Guard firefight fairness: guard shoots at 2+ stars, player can be WASTED and respawns; player can down the guard | done | new test: both outcomes reachable, respawn restores control |
 | 1.9 | Use corner_shop.glb and door.glb art instead of code boxes for the shop | done | commit 89be5e7, test_chain green |
 | 1.10 | Footsteps, ambient city bed, wanted stingers | done | test_audio |
-| 1.11 | Draw-call reduction: vertex-color palette for buildings and props in the Blender pipeline (surfaces = materials today, 8-12 per building) | todo, deferred | draw calls < 400 in test_perf; do after measuring 40 NPCs (2.2) |
+| 1.11 | Draw calls: palette-baked buildings and props (169 -> 78 surfaces in the kit) | done, partial | 1385 -> 812 measured; characters (17 surfaces x ~30) are the next lever (1.14) |
+| 1.14 | Character draw calls: bake character parts to vertex colors with per-NPC tint via instance uniforms | todo | draw calls < 400 in test_perf |
 | 1.12 | Occluder hiding also reveals NPCs engaged with the player (the guard is hidden behind the south office block during firefights) | done | test_showcase asserts a pursuing guard is visible; firefight shots show him |
 
 | 1.13 | Review leftovers: one kill counts as discharge + assault + murder so each witness takes three standing hits; NPC auto-close can shut the door on a player standing in it; damaging an owned car is no crime | done | a test per case |

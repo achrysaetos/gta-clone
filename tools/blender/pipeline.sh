@@ -16,5 +16,8 @@ log=$(mktemp)
 "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/blender/validate.py >"$log" || status=$?
 grep '^\[validate\]\|^  ' "$log"
 "$GODOT" --headless --path . --import
+# baked assets need the shared Palette material wired in via import settings, then a reimport
+python3 tools/blender/godot_import.py
+"$GODOT" --headless --path . --import
 "$GODOT" --path . tools/render_assets.tscn
 exit $status

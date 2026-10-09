@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 
+from lib.bake import bake_scene  # noqa: E402
 from lib.mesh import export_glb, reset_scene  # noqa: E402
 from registry import SPECS  # noqa: E402
 
@@ -28,6 +29,8 @@ def main():
         reset_scene()
         random.seed(spec.name)
         info = spec.build() or {}
+        if spec.bake:
+            bake_scene()
         export_glb(OUT / f"{spec.name}.glb")
         meta[spec.name] = info
         print(f"[build] {spec.name}")

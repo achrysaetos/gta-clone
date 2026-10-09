@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 
+from lib.bake import PALETTE_MAT, is_kept  # noqa: E402
 from lib.palette import PALETTE  # noqa: E402
 from registry import SPECS  # noqa: E402
 
@@ -67,9 +68,21 @@ def check(spec):
         errors.append(f"triangles {tris} > budget {spec.tris}")
     if len(mats) > spec.mats:
         errors.append(f"materials {len(mats)} > {spec.mats}")
-    unknown = sorted(m for m in mats if m not in PALETTE)
+    unknown = sorted(m for m in mats if m not in PALETTE and m != PALETTE_MAT)
     if unknown:
         errors.append(f"materials not in shared palette: {unknown}")
+    surfaces = {o.name: [m.name for m in o.data.materials if m] for o in visual}
+    for name, ms in surfaces.items():
+        if spec.bake:
+            loose = [m for m in ms if m != PALETTE_MAT and not is_kept(m)]
+            if loose or ms.count(PALETTE_MAT) > 1:
+                errors.append(f"{name}: baked mesh must be 1 Palette surface + Glass/emissive, got {ms}")
+            if PALETTE_MAT in ms and not bpy.data.objects[name].data.color_attributes:
+                errors.append(f"{name}: Palette surface without vertex colors")
+        elif PALETTE_MAT in ms:
+            errors.append(f"{name}: Palette material on an unbaked asset")
+    if spec.bake and mats - {PALETTE_MAT} != set(spec.kept):
+        errors.append(f"kept materials {sorted(mats - {PALETTE_MAT})} != expected {sorted(spec.kept)}")
     if not (spec.colliders[0] <= len(cols) <= spec.colliders[1]):
         errors.append(f"collider count {len(cols)} not in {spec.colliders}")
     for c in cols:
@@ -103,6 +116,7 @@ def check(spec):
     return {
         "ok": not errors, "errors": errors, "tris": tris, "tri_budget": spec.tris,
         "materials": sorted(mats), "colliders": len(cols),
+        "surfaces": sum(len(v) for v in surfaces.values()),
         "bbox_min": [round(c, 3) for c in lo], "bbox_max": [round(c, 3) for c in hi],
         "size": [round(c, 3) for c in size], "notes": spec.notes,
     }
@@ -114,7 +128,8 @@ def main():
     failed = [n for n, r in report.items() if not r["ok"]]
     for n, r in report.items():
         status = "OK  " if r["ok"] else "FAIL"
-        print(f"[validate] {status} {n:22s} tris={r.get('tris', '-'):>5} size={r.get('size')}")
+        print(f"[validate] {status} {n:22s} tris={r.get('tris', '-'):>5} surf={r.get('surfaces', '-'):>3} "
+              f"size={r.get('size')}")
         for e in r["errors"]:
             print(f"           - {e}")
     print(f"[validate] {len(report) - len(failed)}/{len(report)} passed")
