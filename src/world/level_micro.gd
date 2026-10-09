@@ -126,6 +126,13 @@ static func data() -> Dictionary:
 			{"id": "car_traffic_4", "model": "hatch", "lane": "south_entry>south_in", "at": 75.0, "paint": Color("b5652b"), "owner": "civilian",
 				"driver": {"id": "npc_driver_4", "name": "Kofi", "palette": {"skin": Color("6e4630"), "shirt": Color("e0c34a"), "pants": Color("2e3a4c"), "shoes": Color("eeeeee"), "hair": Color("111111")}}},
 		],
+		## Patrol cars: each comes out once the wanted level reaches `stars`.
+		"police": [
+			{"id": "car_police_1", "stars": 2, "paint": Color("1d2333"),
+				"officer": {"id": "npc_officer_1", "name": "Officer Reyes", "palette": {"skin": Color("b98563"), "shirt": Color("2b3a55"), "pants": Color("1d2333"), "shoes": Color("111111"), "hair": Color("1a1310")}}},
+			{"id": "car_police_2", "stars": 3, "paint": Color("1d2333"),
+				"officer": {"id": "npc_officer_2", "name": "Officer Park", "palette": {"skin": Color("e0b48f"), "shirt": Color("2b3a55"), "pants": Color("1d2333"), "shoes": Color("111111"), "hair": Color("3b2416")}}},
+		],
 		"player": {"pos": Vector3(-6.5, CURB, -6.5), "rot": PI, "money": 20, "armed": true},
 		"lots": [
 			{"kind": "parking", "rect": Rect2(10, -46, 15, 16)},

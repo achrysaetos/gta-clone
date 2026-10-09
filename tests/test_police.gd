@@ -1,0 +1,154 @@
+extends RefCounted
+## Police (backlog 2.4): patrol cars answer a 2-star wanted level, chase the
+## player's car, stand down when the player gets away, and survive save/load.
+
+
+func _unit(i: int) -> PoliceDriver:
+	return Game.entity("npc_officer_%d" % i).get_node("Police")
+
+
+## The street's foot guard would shoot the car to pieces at 2 stars; these
+## tests are about the patrol car, so he is sent off the map.
+func _into_car(h: GameHarness) -> Car:
+	var guard: Humanoid = Game.entity("npc_guard")
+	guard.global_position = Vector3(140, 0.12, 140)
+	var car: Car = Game.entity("car_player")
+	h.player.global_position = car.exit_position()
+	await h.step(2)
+	await h.tap("interact")
+	h.check(h.player.vehicle == car, "player is in the car")
+	return car
+
+
+## Waits until the unit's car is within `radius` of the player. Returns seconds taken, or -1.
+func _await_arrival(h: GameHarness, unit: PoliceDriver, radius: float, timeout: float) -> float:
+	var t0 := Game.sim_time
+	for i in int(timeout * 60):
+		await h.step()
+		if unit.car.global_position.distance_to(h.player.global_position) < radius:
+			return Game.sim_time - t0
+	h.note("unit at %s mode %d, player at %s" % [str(unit.car.global_position), unit.mode, str(h.player.global_position)])
+	return -1.0
+
+
+func test_patrol_car_answers_two_stars_and_chases(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	var p2 := _unit(2)
+	h.check(not p1.car.visible and not p2.car.visible, "patrol cars wait off the map")
+	var car := await _into_car(h)
+	h.make_wanted(2)
+	await h.step(2)
+	h.check_eq(p1.mode, PoliceDriver.Mode.RESPOND, "2 stars sends the first unit")
+	h.check_eq(p2.mode, PoliceDriver.Mode.PARKED, "the 3-star unit stays parked")
+	h.check(p1.car.visible and p1.car.global_position.distance_to(h.player.global_position) > PoliceDriver.MIN_ENTRY_DISTANCE, "it enters at the map edge, out of sight")
+	var sirens := false
+	for i in 30:
+		await h.step()
+		sirens = sirens or p1.car.siren_lit()
+	h.check(sirens and p1.car.siren_sounding(), "light bar flashes and the siren wails")
+	var arrived := await _await_arrival(h, p1, 35.0, 30.0)
+	h.note("patrol car came within 35 m in %.1f s" % arrived)
+	h.check(arrived > 0.0 and arrived < 25.0, "a patrol car arrives within 25 s")
+	if arrived < 0.0:
+		return
+	h.world.camera.zoom = 26.0
+	await h.shot("police_01_arrival")
+	var from := car.global_position
+	var ok := await h.drive_route([Vector3(60.0, 0, LevelMicro.LANE), Vector3(130.0, 0, LevelMicro.LANE)], 25.0, 6.0, 18.0)
+	h.check(ok, "the player drove off east")
+	var gap := p1.car.global_position.distance_to(car.global_position)
+	h.note("gap after a %.0f m getaway: %.1f m (wanted %d)" % [car.global_position.distance_to(from), gap, h.world.law.wanted])
+	h.check(gap < 40.0, "the patrol car keeps up with the fleeing car (%.1f m behind)" % gap)
+	h.check(h.world.law.wanted >= 2, "still wanted while the police have eyes on")
+	h.check(p1.car.health > 0.0, "the patrol car survived the chase")
+	await h.shot("police_02_chase")
+
+
+func test_losing_the_police_clears_wanted_and_they_leave(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	await _into_car(h)
+	h.make_wanted(2)
+	var arrived := await _await_arrival(h, p1, 40.0, 30.0)
+	h.check(arrived > 0.0, "patrol car came")
+	h.player.exit_vehicle()
+	h.player.global_position = Vector3(-30, 0.12, -33)
+	var t0 := Game.sim_time
+	for i in 40 * 60:
+		await h.step()
+		if h.world.law.wanted == 0:
+			break
+	var cleared := Game.sim_time - t0
+	h.note("wanted cleared %.1f s after the player slipped away" % cleared)
+	h.check_eq(h.world.law.wanted, 0, "out of sight long enough, the wanted level drops")
+	h.check(cleared < 25.0, "within Law's search time plus late witness reports (%.1f s)" % cleared)
+	await h.step(2)
+	h.check_eq(p1.mode, PoliceDriver.Mode.RETURN, "the unit heads off")
+	h.check(not p1.car.siren_lit(), "siren off")
+	for i in 40 * 60:
+		await h.step()
+		if p1.mode == PoliceDriver.Mode.PARKED:
+			break
+	if not h.check_eq(p1.mode, PoliceDriver.Mode.PARKED, "and parks off the map again"):
+		h.note("unit at %s v%.1f throttle %.2f steer %.2f seated %s route %s; officer at %s state %d routine %s move %s dead %s" % [str(p1.car.global_position), p1.car.forward_speed(), p1.car.throttle, p1.car.steer, p1.body.vehicle != null, str(p1._route), str(p1.body.global_position), p1.brain().state, str(p1.brain().routine), str(p1.body.move_dir), p1.body.dead])
+	h.check(not p1.car.visible, "out of the world")
+
+
+func test_officer_gets_out_at_a_stopped_car(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	await _into_car(h)
+	h.make_wanted(2)
+	var arrived := await _await_arrival(h, p1, 12.0, 35.0)
+	h.check(arrived > 0.0, "patrol car pulled up")
+	for i in 5 * 60:
+		await h.step()
+		if p1.body.vehicle == null:
+			break
+	h.check(p1.body.vehicle == null and p1.mode == PoliceDriver.Mode.ON_FOOT, "the officer gets out beside a suspect who stays put")
+	await h.step(30)
+	h.check(p1.brain().engaged(), "and goes after the suspect on foot")
+	await h.shot("police_03_dismount")
+	h.world.law.clear()
+	for i in 30 * 60:
+		await h.step()
+		if p1.mode == PoliceDriver.Mode.PARKED:
+			break
+	h.check(p1.body.vehicle == p1.car, "with the call cleared the officer walks back and gets in")
+	if not h.check_eq(p1.mode, PoliceDriver.Mode.PARKED, "and the unit drives off the map"):
+		h.note("unit at %s v%.1f throttle %.2f steer %.2f hb %s route %s" % [str(p1.car.global_position), p1.car.forward_speed(), p1.car.throttle, p1.car.steer, p1.car.handbrake, str(p1._route)])
+
+
+func test_police_survive_save_and_load(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	await _into_car(h)
+	h.make_wanted(2)
+	await h.seconds(3.0)
+	var at := p1.car.global_position
+	SaveSystem.save("test_police")
+	await SaveSystem.load_slot("test_police")
+	p1 = _unit(1)
+	await h.step(2)
+	h.check_eq(p1.mode, PoliceDriver.Mode.RESPOND, "the responding unit is still responding")
+	h.check(p1.car.visible and p1.car.global_position.distance_to(at) < 1.0, "where it was")
+	h.check(p1.body.vehicle == p1.car, "with its officer at the wheel")
+	h.check(not _unit(2).car.visible, "the parked unit is still parked")
+	var arrived := await _await_arrival(h, p1, 22.0, 30.0)
+	h.check(arrived > 0.0, "and it still reaches the player")
+
+
+
+func test_three_stars_brings_a_second_car_that_rams(h: GameHarness) -> void:
+	var car := await _into_car(h)
+	h.make_wanted(3)
+	await h.step(2)
+	h.check(_unit(1).mode == PoliceDriver.Mode.RESPOND and _unit(2).mode == PoliceDriver.Mode.RESPOND, "3 stars sends both units")
+	var rammed := false
+	for i in 40 * 60:
+		await h.step()
+		for k in [1, 2]:
+			if car in _unit(k).car.get_colliding_bodies():
+				rammed = true
+		if rammed:
+			break
+	h.check(rammed, "a patrol car rams the suspect's car at 3 stars")
+	await h.step(20)
+	await h.shot("police_04_ram")

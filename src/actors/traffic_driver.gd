@@ -28,6 +28,11 @@ const BAIL_NOISE_RANGE := 10.0
 const STUCK_PANIC_BAIL := 1.5
 const PORTAL_CLEARANCE := 10.0
 const PORTAL_PLAYER_RANGE := 40.0
+## A siren this close behind makes the driver pull toward the curb and stop
+## until it has gone past.
+const SIREN_RANGE := 35.0
+const YIELD_OFFSET := 2.0
+const YIELD_HOLD := 2.5
 
 @export var persist_id := ""
 
@@ -51,6 +56,7 @@ var _frame := 0
 var _hold := 0.0
 var _stuck := 0.0
 var _probe_shape := BoxShape3D.new()
+var _yield_until := -1.0
 
 
 func setup(p_graph: LaneGraph, p_car: Car, p_edge: int, seed_value: int) -> void:
@@ -93,6 +99,10 @@ func _physics_process(delta: float) -> void:
 		obstacle = _probe()
 	var v := car.forward_speed()
 	var want := _target_speed(v, delta)
+	if _frame % PROBE_EVERY == 0 and _siren_behind():
+		_yield_until = Game.sim_time + YIELD_HOLD
+	if yielding():
+		want = minf(want, sqrt(2.0 * HARD_DECEL * 3.0) if v > 3.0 else 0.0)
 	if panicking() and want < 0.5 and v < 1.0:
 		_stuck += delta
 		if _stuck > STUCK_PANIC_BAIL:
@@ -102,6 +112,21 @@ func _physics_process(delta: float) -> void:
 		_stuck = 0.0
 	_steer(v)
 	_throttle(want, v)
+
+
+func yielding() -> bool:
+	return Game.sim_time < _yield_until and not panicking()
+
+
+func _siren_behind() -> bool:
+	var fwd := -car.global_basis.z
+	for c in get_tree().get_nodes_in_group("car"):
+		if c == car or not c.siren or not c.visible:
+			continue
+		var rel: Vector3 = c.global_position - car.global_position
+		if rel.length() < SIREN_RANGE and rel.dot(fwd) < 0.0 and (-c.global_basis.z).dot(fwd) > 0.5:
+			return true
+	return false
 
 
 func _advance() -> void:
@@ -293,7 +318,11 @@ func _red_crossing_ahead(reach: float) -> float:
 func _steer(v: float) -> void:
 	var rear := car.global_position + car.global_basis.z * WHEELBASE / 2.0
 	var look := clampf(3.0 + 0.35 * absf(v), 4.0, 9.0)
-	var to := _route_point(s + look) - rear
+	var aim := _route_point(s + look)
+	if yielding():
+		var dir := _route_point(s + look + 0.5) - aim
+		aim += dir.normalized().cross(Vector3.UP) * YIELD_OFFSET
+	var to := aim - rear
 	to.y = 0.0
 	var fwd := -car.global_basis.z
 	fwd.y = 0.0
