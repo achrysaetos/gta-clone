@@ -132,3 +132,18 @@ func test_shooting_an_owned_car_is_a_crime(h: GameHarness) -> void:
 	crimes.clear()
 	Game.entity("car_player").take_damage(34.0, h.player, car.global_position, Vector3.FORWARD)
 	h.check(crimes.is_empty(), "damaging your own car is not")
+
+
+func test_idle_npc_keeps_its_facing(h: GameHarness) -> void:
+	await h.set_hour(4.0)
+	var ped: Humanoid = Game.entity("npc_ped_2")
+	(ped.get_node("Brain") as NpcBrain).routine = []
+	ped.global_position = Vector3(2, 0.15, 7.5)
+	ped.velocity = Vector3.ZERO
+	ped.rotation.y = PI / 2
+	var yaws := []
+	for i in 10:
+		await h.step()
+		yaws.append(snappedf(ped.rotation.y, 0.01))
+	h.note("yaw per frame: %s, velocity %s" % [str(yaws), str(ped.velocity)])
+	h.check(absf(angle_difference(ped.rotation.y, PI / 2)) < 0.05, "an idle NPC does not turn on its own")

@@ -281,6 +281,7 @@ func settle_into_schedule() -> void:
 	var place: Dictionary = places.get(row["place"], {})
 	if place.has("pos"):
 		body.global_position = place["pos"]
+		body.velocity = Vector3.ZERO
 	body.set_inside(place.get("inside", false))
 	_inside_place = row["place"] if body.inside else ""
 	_enter(State.ROUTINE)
