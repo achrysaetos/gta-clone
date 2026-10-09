@@ -21,7 +21,7 @@ const SHOP := Rect2(-15.5, -17.5, 10, 8)
 
 ## Ground surface colors by lot kind (WorldBuilder._surfaces). Lots of other
 ## kinds (parking, plaza) only keep the filler city out.
-const SURFACES := {"paving": "c4bcae", "grass": "6f8a4a", "path": "d2c8b4", "alley": "55575b"}
+const SURFACES := {"paving": "c4bcae", "grass": "6f8a4a", "path": "d2c8b4", "alley": "55575b", "parking": "44464a", "stripe": "d9d2bf"}
 
 
 static func data() -> Dictionary:
@@ -171,6 +171,10 @@ static func data() -> Dictionary:
 			{"kind": "picnic_table", "pos": Vector3(-30.0, 0, -40.2), "rot": 0.3},
 			{"kind": "picnic_table", "pos": Vector3(-1.5, 0, -39.5), "rot": -0.2},
 			{"kind": "picnic_table", "pos": Vector3(-24.5, 0, -35.3), "rot": 1.2},
+			{"kind": "picnic_table", "pos": Vector3(-36.5, 0, -29.0), "rot": 0.5},
+			{"kind": "park_tree", "pos": Vector3(-40.0, 0, -31.0), "rot": 0.9},
+			{"kind": "park_tree", "pos": Vector3(-32.0, 0, -31.5), "rot": 2.1},
+			{"kind": "park_tree", "pos": Vector3(-27.0, 0, -29.5), "rot": 0.3},
 			# alley: service yard behind the shop and diner, the lane behind the office
 			{"kind": "dumpster", "pos": Vector3(-9.6, 0, -20.85), "rot": 0.0},
 			{"kind": "dumpster", "pos": Vector3(7.5, 0, -29.6), "rot": 0.0},
@@ -289,7 +293,8 @@ static func data() -> Dictionary:
 			{"kind": "paving", "rect": Rect2(40, -13.3, 16, 4.3)},
 			{"kind": "paving", "rect": Rect2(40, 9, 16, 5)},
 			{"kind": "paving", "rect": Rect2(-46, -21.5, 22.15, 8.2)},
-			{"kind": "paving", "rect": Rect2(-42, -34, 18.15, 12.5)},
+			{"kind": "grass", "rect": Rect2(-42, -34, 18.15, 12.5)},
+			{"kind": "parking", "rect": Rect2(41, -44, 13, 16)},
 			{"kind": "grass", "rect": Rect2(-42, -42, 52, 8), "layer": 1},
 			{"kind": "grass", "rect": Rect2(-23.85, -34, 17.35, 12.5), "layer": 1},
 			{"kind": "path", "rect": Rect2(-23.85, -28.5, 17.35, 2), "layer": 2},

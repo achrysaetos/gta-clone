@@ -74,9 +74,11 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		_furnish(contents[f["in"]], f)
 	for b in data["buildings"]:
 		_backdrop(nav, b, rng)
-	for lot in data["lots"]:
-		_lot(nav, lot)
-	_filler(nav, data["buildings"], claimed, rng)
+		var fp: Array = AssetMeta.get_asset(b["kind"]).get("footprint", [b["size"].x, b["size"].z])
+		_corner_posts(nav, b["pos"], Vector2(fp[0], fp[1]) / 2, b["rot"])
+	_corner_posts(nav, Vector3(LevelMicro.SHOP.get_center().x, 0, LevelMicro.SHOP.get_center().y), LevelMicro.SHOP.size / 2, 0.0)
+	var filled := _filler(nav, data["buildings"], claimed, rng)
+	_frontage(nav, data["buildings"], claimed + filled, rng.seed)
 	_surfaces(nav, data["lots"])
 	_decor_batched(nav, data["decor"].filter(func(d): return not d.get("wall", false)))
 	for d in data["decor"].filter(func(d): return d.get("wall", false)):
@@ -258,7 +260,8 @@ static func _backdrop(nav: Node, b: Dictionary, rng: RandomNumberGenerator) -> v
 
 ## Rings the playable blocks with backdrop buildings so the city reads as
 ## continuing past the edge. Cells overlapping roads or authored buildings stay empty.
-static func _filler(nav: Node, authored: Array, lots: Array, rng: RandomNumberGenerator) -> void:
+static func _filler(nav: Node, authored: Array, lots: Array, rng: RandomNumberGenerator) -> Array:
+	var placed := []
 	var cell := 18.0
 	var rz := LevelMicro.ROAD_Z
 	var cx := LevelMicro.CROSS_X
@@ -280,21 +283,10 @@ static func _filler(nav: Node, authored: Array, lots: Array, rng: RandomNumberGe
 			if not on_road and not clash and rng.randf() < 0.85:
 				var size := Vector3(rng.randf_range(12, 15), rng.randf_range(9, 20), rng.randf_range(12, 15))
 				_backdrop(nav, {"kind": kinds[rng.randi() % kinds.size()], "pos": Vector3(x, 0, z), "rot": rng.randi_range(0, 3) * PI / 2, "size": size}, rng)
+				placed.append({"kind": "filler", "rect": rect})
 			z += cell
 		x += cell
-
-
-static func _lot(nav: Node, lot: Dictionary) -> void:
-	var r: Rect2 = lot["rect"]
-	if lot["kind"] != "parking":
-		return
-	quad(nav, Vector3(r.get_center().x, 0.006, r.get_center().y), r.size, mat("44464a", 0.9))
-	var line := mat("d9d2bf", 0.6)
-	var x := r.position.x + 1.0
-	while x <= r.end.x - 1.0:
-		quad(nav, Vector3(x, 0.012, r.position.y + 3.0), Vector2(0.12, 5.0), line)
-		quad(nav, Vector3(x, 0.012, r.end.y - 3.0), Vector2(0.12, 5.0), line)
-		x += 2.6
+	return placed
 
 
 ## Static dressing, batched: every instance of a kind draws through one
@@ -353,6 +345,15 @@ static func _mount(nav: Node3D, buildings: Array, d: Dictionary) -> void:
 	parent.add_child(node)
 
 
+## Round posts on the outer corners of a footprint, so walkers rounding a
+## building slide off the corner instead of jamming on it.
+static func _corner_posts(nav: Node3D, center: Vector3, half: Vector2, rot: float) -> void:
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var corner := center + Basis(Vector3.UP, rot) * Vector3(sx * half.x, 0, sz * half.y)
+			Building.post(nav, corner + Vector3.UP * 2.0, 4.0, 0.2)
+
+
 static func _relative_to(root: Node3D, n: Node3D) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	while n != root:
@@ -363,6 +364,34 @@ static func _relative_to(root: Node3D, n: Node3D) -> Transform3D:
 
 ## Ground surfaces (paving, grass, paths, alley asphalt) from lot rows, all in
 ## one vertex-colored mesh so the whole set costs a single draw call.
+## The 18 m filler grid skips every cell that touches the main street's
+## sidewalks, which leaves a 14 m strip beside them empty past the authored
+## blocks. Frontage fills it with apartments facing the street, from its own
+## generator so the population drawn after the build stays the same.
+static func _frontage(nav: Node, authored: Array, claimed: Array, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value ^ 0x5eed
+	var kinds := ["apartment_a", "apartment_b"]
+	var ext := LevelMicro.EXTENT
+	var outer := LevelMicro.OUTER
+	var setback := LevelMicro.ROAD_Z.y + LevelMicro.SIDEWALK + 1.0 + 7.0
+	var x := outer.position.x + 8.0
+	while x < outer.end.x:
+		if x < ext.position.x - 7.0 or x > ext.end.x + 7.0:
+			for side in [-1.0, 1.0]:
+				var p := Vector3(x, 0, side * setback)
+				var rect := Rect2(p.x - 7, p.z - 7, 14, 14)
+				var clash := false
+				for lot in claimed:
+					clash = clash or rect.intersects(lot["rect"])
+				for bld in authored:
+					var bs: Vector3 = bld["size"]
+					clash = clash or rect.intersects(Rect2(bld["pos"].x - bs.x / 2, bld["pos"].z - bs.z / 2, bs.x, bs.z))
+				if not clash:
+					_backdrop(nav, {"kind": kinds[rng.randi() % kinds.size()], "pos": p, "rot": 0.0 if side > 0 else PI, "size": Vector3(14, 12, 14)}, rng)
+		x += 16.0
+
+
 static func _surfaces(nav: Node3D, lots: Array) -> void:
 	var boxes := []
 	for lot in lots:
@@ -370,8 +399,15 @@ static func _surfaces(nav: Node3D, lots: Array) -> void:
 		if color == null:
 			continue
 		var r: Rect2 = lot["rect"]
-		var y: float = lot.get("y", 0.0)
-		boxes.append([Vector3(r.get_center().x, y + 0.004 + lot.get("layer", 0) * 0.002, r.get_center().y), Vector3(r.size.x, 0.004, r.size.y), Color(color).srgb_to_linear()])
+		var y: float = 0.004 + lot.get("layer", 0) * 0.002
+		boxes.append([Vector3(r.get_center().x, y, r.get_center().y), Vector3(r.size.x, 0.004, r.size.y), Color(color).srgb_to_linear()])
+		if lot["kind"] == "parking":
+			var stripe := Color(LevelMicro.SURFACES["stripe"]).srgb_to_linear()
+			var x := r.position.x + 1.0
+			while x <= r.end.x - 1.0:
+				for z in [r.position.y + 3.0, r.end.y - 3.0]:
+					boxes.append([Vector3(x, y + 0.004, z), Vector3(0.12, 0.004, 5.0), stripe])
+				x += 2.6
 	if not boxes.is_empty():
 		var mi := Building.boxes_mesh(nav, "Surfaces", boxes)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -134,11 +134,12 @@ static func shell(row: Dictionary) -> Node3D:
 	front.append([Vector3(door, door_top + 0.04, fz - 0.06), Vector3(DOOR_GAP + 0.16, 0.08, 0.14), trim])
 	# A stoop bridges the strip between the facade and the sidewalk, so the
 	# doorway has no pit for walkers to catch on.
-	# Round jamb corners: a walker steering almost straight into a square
-	# corner stops dead (below the body's minimum slide angle); a post deflects it.
 	for jx in [door - DOOR_GAP / 2, door + DOOR_GAP / 2]:
 		for jz in [-d / 2, -d / 2 + WALL]:
-			_post(root, Vector3(jx, h / 2, jz), h)
+			post(root, Vector3(jx, h / 2, jz), h)
+	for cx in [-w / 2, w / 2]:
+		for cz in [-d / 2, d / 2]:
+			post(root, Vector3(cx, h / 2, cz), h, 0.2)
 	var stoop := Vector3(DOOR_GAP + 1.2, 0.1, STOOP)
 	boxes_mesh(root, "Stoop", [[Vector3(door, 0.05, -d / 2 - STOOP / 2), stoop, _lin("cfc8ba")]])
 	WorldBuilder.solid(root, Vector3(door, 0.05, -d / 2 - STOOP / 2), stoop, null, false)
@@ -221,13 +222,15 @@ static func _trim(boxes: Array, c: Vector3, size: Vector3, out: Vector3, trim: C
 	boxes.append([Vector3(c.x, 0.2, c.z) + out * 0.02, Vector3(size.x, 0.4, size.z) + out.abs() * 0.04, base])
 
 
-static func _post(parent: Node3D, center: Vector3, height: float) -> void:
+## A round collision post: a walker steering almost straight into a square
+## corner stops dead (below the body's minimum slide angle); a post deflects it.
+static func post(parent: Node3D, center: Vector3, height: float, radius := 0.12) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
-	cyl.radius = 0.12
+	cyl.radius = radius
 	cyl.height = height
 	shape.shape = cyl
 	body.add_child(shape)
