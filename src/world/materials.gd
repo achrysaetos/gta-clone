@@ -6,6 +6,7 @@ class_name Materials
 const TEX := "res://assets/third_party/ambientcg/"
 const PALETTE_SHADER := preload("res://src/world/shaders/palette.gdshader")
 const GROUND_SHADER := preload("res://src/world/shaders/ground.gdshader")
+const PALETTE_PATH := "res://assets/generated/palette_material.tres"
 
 ## tex: ambientCG id. tile: meters per repeat. tint multiplies the photo color.
 ## normal: normal-map strength. paint: marking color drawn over the texture. joints: paving joint spacing.
@@ -73,9 +74,6 @@ static func noise() -> NoiseTexture2D:
 		_noise.generate_mipmaps = true
 		_noise.noise = fn
 	return _noise
-
-
-const PALETTE_PATH := "res://assets/generated/palette_material.tres"
 
 
 ## The shared material every baked GLB imports; `sign` is a copy whose
@@ -149,6 +147,6 @@ static func window_lit(seed_value: int, face: int, bay: int, floor_: int) -> boo
 
 
 static func _pcg(v: int) -> int:
-	var state := (v * 747796405 + 2891336453) & 0xffffffff
+	var state := ((v & 0xffffffff) * 747796405 + 2891336453) & 0xffffffff
 	var word := (((state >> ((state >> 28) + 4)) ^ state) * 277803737) & 0xffffffff
 	return ((word >> 22) ^ word) & 0xffffffff

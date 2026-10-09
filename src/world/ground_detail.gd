@@ -11,7 +11,8 @@ const REACH := 70.0
 static var _stain: Texture2D
 
 
-## kind: rows of what to scatter. count is per 100 m of road.
+## every: spacing along a road (m). per_100m: count per 100 m of road.
+## size: decal footprint (m), length along the road first.
 const KINDS := {
 	"manhole": {"every": 22.0, "size": Vector2(0.9, 0.9)},
 	"damage": {"per_100m": 7.0, "size": Vector2(4.0, 1.2)},
@@ -21,7 +22,7 @@ const KINDS := {
 }
 
 
-static func scatter(parent: Node3D, data: Dictionary, seed_value: int) -> Node3D:
+static func scatter(parent: Node3D, data: Dictionary, seed_value: int) -> void:
 	var root := Node3D.new()
 	root.name = "GroundDetail"
 	parent.add_child(root)
@@ -30,7 +31,7 @@ static func scatter(parent: Node3D, data: Dictionary, seed_value: int) -> Node3D
 	var rz := LevelMicro.ROAD_Z
 	var cx := LevelMicro.CROSS_X
 	var mid_x := (cx.x + cx.y) / 2.0
-	# Each road: start, end, axis direction, lateral axis and its lane offsets.
+	# Each road: start, end, direction of travel and the lateral axis.
 	var roads := [
 		{"from": Vector3(-REACH, 0, 0), "to": Vector3(REACH, 0, 0), "dir": Vector3.RIGHT, "side": Vector3.BACK},
 		{"from": Vector3(mid_x, 0, -REACH), "to": Vector3(mid_x, 0, REACH), "dir": Vector3.BACK, "side": Vector3.RIGHT},
@@ -77,7 +78,6 @@ static func scatter(parent: Node3D, data: Dictionary, seed_value: int) -> Node3D
 		for i in 6:
 			var p := Vector3(rng.randf_range(rect.position.x + 1, rect.end.x - 1), 0, rng.randf_range(rect.position.y + 1, rect.end.y - 1))
 			_decal(root, stain(), p, KINDS["oil"]["size"] * rng.randf_range(0.8, 1.6), rng.randf() * TAU, rng.randf_range(0.4, 0.65), Color(0.1, 0.09, 0.08))
-	return root
 
 
 static func _clear_of(p: Vector3, crossings: Array, rz: Vector2, cx: Vector2, dir: Vector3) -> bool:
