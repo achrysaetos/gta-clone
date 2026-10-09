@@ -1,0 +1,22 @@
+Quaternius characters, built for Faultline by tools/blender/characters/build_characters.py
+
+Sources (both CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/, by Quaternius):
+  Universal Animation Library, Standard (free) version, v2.1
+    https://quaternius.com/packs/universalanimationlibrary.html
+    https://quaternius.itch.io/universal-animation-library  (file "Universal Animation Library[Standard].zip")
+    Used: Unreal-Godot/UAL1_Standard.glb (clips) and UAL1_Standard_RM.glb (root-motion speeds only).
+  Universal Base Characters, Standard (free) version
+    https://quaternius.com/packs/universalbasecharacters.html
+    https://quaternius.itch.io/universal-base-characters  (file "Universal Base Characters[Standard].zip")
+    Used: Base Characters/Godot - UE/Superhero_{Male,Female}_FullBody.gltf + textures,
+          Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/*.gltf, T_Hair_1_BaseColor.png.
+Downloaded 2026-10-09 through itch.io's free "No thanks, just take me to the downloads" flow (no account, no payment).
+
+To rebuild: unpack the files listed above into one directory <src> and run
+  blender -b --factory-startup --python-exit-code 1 -P tools/blender/characters/build_characters.py -- <src>
+then `godot --headless --path . --import`.
+
+Files here:
+  character_male.glb, character_female.glb  one skinned mesh, one material, 11 clips each
+  character_*_detail.png                     grayscale skin/hair detail atlas (extracted by Godot's importer)
+  character_meta.json                        clip lengths, clip ground speeds, region ids, waist/collar heights (read through AssetMeta)

@@ -1,0 +1,128 @@
+{
+  "character": {
+    "female": {
+      "clips": {
+        "Death01": {
+          "length": 2.4
+        },
+        "Driving": {
+          "length": 1.667
+        },
+        "Hit_Chest": {
+          "length": 0.333
+        },
+        "Idle": {
+          "length": 2.5
+        },
+        "Jog_Fwd": {
+          "length": 0.933,
+          "speed": 5.357
+        },
+        "Pistol_Aim_Neutral": {
+          "length": 0.167
+        },
+        "Pistol_Idle": {
+          "length": 1.667
+        },
+        "Pistol_Shoot": {
+          "length": 0.633
+        },
+        "Sitting_Idle": {
+          "length": 1.667
+        },
+        "Sprint": {
+          "length": 0.667,
+          "speed": 8.25
+        },
+        "Walk": {
+          "length": 1.333,
+          "speed": 0.975
+        }
+      },
+      "collar": 0.7474,
+      "hairs": [
+        "Hair_Buzzed",
+        "Hair_SimpleParted",
+        "Hair_Long",
+        "Hair_Buns",
+        "Hair_BuzzedFemale",
+        "Hair_Beard"
+      ],
+      "height": 1.79,
+      "regions": {
+        "brows": 6,
+        "eyes": 7,
+        "hair": 8,
+        "pants": 2,
+        "shirt": 1,
+        "shoes": 3,
+        "skin": 0,
+        "trunk": 4
+      },
+      "tris": 13101,
+      "waist": 0.5066
+    },
+    "male": {
+      "clips": {
+        "Death01": {
+          "length": 2.4
+        },
+        "Driving": {
+          "length": 1.667
+        },
+        "Hit_Chest": {
+          "length": 0.333
+        },
+        "Idle": {
+          "length": 2.5
+        },
+        "Jog_Fwd": {
+          "length": 0.933,
+          "speed": 5.357
+        },
+        "Pistol_Aim_Neutral": {
+          "length": 0.167
+        },
+        "Pistol_Idle": {
+          "length": 1.667
+        },
+        "Pistol_Shoot": {
+          "length": 0.633
+        },
+        "Sitting_Idle": {
+          "length": 1.667
+        },
+        "Sprint": {
+          "length": 0.667,
+          "speed": 8.25
+        },
+        "Walk": {
+          "length": 1.333,
+          "speed": 0.975
+        }
+      },
+      "collar": 0.7652,
+      "hairs": [
+        "Hair_Buzzed",
+        "Hair_SimpleParted",
+        "Hair_Long",
+        "Hair_Buns",
+        "Hair_BuzzedFemale",
+        "Hair_Beard"
+      ],
+      "height": 1.84,
+      "regions": {
+        "brows": 6,
+        "eyes": 7,
+        "hair": 8,
+        "pants": 2,
+        "shirt": 1,
+        "shoes": 3,
+        "skin": 0,
+        "trunk": 4
+      },
+      "tris": 12493,
+      "waist": 0.5146
+    }
+  }
+}
