@@ -24,6 +24,8 @@ var suspect_id := ""
 var last_known := Vector3.ZERO
 var unseen_time := 0.0
 var _reported := {}
+## Crimes with ids below this were settled by a clear; late reports are ignored.
+var _settled_below := 0
 var _next_crime := 1
 
 
@@ -77,7 +79,7 @@ func _on_prop_broken(prop: Node, cause: Node) -> void:
 
 func _on_reported(_reporter: Node, crime: Dictionary) -> void:
 	var actor: Node = crime["actor"]
-	if not is_instance_valid(actor) or actor.dead:
+	if not is_instance_valid(actor) or actor.dead or crime["id"] < _settled_below:
 		return
 	suspect_id = crime["actor_id"]
 	last_known = actor.global_position
@@ -118,13 +120,14 @@ func _set_wanted(level: int) -> void:
 	wanted = level
 	if level == 0:
 		_reported.clear()
+		_settled_below = _next_crime
 		for g in get_tree().get_nodes_in_group("security"):
 			g.stand_down()
 	Events.wanted_changed.emit(level)
 
 
 func save_state() -> Dictionary:
-	return {"wanted": wanted, "suspect": suspect_id, "last_known": SaveSystem.arr(last_known), "unseen": unseen_time, "next_crime": _next_crime}
+	return {"wanted": wanted, "suspect": suspect_id, "last_known": SaveSystem.arr(last_known), "unseen": unseen_time, "next_crime": _next_crime, "settled_below": _settled_below}
 
 
 func load_state(d: Dictionary) -> void:
@@ -132,8 +135,12 @@ func load_state(d: Dictionary) -> void:
 	last_known = SaveSystem.v3(d["last_known"])
 	unseen_time = d["unseen"]
 	_next_crime = int(d["next_crime"])
+	_settled_below = int(d["settled_below"])
 	wanted = int(d["wanted"])
-	Events.wanted_changed.emit(wanted)
+
+
+## Runs once every entity has loaded, so guards are not reset after dispatch.
+func after_load() -> void:
 	if wanted > 0:
 		for g in get_tree().get_nodes_in_group("security"):
 			g.dispatch(last_known)

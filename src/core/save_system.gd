@@ -64,6 +64,7 @@ func apply(data: Dictionary) -> void:
 			push_warning("save references unknown entity %s" % id)
 			continue
 		e.load_state(entities[id])
+	Game.world.after_load()
 
 
 static func v3(a: Variant) -> Vector3:

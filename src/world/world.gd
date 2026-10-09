@@ -96,10 +96,17 @@ func _spawn_player(p: Dictionary) -> void:
 	Game.player = player
 
 
+func after_load() -> void:
+	law.after_load()
+	if player.dead:
+		_on_died(player, null)
+
+
 ## Tears down and rebuilds all content from a seed. Systems re-register.
 func rebuild(seed_value: int) -> void:
 	world_seed = seed_value
 	_outcome_t = -1.0
+	hud.banner("")
 	remove_child(_content)
 	_content.free()
 	Game.reset()

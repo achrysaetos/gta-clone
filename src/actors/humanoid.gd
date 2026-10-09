@@ -146,6 +146,7 @@ func fire_at(point: Vector3) -> Dictionary:
 	if not can_fire():
 		return {}
 	if ammo <= 0:
+		_cooldown = GUN["interval"] * 2.0
 		reload()
 		Sfx.play_at("click", global_position)
 		return {}

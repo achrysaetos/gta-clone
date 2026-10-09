@@ -88,7 +88,7 @@ func _ready() -> void:
 	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 
 	Events.toast.connect(toast)
-	Events.wanted_changed.connect(func(l): _wanted = l; _flash = 1.5)
+	Events.wanted_changed.connect(func(_l): _flash = 1.5)
 
 
 func _panel(root: Control, preset: int, offset: Vector2) -> PanelContainer:
@@ -141,6 +141,7 @@ func _process(delta: float) -> void:
 	_money.text = "$%d" % p.money
 	_hp_bar.value = p.hp / p.max_hp * 100.0
 	_flash = maxf(_flash - delta, 0.0)
+	_wanted = Game.world.law.wanted
 	var star_text := "★".repeat(_wanted) + "☆".repeat(3 - _wanted) if _wanted > 0 else ""
 	_stars.text = star_text
 	_stars.modulate.a = 0.4 + 0.6 * absf(sin(_flash * 8.0)) if _flash > 0.0 else 1.0

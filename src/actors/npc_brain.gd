@@ -49,7 +49,7 @@ var _state_time := 0.0
 var _perceive_t := 0.0
 var _threat: Node = null
 var _threat_pos := Vector3.ZERO
-var _pending_crime := {}
+var _pending_crimes: Array = []
 var _arrest_t := 0.0
 var _fire_wait := 0.0
 var _burst_left := 0
@@ -120,7 +120,7 @@ func _physics_process(delta: float) -> void:
 
 # --- Perception -------------------------------------------------------------
 
-func can_see(target_pos: Vector3) -> bool:
+func can_see(target_pos: Vector3, ignore: Array[RID] = []) -> bool:
 	if body.dead:
 		return false
 	var eye := body.eye_position()
@@ -130,13 +130,15 @@ func can_see(target_pos: Vector3) -> bool:
 		return false
 	if d > NEAR_SENSE and body.forward().dot(Vector3(to.x, 0, to.z).normalized()) < FOV_DOT:
 		return false
-	var q := PhysicsRayQueryParameters3D.create(eye, target_pos, Layers.SIGHT_MASK, [body.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(eye, target_pos, Layers.SIGHT_MASK, [body.get_rid()] + ignore)
 	return body.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func can_see_actor(actor: Node3D) -> bool:
-	var target: Node3D = actor.vehicle if actor is Humanoid and actor.vehicle else actor
-	return can_see(target.global_position + Vector3.UP * 1.0)
+	if actor is Humanoid and actor.vehicle:
+		var ignore: Array[RID] = [actor.vehicle.get_rid()]
+		return can_see(actor.vehicle.global_position + Vector3.UP * 1.0, ignore)
+	return can_see(actor.global_position + Vector3.UP * 1.0)
 
 
 func _on_crime(crime: Dictionary) -> void:
@@ -159,11 +161,11 @@ func _on_crime(crime: Dictionary) -> void:
 			_say("pursue")
 		return
 	var reports: bool = crime["type"] in _cfg["reports"] or against_us
+	if reports:
+		_pending_crimes.append(crime)
 	if crime["type"] in _cfg["flees"]:
-		_pending_crime = crime if reports else {}
 		_enter(State.COWER if _cfg["cower"] else State.FLEE)
 	elif reports and state != State.REPORT:
-		_pending_crime = crime
 		_enter(State.REPORT)
 
 
@@ -204,6 +206,7 @@ func _perceive() -> void:
 	var d := body.global_position.distance_to(player.global_position)
 	if role == "pedestrian" and d < 8.0 and state == State.ROUTINE:
 		_threat = player
+		_threat_pos = player.global_position
 		_enter(State.FLEE)
 	elif role == "shopkeeper" and state == State.ROUTINE and _in_home(player):
 		_trespass_t += PERCEIVE_INTERVAL
@@ -256,19 +259,21 @@ func _tick_report() -> void:
 	if _threat:
 		_face(_threat.global_position)
 	if _state_time >= _cfg["report_time"]:
-		if not _pending_crime.is_empty():
-			Events.crime_reported.emit(body, _pending_crime)
-			_pending_crime = {}
+		for crime in _pending_crimes:
+			Events.crime_reported.emit(body, crime)
+		_pending_crimes.clear()
 		_enter(State.ROUTINE)
 
 
 func _tick_flee() -> void:
+	if _threat and is_instance_valid(_threat) and can_see_actor(_threat):
+		_threat_pos = _threat.global_position
 	var away := body.global_position - _threat_pos
 	away.y = 0
 	if away.length() < 0.1:
 		away = Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))
 	_go_to(body.global_position + away.normalized() * 6.0, Humanoid.Gait.SPRINT)
-	if _state_time > 3.0 and not _pending_crime.is_empty():
+	if _state_time > 3.0 and not _pending_crimes.is_empty():
 		_enter(State.REPORT)
 	elif _state_time > 7.0:
 		_enter(State.ROUTINE)
@@ -277,7 +282,7 @@ func _tick_flee() -> void:
 func _tick_cower() -> void:
 	body.move_dir = Vector3.ZERO
 	body.rig.flinch()
-	if _state_time > 3.0 and not _pending_crime.is_empty():
+	if _state_time > 3.0 and not _pending_crimes.is_empty():
 		_enter(State.REPORT)
 	elif _state_time > 8.0:
 		_enter(State.ROUTINE)

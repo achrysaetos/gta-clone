@@ -117,7 +117,7 @@ func _apply_broken(v: bool) -> void:
 	_intact.visible = not v
 	if _broken_visual:
 		_broken_visual.visible = v
-	_shape.disabled = v
+	_shape.set_deferred("disabled", v)
 	var k: Dictionary = KINDS[kind]
 	if v and "light" in k["effects"]:
 		remove_from_group("street_light")
