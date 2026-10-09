@@ -1,0 +1,17 @@
+ts	phase	decision	why	evidence	result
+2026-10-09T19:05Z	preflight	checked tools: Godot 4.7.2 + MCP editor session live, Blender 5.2.2 exports GLB headless, M1 16 GB, 41 GB disk free	do not assume installed tools work	session_manage list; scratchpad cube.glb	ok
+2026-10-09T19:15Z	harness	own headless runner (tests/run.gd) instead of the MCP in-editor test runner for gameplay	MCP tests run synchronously inside the editor and cannot step game physics; gameplay needs real frames and input	tests/run.gd	suite runs in ~3 s
+2026-10-09T19:15Z	assets	generate all art procedurally in Blender instead of downloading packs	downloads need explicit approval per file; generated assets have clean provenance and are reproducible	tools/blender, docs/ASSETS.md	31 assets
+2026-10-09T19:20Z	architecture	bodies without will + controllers; Events bus; Law turns events into crimes; NPCs decide what they saw	the chain must emerge from reusable systems, not a scripted mission	docs/ARCHITECTURE.md	ok
+2026-10-09T19:25Z	rig	procedural joint rig animated in code instead of skinned meshes	no animation source without downloads; procedural gait cannot foot-skate and reacts to acceleration	src/actors/humanoid_rig.gd	reads joints from asset_meta.json
+2026-10-09T19:40Z	harness	autoloads are unknown when the -s script compiles; load harness.gd at runtime	compile error Identifier not found: Game	tests/run.gd	fixed
+2026-10-09T19:50Z	chain	guard dispatch called on the body, not the brain	first chain run: guard state stayed ROUTINE	commit c8c7f72	fixed
+2026-10-09T19:55Z	chain	arrested player could keep walking; 1-star guards sprinted at player speed	busted fired while walking to the car, respawn yanked player out	commit c8c7f72	restrain on arrest; 1-star guards jog
+2026-10-09T20:00Z	vehicle	VehicleBody3D drives along +Z; negate engine force	throttle moved the car backwards (-1 m/s after 3 s)	test_vehicle	17 m/s after 3 s
+2026-10-09T20:05Z	vehicle	tilt metric used euler angles, which read pi at 180 deg yaw; switched to up-vector angle	a 3.14 rad tilt with the car visibly upright	test_vehicle	peak tilt 0.03
+2026-10-09T20:20Z	playtest	screenshots showed player hidden by awning, driver through roof, void at map edge	visual review, not assertions	evidence/shots/chain_01..03	cutaway, hide driver, filler ring + fog
+2026-10-09T20:35Z	bugfix	player stuck at shop door: two wrong hypotheses (actor deadlock, door lock) before instrumenting	stall point identical across changes, so the fixes missed	walk_to stall dump	real cause: capsule could not climb 12 cm step (53 deg contact > 45 deg floor)
+2026-10-09T20:40Z	bugfix	floor_max_angle 60 deg; regression test fails at 45 and passes at 60	prove the test detects the defect	test_player_steps_up_curb_from_road	commit fb248ab
+2026-10-09T20:40Z	bugfix	hostile door locked the player inside; lock now bars entry only	found while chasing the stall	test_player_can_leave_hostile_shop	fixed
+2026-10-09T20:45Z	assets	verified asset determinism myself: rebuild checksum identical, validation 31/31	do not trust a subagent summary	md5 420eeba0...	ok
+2026-10-09T20:55Z	perf	measured rendered frame with vsync off: p50 10.7 ms p95 12.3 ms, 1030 draw calls	budgets from measured hardware	test_perf	within 16.6 ms; draw calls are the next lever

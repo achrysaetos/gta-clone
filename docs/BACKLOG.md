@@ -1,0 +1,44 @@
+# Backlog
+
+Status: `done`, `doing`, `todo`. Priority order within each phase. Each item names its acceptance check.
+
+## Phase 0. Pipeline
+
+| # | Item | Status | Acceptance |
+| --- | --- | --- | --- |
+| 0.1 | Environment preflight (Godot 4.7.2, MCP, Blender 5.2.2, git) | done | decisions.tsv rows 1-3 |
+| 0.2 | Headless gameplay harness with input simulation | done | tools/test.sh green |
+| 0.3 | Blender -> GLB pipeline with validation and contact sheets | done | pipeline.sh, 31/31, byte-identical |
+| 0.4 | Windowed screenshot capture for visual review | done | --shots writes PNGs |
+| 0.5 | Session recovery proven by a fresh agent resuming from repo state | todo | a context-free agent lands a backlog item green |
+
+## Phase 1. First deliverable (micro-neighborhood)
+
+| # | Item | Status | Acceptance |
+| --- | --- | --- | --- |
+| 1.1 | Controllable animated character, ortho camera with zoom and rotation | done | test_smoke, showcase shots |
+| 1.2 | Drivable car with arcade tuning | done | test_vehicle |
+| 1.3 | Enterable shop with cutaway, door, buy and steal | done | test_chain |
+| 1.4 | Autonomous NPCs: shopkeeper, guard, pedestrians | done | test_chain |
+| 1.5 | Theft -> witness -> report -> pursuit -> escape -> persistence | done | test_chain |
+| 1.6 | Combat: hitscan pistol, damage, props break, 2-star response | done | test_combat_feedback |
+| 1.7 | Save/load (F5/F9) | done | test_persistence |
+| 1.8 | Guard firefight fairness: guard shoots at 2+ stars, player can be WASTED and respawns; player can down the guard | todo | new test: both outcomes reachable, respawn restores control |
+| 1.9 | Use corner_shop.glb and door.glb art instead of code boxes for the shop | todo | showcase shots, test_chain still green |
+| 1.10 | Footsteps, ambient city bed, UI sounds | todo | audio players exist and play in a windowed run |
+| 1.11 | Static geometry batching (MultiMesh or merged meshes for filler and ground) | todo | draw calls < 400 in test_perf |
+
+## Phase 2. Living neighborhood
+
+| # | Item | Status | Acceptance |
+| --- | --- | --- | --- |
+| 2.1 | NPC needs and daily schedules driven by the clock (home, work, shop) | todo | an NPC's location follows its schedule across a simulated day |
+| 2.2 | 20-40 pedestrians from data, spawned around 2-3 blocks | todo | perf gates hold with 40 NPCs |
+| 2.3 | NPC drivers and a traffic lane graph | todo | cars follow lanes, stop for obstacles |
+| 2.4 | Police vehicle response at 2+ stars | todo | a patrol car arrives and pursues |
+| 2.5 | Inventory UI, looting bodies and containers | todo | loot test |
+| 2.6 | More enterable interiors | todo | |
+
+## Phase 3+. Emergent simulation
+
+Fire and spread, vehicle explosions, power and infrastructure (street lights already depend on intact lamp posts), factions with territory, reputation beyond standing, rumor propagation between NPC memories, simulation LOD and streaming.

@@ -1,0 +1,22 @@
+# Quality gates
+
+Measured on the target machine (Apple M1, 16 GB, 1600x900, Forward+). Re-measure with `WINDOWED=1 tools/test.sh perf` and update this file when a number moves.
+
+| Gate | Budget | Current (2026-10-09) | Check |
+| --- | --- | --- | --- |
+| Rendered frame, p95, driving, zoom 34, vsync off | < 16.6 ms | 12.3 ms (p50 10.7) | test_perf (windowed) |
+| Simulation-only frame, p95 | < 4 ms | 0.25 ms | test_perf (headless) |
+| Draw calls per frame | < 1200 now, target < 400 | ~1030 | test_perf note |
+| Video memory | < 1 GB | 188 MB | test_perf note |
+| World boot (build + navmesh bake) | < 250 ms | ~80 ms | test_smoke timing |
+| Full gameplay suite | green, < 30 s headless | green, ~3 s | tools/test.sh |
+| Asset validation | 31/31, byte-identical rebuild | 31/31, identical | tools/blender/pipeline.sh |
+
+Gameplay gates, enforced by tests:
+
+- Responsiveness: on-foot run reaches ~3.9 m in the first second of input; the car reaches > 11 m/s in 2 s, brakes at >= 8 m/s², and does not roll at full lock (peak tilt < 0.25 rad).
+- Interaction: the milestone chain test (steal -> witness -> report -> pursuit -> escape -> save/load) passes headless and windowed.
+- Persistence: save -> load -> save is identical for every entity field except continuous transforms.
+- Readability: the player is never hidden by roofs, walls facing the camera, or backdrop buildings (test_showcase).
+
+Subjective quality is judged from windowed screenshots by a reviewer. No numeric score is invented for it.

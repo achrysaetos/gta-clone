@@ -33,6 +33,13 @@ func _ready() -> void:
 	_build_content()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("save_game"):
+		SaveSystem.save()
+	elif event.is_action_pressed("load_game"):
+		SaveSystem.load_slot.call_deferred()
+
+
 func _build_content() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed
