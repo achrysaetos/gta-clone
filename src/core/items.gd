@@ -6,7 +6,8 @@ const DEFS := {
 	"chips": {"name": "Chips", "price": 4, "mesh": "chips_bag", "color": Color("e8b83a"), "heal": 5},
 	"medkit": {"name": "Medkit", "price": 25, "mesh": "medkit", "color": Color("eeeeee"), "heal": 50},
 	"watch": {"name": "Gold Watch", "price": 120, "mesh": "watch_box", "color": Color("3f7f86")},
-	"cash": {"name": "Cash", "price": 0, "mesh": "cash_bundle", "color": Color("6fa85a"), "money": 60},
+	## Owned cash is the owner's till (Economy); unowned cash is a fixed sum.
+	"cash": {"name": "Cash", "price": 0, "mesh": "cash_bundle", "color": Color("6fa85a"), "money": 60, "till": true},
 }
 
 

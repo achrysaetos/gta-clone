@@ -12,6 +12,10 @@ const PERCEIVE_INTERVAL := 0.2
 const ARREST_RANGE := 1.7
 const ARREST_TIME := 1.2
 const GRIEVANCE_WINDOW := 2.0
+const HUNGER_PER_HOUR := 4.0
+const HUNGRY := 65.0
+const WAGE := 35
+const FOOD := ["chips", "soda"]
 const VIOLENT := ["discharge", "assault", "murder", "assault_officer"]
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
@@ -269,6 +273,9 @@ var _sched_row := -1
 ## The indoor place this NPC is in while body.inside.
 var _inside_place := ""
 var _strolling_instead := false
+## Set when hunger sends a resident to the shop outside its schedule.
+var _errand := ""
+var _bought := false
 var _dwell := 0.0
 var _stroll_target := Vector3.ZERO
 
@@ -293,22 +300,58 @@ func settle_into_schedule() -> void:
 func _tick_inside() -> void:
 	if schedule.is_empty():
 		return
+	_get_hungry(get_physics_process_delta_time())
 	var row := Population.current(schedule, Game.world.hour())
 	if schedule[row]["place"] != _inside_place:
+		if _inside_place.begins_with("work_"):
+			body.money += WAGE
 		body.set_inside(false)
 		_inside_place = ""
 		_enter(State.ROUTINE)
 
 
+func _get_hungry(delta: float) -> void:
+	body.hunger = minf(body.hunger + HUNGER_PER_HOUR * delta / World.DAY_SECONDS * 24.0, 100.0)
+
+
+## The shopkeeper, if one is at work and willing to serve this body.
+func _open_vendor() -> Humanoid:
+	for v in get_tree().get_nodes_in_group("vendor"):
+		if not v.dead and v.get_node("Brain").state == State.ROUTINE and not Game.world.factions.is_hostile(v.faction, body.persist_id):
+			return v
+	return null
+
+
+## Buys and eats the cheapest food the shop sells, if open and affordable.
+func _buy_food() -> bool:
+	var v := _open_vendor()
+	var item: String = FOOD[0] if Items.def(FOOD[0])["price"] <= Items.def(FOOD[1])["price"] else FOOD[1]
+	var price: int = Items.def(item)["price"]
+	if v == null or body.money < price:
+		return false
+	body.money -= price
+	Game.world.economy.deposit(v.faction, price)
+	body.hunger = maxf(body.hunger - 45.0, 0.0)
+	Sfx.play_at("cash", body.global_position, -8.0)
+	return true
+
+
 func _tick_schedule(delta: float) -> void:
+	_get_hungry(delta)
 	var row := Population.current(schedule, Game.world.hour())
 	if row != _sched_row:
 		_sched_row = row
 		_dwell = 0.0
 		_stroll_target = Vector3.ZERO
 		_strolling_instead = false
+		_bought = false
 		body.sitting = false
 	var entry: Dictionary = schedule[row]
+	if _errand == "" and body.hunger > HUNGRY and entry["do"] in ["stroll", "sit"] and body.money >= 3 and _open_vendor() != null:
+		_errand = "shop"
+		body.sitting = false
+	if _errand == "shop":
+		entry = {"do": "shop", "place": "shop"}
 	if entry["do"] == "stroll" or _strolling_instead:
 		if _stroll_target == Vector3.ZERO or _go_to(_stroll_target, Humanoid.Gait.WALK):
 			_stroll_target = stroll_points[_rng.randi() % stroll_points.size()]
@@ -334,8 +377,15 @@ func _tick_schedule(delta: float) -> void:
 				body.rotation.y = atan2(-(place["face"].x - body.global_position.x), -(place["face"].z - body.global_position.z))
 		"shop":
 			_dwell += delta
+			if _dwell > 2.0 and not _bought:
+				_bought = true
+				_buy_food()
 			if _dwell > 6.0:
-				_go_stroll_instead(entry)
+				_dwell = 0.0
+				if _errand != "":
+					_errand = ""
+				else:
+					_go_stroll_instead(entry)
 
 
 func _seats_taken(place: Dictionary) -> int:

@@ -25,6 +25,12 @@ func boot(seed_value := 1337) -> void:
 
 func teardown() -> void:
 	release_all()
+	# Lambdas tests (and the world) connected to autoload signals outlive the
+	# world they capture; drop them so the next test starts clean.
+	for sig in Events.get_signal_list():
+		for c in Events.get_signal_connection_list(sig["name"]):
+			if c["callable"].is_custom():
+				Events.disconnect(sig["name"], c["callable"])
 	if world:
 		world.queue_free()
 		await tree.process_frame

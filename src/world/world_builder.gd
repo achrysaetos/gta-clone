@@ -77,6 +77,7 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		prop.owner_faction = p.get("owner", "")
 		prop.position = p["pos"]
 		prop.rotation.y = p["rot"]
+		prop.add_to_group("nav_source")
 		world.add_child(prop)
 	for p in data["pickups"]:
 		var pk := Pickup.new()

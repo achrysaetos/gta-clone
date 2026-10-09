@@ -11,6 +11,7 @@ const START_HOUR := 16.5
 var camera: IsoCamera
 var law: Law
 var factions: Factions
+var economy: Economy
 var hud: Node
 var nav: NavigationRegion3D
 var sun: DirectionalLight3D
@@ -58,18 +59,25 @@ func _build_content() -> void:
 	_content.add_child(factions)
 	law = Law.new()
 	_content.add_child(law)
+	economy = Economy.new()
+	_content.add_child(economy)
 	nav = NavigationRegion3D.new()
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = Layers.WORLD | Layers.PROP
-	nm.cell_size = 0.25
+	# Static geometry lives under the region and props elsewhere; both join this
+	# group. Doors stay out so a closed door never cuts the navmesh.
+	nm.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
+	nm.geometry_source_group_name = &"nav_source"
+	nm.cell_size = 0.15
 	nm.cell_height = 0.1
-	nm.agent_radius = 0.25
+	nm.agent_radius = 0.3
 	nm.agent_height = 1.8
 	nm.agent_max_climb = 0.3
 	var ext := LevelMicro.EXTENT
 	nm.filter_baking_aabb = AABB(Vector3(ext.position.x, -2, ext.position.y), Vector3(ext.size.x, 8, ext.size.y))
 	nav.navigation_mesh = nm
+	nav.add_to_group("nav_source")
 	_content.add_child(nav)
 	var data := LevelMicro.data()
 	spawn_points = data["spawn_points"]

@@ -8,7 +8,7 @@ Measured on the target machine (Apple M1, 16 GB, 1600x900, Forward+). Re-measure
 | Simulation-only frame, p95, 28 NPCs | < 4 ms | 0.98 ms | test_perf (headless) |
 | Draw calls per frame | < 1500 now, target < 400 | ~1385 | test_perf note |
 | Video memory | < 1 GB | 188 MB | test_perf note |
-| World boot (build + navmesh bake) | < 250 ms | ~80 ms | test_smoke timing |
+| World boot (build + navmesh bake, 0.15 m cells) | < 250 ms | ~170 ms | test_smoke timing |
 | Full gameplay suite | green, < 30 s headless | green, ~3 s | tools/test.sh |
 | Asset validation | 31/31, byte-identical rebuild | 31/31, identical | tools/blender/pipeline.sh |
 

@@ -37,3 +37,18 @@ func test_player_can_leave_hostile_shop(h: GameHarness) -> void:
 	h.player.global_position = Vector3(-13.5, 0.15, -7.5)
 	await h.step(5)
 	h.check(door.locked_for(h.player), "door locked against hostile player outside")
+
+
+func test_navmesh_routes_around_props(h: GameHarness) -> void:
+	var box: Destructible = Game.entity("prop_newspaper_box_11")
+	if not h.check(box != null, "newspaper box entity exists"):
+		return
+	var p: Vector3 = box.global_position
+	var map := h.world.get_world_3d().navigation_map
+	var path := NavigationServer3D.map_get_path(map, p + Vector3(3, 0, 0), p + Vector3(-3, 0, 0), true)
+	var through := false
+	for i in path.size() - 1:
+		for t in 10:
+			var q: Vector3 = path[i].lerp(path[i + 1], t / 10.0)
+			through = through or Vector2(q.x - p.x, q.z - p.z).length() < 0.3
+	h.check(not through, "a path past the newspaper box does not go through it")

@@ -32,6 +32,8 @@ var hp := 100.0
 var max_hp := 100.0
 var dead := false
 var money := 0
+## 0 = fed, 100 = starving. Rises with time; eating lowers it.
+var hunger := 20.0
 var inventory: Array[String] = []
 var armed := false
 var ammo := 12
@@ -319,7 +321,7 @@ func exit_vehicle() -> void:
 func save_state() -> Dictionary:
 	return {
 		"pos": SaveSystem.arr(global_position), "rot": rotation.y, "hp": hp, "dead": dead,
-		"money": money, "inventory": inventory.duplicate(), "armed": armed, "ammo": ammo, "reserve": reserve,
+		"money": money, "hunger": snappedf(hunger, 0.1), "inventory": inventory.duplicate(), "armed": armed, "ammo": ammo, "reserve": reserve,
 		"vehicle": vehicle.persist_id if vehicle else "",
 		"brain": get_node("Brain").save_state() if has_node("Brain") else {},
 		"inside": inside,
@@ -334,6 +336,7 @@ func load_state(d: Dictionary) -> void:
 	velocity = Vector3.ZERO
 	hp = d["hp"]
 	money = int(d["money"])
+	hunger = d.get("hunger", hunger)
 	inventory.assign(d["inventory"])
 	armed = d["armed"]
 	ammo = int(d["ammo"])

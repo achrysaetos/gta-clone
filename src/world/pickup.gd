@@ -81,6 +81,8 @@ func interact_options(actor: Humanoid) -> Array:
 	if taken:
 		return []
 	var label := Items.display_name(item_id)
+	if Items.def(item_id).get("till", false) and owner_faction != "":
+		label += " ($%d)" % Game.world.economy.balance(owner_faction)
 	if owner_faction == "":
 		return [{"action": "interact", "label": "Take " + label}]
 	var opts := []
@@ -100,13 +102,17 @@ func interact(actor: Humanoid, action: String) -> void:
 			Game.world.law.commit(actor, "theft", global_position, owner_faction)
 		elif owner_faction != "":
 			actor.money -= Items.def(item_id)["price"]
+			Game.world.economy.deposit(owner_faction, Items.def(item_id)["price"])
 			Sfx.play_at("cash", global_position)
 		take(actor)
 		return
 
 
 func take(actor: Humanoid) -> void:
-	actor.add_item(item_id)
+	if Items.def(item_id).get("till", false) and owner_faction != "":
+		actor.money += Game.world.economy.take_all(owner_faction)
+	else:
+		actor.add_item(item_id)
 	Sfx.play_at("pickup", global_position)
 	Events.toast.emit("+ " + Items.display_name(item_id))
 	_set_taken(true)
