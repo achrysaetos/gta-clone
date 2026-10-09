@@ -16,6 +16,12 @@ const BODY_MASK := Layers.WORLD | Layers.VEHICLE | Layers.PROP
 const PERSONAL_SPACE := 0.7
 const GUN := {"damage": 34.0, "interval": 0.17, "mag": 12, "reload": 1.15, "range": 45.0, "noise": 38.0}
 
+## Chest height of a seated occupant above the seat, and how close a shot
+## entering the car must pass to hit them.
+const SEATED_CHEST := 0.75
+const OCCUPANT_RADIUS := 0.4
+const CABIN_DEPTH := 3.0
+
 signal died_signal
 
 @export var persist_id := ""
@@ -218,9 +224,26 @@ func fire_at(point: Vector3) -> Dictionary:
 			target.take_damage(GUN["damage"], self, hit.position, dir)
 		elif not flesh:
 			Sfx.play_at("impact", hit.position, -6.0)
+		var occupant := _occupant_in_line(target, hit.position, dir)
+		if occupant:
+			Fx.impact(occupant.global_position + occupant.global_basis.y * SEATED_CHEST, -dir, true)
+			occupant.take_damage(GUN["damage"], self, hit.position, dir)
 	if ammo == 0:
 		reload()
 	return hit
+
+
+## The seated occupant a shot entering `target` (a car) at `entry` passes
+## through, if any. Occupants have no collider of their own while seated.
+func _occupant_in_line(target: Object, entry: Vector3, dir: Vector3) -> Humanoid:
+	var occupant: Humanoid = target.get("driver") if target is VehicleBody3D else null
+	if occupant == null or occupant == self or occupant.dead:
+		return null
+	var chest := occupant.global_position + occupant.global_basis.y * SEATED_CHEST
+	var along := (chest - entry).dot(dir)
+	if along < 0.0 or along > CABIN_DEPTH:
+		return null
+	return occupant if (entry + dir * along).distance_to(chest) < OCCUPANT_RADIUS else null
 
 
 func reload() -> void:
@@ -259,6 +282,9 @@ func die(killer: Node, announce := true) -> void:
 	hp = 0.0
 	aiming = false
 	collision_layer = 0
+	if vehicle:
+		vehicle.throttle = 0.0
+		vehicle.handbrake = true
 	rig.die()
 	died_signal.emit()
 	if announce:

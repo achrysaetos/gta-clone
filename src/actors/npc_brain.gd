@@ -24,6 +24,7 @@ const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson"]
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
 ## reports_on_own_faction: any crime against its own faction is reported.
+## wanders: with no routine or schedule, it strolls the sidewalks while on foot.
 ## Armed roles: reaction is the delay from acquiring a target to the first shot;
 ## burst shots then a burst_rest pause. Two shots per burst cannot kill a
 ## full-health player, so a player who is hit always has time to answer.
@@ -33,7 +34,7 @@ const ROLES := {
 	"resident": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
 	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0,
 		"reaction": 0.9, "burst": 2, "burst_rest": 1.0},
-	"driver": {"reports": ["car_theft"] + VIOLENT, "flees": ["car_theft"] + VIOLENT, "cower": false, "report_time": 2.0, "standing_hit": 40.0},
+	"driver": {"reports": ["car_theft"] + VIOLENT, "flees": ["car_theft"] + VIOLENT, "cower": false, "report_time": 2.0, "standing_hit": 40.0, "wanders": true},
 }
 
 const LINES := {
@@ -86,6 +87,10 @@ func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array 
 	stroll_points = p_stroll
 	_cfg = ROLES[role]
 	_rng.seed = seed_value
+	if _cfg.get("wanders", false) and stroll_points.is_empty():
+		var level := LevelMicro.data()
+		stroll_points = level["stroll"]
+		crossings = level["crossings"]
 
 
 func _ready() -> void:
@@ -477,8 +482,14 @@ func _tick_routine(delta: float) -> void:
 	if not schedule.is_empty():
 		_tick_schedule(delta)
 		return
+	if body.vehicle:
+		return
 	if routine.is_empty():
-		body.move_dir = Vector3.ZERO
+		if _cfg.get("wanders", false):
+			if _stroll_target == Vector3.ZERO or _go_to(_stroll_target, Humanoid.Gait.WALK):
+				_stroll_target = stroll_points[_rng.randi() % stroll_points.size()]
+		else:
+			body.move_dir = Vector3.ZERO
 		return
 	var step: Dictionary = routine[_routine_i]
 	var target: Vector3 = step["pos"]
