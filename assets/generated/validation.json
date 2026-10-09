@@ -1,0 +1,917 @@
+{
+  "car_sedan": {
+    "ok": true,
+    "errors": [],
+    "tris": 1180,
+    "tri_budget": 5000,
+    "materials": [
+      "CarPaint",
+      "Glass",
+      "Headlight",
+      "Taillight",
+      "Trim"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -1.02,
+      -2.27,
+      0.22
+    ],
+    "bbox_max": [
+      1.02,
+      2.26,
+      1.45
+    ],
+    "size": [
+      2.04,
+      4.53,
+      1.45
+    ],
+    "notes": "origin on ground under footprint center; body floats at wheel clearance"
+  },
+  "wheel": {
+    "ok": true,
+    "errors": [],
+    "tris": 352,
+    "tri_budget": 600,
+    "materials": [
+      "DarkMetal",
+      "Hub",
+      "Tire"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.14,
+      -0.36,
+      -0.355
+    ],
+    "bbox_max": [
+      0.14,
+      0.36,
+      0.355
+    ],
+    "size": [
+      0.28,
+      0.72,
+      0.709
+    ],
+    "notes": "origin at hub center"
+  },
+  "character_parts": {
+    "ok": true,
+    "errors": [],
+    "tris": 1068,
+    "tri_budget": 3000,
+    "materials": [
+      "Hair",
+      "Pants",
+      "Shirt",
+      "Shoes",
+      "Skin"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.284,
+      -0.123,
+      0.0
+    ],
+    "bbox_max": [
+      0.284,
+      0.163,
+      1.79
+    ],
+    "size": [
+      0.568,
+      0.285,
+      1.79
+    ],
+    "notes": "parts placed at assembled positions; each node origin is its joint pivot"
+  },
+  "pistol": {
+    "ok": true,
+    "errors": [],
+    "tris": 216,
+    "tri_budget": 400,
+    "materials": [
+      "GunGrip",
+      "GunMetal",
+      "Trim"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.016,
+      -0.05,
+      -0.095
+    ],
+    "bbox_max": [
+      0.016,
+      0.156,
+      0.075
+    ],
+    "size": [
+      0.032,
+      0.206,
+      0.17
+    ],
+    "notes": "origin at grip"
+  },
+  "corner_shop": {
+    "ok": true,
+    "errors": [],
+    "tris": 3088,
+    "tri_budget": 6000,
+    "materials": [
+      "AccentRed",
+      "Appliance",
+      "Brick",
+      "Concrete",
+      "ConcreteDark",
+      "DarkMetal",
+      "FloorTile",
+      "Glass",
+      "Metal",
+      "Plaster",
+      "RoofMembrane",
+      "SignYellow",
+      "Teal",
+      "Trim"
+    ],
+    "colliders": 6,
+    "bbox_min": [
+      -5.31,
+      -4.31,
+      0.0
+    ],
+    "bbox_max": [
+      5.31,
+      5.27,
+      4.79
+    ],
+    "size": [
+      10.62,
+      9.58,
+      4.79
+    ],
+    "notes": "awning projects 1.0 m past the front wall; footprint centered"
+  },
+  "door": {
+    "ok": true,
+    "errors": [],
+    "tris": 324,
+    "tri_budget": 600,
+    "materials": [
+      "Glass",
+      "Metal",
+      "Teal"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      0.0,
+      -0.08,
+      0.0
+    ],
+    "bbox_max": [
+      1.2,
+      0.08,
+      2.3
+    ],
+    "size": [
+      1.2,
+      0.16,
+      2.3
+    ],
+    "notes": "origin at hinge edge bottom"
+  },
+  "apartment_a": {
+    "ok": true,
+    "errors": [],
+    "tris": 3220,
+    "tri_budget": 6000,
+    "materials": [
+      "Appliance",
+      "Brick",
+      "Concrete",
+      "ConcreteDark",
+      "DarkMetal",
+      "Metal",
+      "PaintedMetal",
+      "RoofMembrane",
+      "Teal",
+      "Trim",
+      "WindowDark",
+      "Wood"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -6.15,
+      -6.15,
+      0.0
+    ],
+    "bbox_max": [
+      6.15,
+      7.2,
+      17.45
+    ],
+    "size": [
+      12.3,
+      13.35,
+      17.45
+    ],
+    "notes": ""
+  },
+  "apartment_b": {
+    "ok": true,
+    "errors": [],
+    "tris": 3184,
+    "tri_budget": 6000,
+    "materials": [
+      "Appliance",
+      "BrickDark",
+      "CanvasMuted",
+      "Concrete",
+      "DarkMetal",
+      "Metal",
+      "PaintedMetal",
+      "RoofMembrane",
+      "Stucco",
+      "Trim",
+      "WindowDark"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -7.15,
+      -6.15,
+      0.0
+    ],
+    "bbox_max": [
+      8.1,
+      7.2,
+      12.5
+    ],
+    "size": [
+      15.25,
+      13.35,
+      12.5
+    ],
+    "notes": "fire escape on +X side"
+  },
+  "office_c": {
+    "ok": true,
+    "errors": [],
+    "tris": 4240,
+    "tri_budget": 6000,
+    "materials": [
+      "Appliance",
+      "Concrete",
+      "ConcreteDark",
+      "Metal",
+      "RoofMembrane",
+      "Teal",
+      "Trim",
+      "WindowDark"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -8.0,
+      -7.0,
+      0.0
+    ],
+    "bbox_max": [
+      8.0,
+      8.2,
+      21.4
+    ],
+    "size": [
+      16.0,
+      15.2,
+      21.4
+    ],
+    "notes": ""
+  },
+  "shelf": {
+    "ok": true,
+    "errors": [],
+    "tris": 1324,
+    "tri_budget": 1500,
+    "materials": [
+      "AccentRed",
+      "GoodsBlue",
+      "GoodsGreen",
+      "GoodsWhite",
+      "PaintedMetal",
+      "SignYellow",
+      "Trim"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -1.0,
+      -0.25,
+      0.0
+    ],
+    "bbox_max": [
+      1.0,
+      0.26,
+      1.6
+    ],
+    "size": [
+      2.0,
+      0.51,
+      1.6
+    ],
+    "notes": ""
+  },
+  "counter": {
+    "ok": true,
+    "errors": [],
+    "tris": 364,
+    "tri_budget": 1500,
+    "materials": [
+      "Appliance",
+      "ConcreteDark",
+      "GoodsGreen",
+      "Teal",
+      "Trim",
+      "Wood"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -1.2,
+      -0.35,
+      0.0
+    ],
+    "bbox_max": [
+      1.2,
+      0.35,
+      1.33
+    ],
+    "size": [
+      2.4,
+      0.7,
+      1.33
+    ],
+    "notes": ""
+  },
+  "fridge": {
+    "ok": true,
+    "errors": [],
+    "tris": 808,
+    "tri_budget": 1500,
+    "materials": [
+      "AccentRed",
+      "Appliance",
+      "Glass",
+      "GoodsBlue",
+      "GoodsGreen",
+      "GoodsWhite",
+      "Metal",
+      "Trim"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -0.6,
+      -0.4,
+      0.0
+    ],
+    "bbox_max": [
+      0.6,
+      0.44,
+      2.0
+    ],
+    "size": [
+      1.2,
+      0.84,
+      2.0
+    ],
+    "notes": ""
+  },
+  "soda_can": {
+    "ok": true,
+    "errors": [],
+    "tris": 176,
+    "tri_budget": 400,
+    "materials": [
+      "AccentRed",
+      "GoodsWhite",
+      "Metal"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.043,
+      -0.043,
+      0.0
+    ],
+    "bbox_max": [
+      0.043,
+      0.043,
+      0.16
+    ],
+    "size": [
+      0.086,
+      0.086,
+      0.16
+    ],
+    "notes": ""
+  },
+  "chips_bag": {
+    "ok": true,
+    "errors": [],
+    "tris": 220,
+    "tri_budget": 400,
+    "materials": [
+      "AccentRed",
+      "SignYellow"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.14,
+      -0.049,
+      0.0
+    ],
+    "bbox_max": [
+      0.14,
+      0.049,
+      0.38
+    ],
+    "size": [
+      0.28,
+      0.098,
+      0.38
+    ],
+    "notes": ""
+  },
+  "cash_bundle": {
+    "ok": true,
+    "errors": [],
+    "tris": 168,
+    "tri_budget": 400,
+    "materials": [
+      "CashGreen",
+      "PaperBand"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.1,
+      -0.1,
+      -0.001
+    ],
+    "bbox_max": [
+      0.1,
+      0.105,
+      0.092
+    ],
+    "size": [
+      0.2,
+      0.205,
+      0.093
+    ],
+    "notes": ""
+  },
+  "watch_box": {
+    "ok": true,
+    "errors": [],
+    "tris": 176,
+    "tri_budget": 400,
+    "materials": [
+      "Gold",
+      "VelvetNavy"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.071,
+      -0.071,
+      0.0
+    ],
+    "bbox_max": [
+      0.071,
+      0.071,
+      0.104
+    ],
+    "size": [
+      0.142,
+      0.142,
+      0.104
+    ],
+    "notes": ""
+  },
+  "medkit": {
+    "ok": true,
+    "errors": [],
+    "tris": 148,
+    "tri_budget": 400,
+    "materials": [
+      "AccentRed",
+      "MedWhite",
+      "Trim"
+    ],
+    "colliders": 0,
+    "bbox_min": [
+      -0.163,
+      -0.118,
+      0.0
+    ],
+    "bbox_max": [
+      0.163,
+      0.15,
+      0.116
+    ],
+    "size": [
+      0.326,
+      0.268,
+      0.116
+    ],
+    "notes": ""
+  },
+  "lamp_post": {
+    "ok": true,
+    "errors": [],
+    "tris": 236,
+    "tri_budget": 1500,
+    "materials": [
+      "ConcreteDark",
+      "DarkMetal",
+      "LampGlow"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -0.2,
+      -0.2,
+      0.0
+    ],
+    "bbox_max": [
+      0.2,
+      1.493,
+      4.5
+    ],
+    "size": [
+      0.4,
+      1.693,
+      4.5
+    ],
+    "notes": "origin at pole base; arm overhangs toward -Z"
+  },
+  "lamp_post_broken": {
+    "ok": true,
+    "errors": [],
+    "tris": 220,
+    "tri_budget": 1500,
+    "materials": [
+      "ConcreteDark",
+      "DarkMetal",
+      "Trim"
+    ],
+    "colliders": 2,
+    "bbox_min": [
+      -0.636,
+      -0.2,
+      -0.0
+    ],
+    "bbox_max": [
+      0.2,
+      4.728,
+      0.59
+    ],
+    "size": [
+      0.836,
+      4.928,
+      0.59
+    ],
+    "notes": "origin at stump base; pole lies toward Godot -Z"
+  },
+  "hydrant": {
+    "ok": true,
+    "errors": [],
+    "tris": 540,
+    "tri_budget": 1500,
+    "materials": [
+      "HydrantRed",
+      "Metal"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -0.21,
+      -0.2,
+      0.0
+    ],
+    "bbox_max": [
+      0.21,
+      0.24,
+      0.77
+    ],
+    "size": [
+      0.42,
+      0.44,
+      0.77
+    ],
+    "notes": ""
+  },
+  "hydrant_broken": {
+    "ok": true,
+    "errors": [],
+    "tris": 356,
+    "tri_budget": 1500,
+    "materials": [
+      "DarkMetal",
+      "HydrantRed",
+      "Metal"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -0.19,
+      -0.2,
+      0.0
+    ],
+    "bbox_max": [
+      0.19,
+      0.2,
+      0.29
+    ],
+    "size": [
+      0.38,
+      0.4,
+      0.29
+    ],
+    "notes": ""
+  },
+  "trash_bin": {
+    "ok": true,
+    "errors": [],
+    "tris": 356,
+    "tri_budget": 1500,
+    "materials": [
+      "BinGreen",
+      "DarkMetal",
+      "Trim"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -0.32,
+      -0.32,
+      0.0
+    ],
+    "bbox_max": [
+      0.32,
+      0.32,
+      1.04
+    ],
+    "size": [
+      0.64,
+      0.64,
+      1.04
+    ],
+    "notes": ""
+  },
+  "bench": {
+    "ok": true,
+    "errors": [],
+    "tris": 748,
+    "tri_budget": 1500,
+    "materials": [
+      "DarkMetal",
+      "Wood"
+    ],
+    "colliders": 2,
+    "bbox_min": [
+      -0.9,
+      -0.279,
+      0.0
+    ],
+    "bbox_max": [
+      0.9,
+      0.28,
+      0.86
+    ],
+    "size": [
+      1.8,
+      0.559,
+      0.86
+    ],
+    "notes": ""
+  },
+  "traffic_cone": {
+    "ok": true,
+    "errors": [],
+    "tris": 132,
+    "tri_budget": 1500,
+    "materials": [
+      "ConeOrange",
+      "LaneWhite",
+      "Rubber"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -0.19,
+      -0.19,
+      0.0
+    ],
+    "bbox_max": [
+      0.19,
+      0.19,
+      0.7
+    ],
+    "size": [
+      0.38,
+      0.38,
+      0.7
+    ],
+    "notes": ""
+  },
+  "street_tree": {
+    "ok": true,
+    "errors": [],
+    "tris": 372,
+    "tri_budget": 1500,
+    "materials": [
+      "Bark",
+      "Concrete",
+      "DarkMetal",
+      "Foliage",
+      "FoliageDark",
+      "Soil"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -2.018,
+      -1.563,
+      0.0
+    ],
+    "bbox_max": [
+      2.023,
+      1.686,
+      5.48
+    ],
+    "size": [
+      4.041,
+      3.249,
+      5.48
+    ],
+    "notes": ""
+  },
+  "dumpster": {
+    "ok": true,
+    "errors": [],
+    "tris": 436,
+    "tri_budget": 1500,
+    "materials": [
+      "DarkMetal",
+      "DumpsterGreen",
+      "Rubber",
+      "SignYellow"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -1.03,
+      -0.57,
+      0.0
+    ],
+    "bbox_max": [
+      1.03,
+      0.6,
+      1.25
+    ],
+    "size": [
+      2.06,
+      1.17,
+      1.25
+    ],
+    "notes": ""
+  },
+  "newspaper_box": {
+    "ok": true,
+    "errors": [],
+    "tris": 232,
+    "tri_budget": 1500,
+    "materials": [
+      "DarkMetal",
+      "Glass",
+      "Metal",
+      "NewsBlue"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -0.25,
+      -0.22,
+      0.0
+    ],
+    "bbox_max": [
+      0.25,
+      0.25,
+      1.117
+    ],
+    "size": [
+      0.5,
+      0.47,
+      1.117
+    ],
+    "notes": ""
+  },
+  "barrier": {
+    "ok": true,
+    "errors": [],
+    "tris": 140,
+    "tri_budget": 1500,
+    "materials": [
+      "Concrete",
+      "ConcreteDark",
+      "SignYellow"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -1.0,
+      -0.31,
+      0.0
+    ],
+    "bbox_max": [
+      1.0,
+      0.31,
+      0.81
+    ],
+    "size": [
+      2.0,
+      0.62,
+      0.81
+    ],
+    "notes": ""
+  },
+  "road_tile": {
+    "ok": true,
+    "errors": [],
+    "tris": 60,
+    "tri_budget": 500,
+    "materials": [
+      "Asphalt",
+      "LaneWhite",
+      "SignYellow"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -4.0,
+      -4.0,
+      0.0
+    ],
+    "bbox_max": [
+      4.0,
+      4.0,
+      0.03
+    ],
+    "size": [
+      8.0,
+      8.0,
+      0.03
+    ],
+    "notes": ""
+  },
+  "sidewalk_tile": {
+    "ok": true,
+    "errors": [],
+    "tris": 220,
+    "tri_budget": 500,
+    "materials": [
+      "Concrete",
+      "Pavement"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -2.0,
+      -2.0,
+      0.0
+    ],
+    "bbox_max": [
+      2.0,
+      2.0,
+      0.17
+    ],
+    "size": [
+      4.0,
+      4.0,
+      0.17
+    ],
+    "notes": ""
+  },
+  "crosswalk_tile": {
+    "ok": true,
+    "errors": [],
+    "tris": 144,
+    "tri_budget": 500,
+    "materials": [
+      "Asphalt",
+      "LaneWhite"
+    ],
+    "colliders": 1,
+    "bbox_min": [
+      -4.0,
+      -4.0,
+      0.0
+    ],
+    "bbox_max": [
+      4.0,
+      4.0,
+      0.03
+    ],
+    "size": [
+      8.0,
+      8.0,
+      0.03
+    ],
+    "notes": ""
+  }
+}

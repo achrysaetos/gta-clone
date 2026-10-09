@@ -1,0 +1,365 @@
+{
+  "apartment_a": {
+    "footprint": [
+      12.0,
+      12.0
+    ],
+    "height": 14.0
+  },
+  "apartment_b": {
+    "footprint": [
+      14.0,
+      12.0
+    ],
+    "height": 10.6
+  },
+  "barrier": {
+    "length_axis": "X (Godot)"
+  },
+  "bench": {
+    "front": "-Z (Godot)"
+  },
+  "car_sedan": {
+    "wheel_radius": 0.36,
+    "wheel_width": 0.24,
+    "wheel_hubs_godot": {
+      "Front_Left": [
+        -0.78,
+        0.36,
+        -1.34
+      ],
+      "Front_Right": [
+        0.78,
+        0.36,
+        -1.34
+      ],
+      "Rear_Left": [
+        -0.78,
+        0.36,
+        1.3
+      ],
+      "Rear_Right": [
+        0.78,
+        0.36,
+        1.3
+      ]
+    },
+    "front": "-Z (Godot)"
+  },
+  "cash_bundle": {
+    "real_scale": 1.3
+  },
+  "character_parts": {
+    "joints": {
+      "Hips": {
+        "parent": "",
+        "offset": [
+          0.0,
+          0.95,
+          0.0
+        ]
+      },
+      "Torso": {
+        "parent": "Hips",
+        "offset": [
+          0.0,
+          0.07,
+          0.0
+        ]
+      },
+      "Head": {
+        "parent": "Torso",
+        "offset": [
+          0.0,
+          0.53,
+          0.0
+        ]
+      },
+      "UpperArm_L": {
+        "parent": "Torso",
+        "offset": [
+          -0.22,
+          0.45,
+          0.0
+        ]
+      },
+      "LowerArm_L": {
+        "parent": "UpperArm_L",
+        "offset": [
+          0.0,
+          -0.3,
+          0.0
+        ]
+      },
+      "UpperArm_R": {
+        "parent": "Torso",
+        "offset": [
+          0.22,
+          0.45,
+          0.0
+        ]
+      },
+      "LowerArm_R": {
+        "parent": "UpperArm_R",
+        "offset": [
+          0.0,
+          -0.3,
+          0.0
+        ]
+      },
+      "UpperLeg_L": {
+        "parent": "Hips",
+        "offset": [
+          -0.1,
+          -0.07,
+          0.0
+        ]
+      },
+      "LowerLeg_L": {
+        "parent": "UpperLeg_L",
+        "offset": [
+          0.0,
+          -0.44,
+          0.0
+        ]
+      },
+      "UpperLeg_R": {
+        "parent": "Hips",
+        "offset": [
+          0.1,
+          -0.07,
+          0.0
+        ]
+      },
+      "LowerLeg_R": {
+        "parent": "UpperLeg_R",
+        "offset": [
+          0.0,
+          -0.44,
+          0.0
+        ]
+      }
+    },
+    "pivot_world_godot": {
+      "Hips": [
+        0.0,
+        0.95,
+        0.0
+      ],
+      "Torso": [
+        0.0,
+        1.02,
+        0.0
+      ],
+      "Head": [
+        0.0,
+        1.55,
+        0.0
+      ],
+      "UpperArm_L": [
+        -0.22,
+        1.47,
+        0.0
+      ],
+      "LowerArm_L": [
+        -0.22,
+        1.17,
+        0.0
+      ],
+      "UpperArm_R": [
+        0.22,
+        1.47,
+        0.0
+      ],
+      "LowerArm_R": [
+        0.22,
+        1.17,
+        0.0
+      ],
+      "UpperLeg_L": [
+        -0.1,
+        0.88,
+        0.0
+      ],
+      "LowerLeg_L": [
+        -0.1,
+        0.44,
+        0.0
+      ],
+      "UpperLeg_R": [
+        0.1,
+        0.88,
+        0.0
+      ],
+      "LowerLeg_R": [
+        0.1,
+        0.44,
+        0.0
+      ]
+    },
+    "height": 1.78,
+    "front": "-Z (Godot)",
+    "left": "-X (Godot)"
+  },
+  "chips_bag": {
+    "real_scale": 1.3
+  },
+  "corner_shop": {
+    "front": "-Z (Godot)",
+    "interior_godot": {
+      "min": [
+        -5.0,
+        0.05,
+        -4.0
+      ],
+      "max": [
+        5.0,
+        3.6,
+        4.0
+      ]
+    },
+    "door_opening_godot": {
+      "x": [
+        2.4,
+        3.6
+      ],
+      "z": -4.125,
+      "height": 2.3,
+      "width": 1.2
+    },
+    "door_hinge_godot": [
+      2.4,
+      0.0,
+      -4.125
+    ],
+    "window_center_godot": [
+      -1.75,
+      1.6,
+      -4.125
+    ],
+    "window_size": [
+      3.5,
+      1.8
+    ],
+    "roof_node": "Roof"
+  },
+  "counter": {
+    "size": [
+      2.4,
+      1.0,
+      0.7
+    ],
+    "customer_side": "-Z (Godot)",
+    "register_screen_faces": "+Z (Godot, cashier)"
+  },
+  "crosswalk_tile": {
+    "size": [
+      8,
+      8
+    ],
+    "surface_y": 0.02,
+    "stripes_along": "Z (Godot)"
+  },
+  "door": {
+    "origin": "hinge edge, bottom",
+    "leaf_extends": "+X (Godot)",
+    "size": [
+      1.2,
+      2.3,
+      0.06
+    ]
+  },
+  "dumpster": {
+    "front": "-Z (Godot)"
+  },
+  "fridge": {
+    "size": [
+      1.2,
+      2.0,
+      0.8
+    ],
+    "front": "-Z (Godot)"
+  },
+  "hydrant": {},
+  "hydrant_broken": {
+    "spray_origin_godot": [
+      0.0,
+      0.25,
+      0.0
+    ]
+  },
+  "lamp_post": {
+    "origin": "pole base",
+    "arm_toward": "-Z (Godot)",
+    "light_pos_godot": [
+      0.0,
+      4.23,
+      -1.26
+    ]
+  },
+  "lamp_post_broken": {
+    "origin": "stump base",
+    "lies_toward": "-Z (Godot)",
+    "length": 4.72
+  },
+  "medkit": {
+    "real_scale": 1.3
+  },
+  "newspaper_box": {
+    "front": "-Z (Godot)"
+  },
+  "office_c": {
+    "footprint": [
+      16.0,
+      14.0
+    ],
+    "height": 18.6
+  },
+  "pistol": {
+    "origin": "grip",
+    "muzzle_godot": [
+      0.0,
+      0.058,
+      -0.153
+    ]
+  },
+  "road_tile": {
+    "size": [
+      8,
+      8
+    ],
+    "surface_y": 0.02,
+    "lanes_along": "Z (Godot)"
+  },
+  "shelf": {
+    "size": [
+      2.0,
+      1.6,
+      0.5
+    ],
+    "front": "-Z (Godot)"
+  },
+  "sidewalk_tile": {
+    "size": [
+      4,
+      4
+    ],
+    "surface_y": 0.17,
+    "curb_edge": "-X (Godot)",
+    "curb_height_above_road": 0.15
+  },
+  "soda_can": {
+    "real_scale": 1.3
+  },
+  "street_tree": {},
+  "traffic_cone": {},
+  "trash_bin": {},
+  "watch_box": {
+    "real_scale": 1.3
+  },
+  "wheel": {
+    "radius": 0.36,
+    "width": 0.24,
+    "axle": "X"
+  }
+}

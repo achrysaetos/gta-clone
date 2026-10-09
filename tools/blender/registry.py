@@ -1,0 +1,86 @@
+"""Single source of truth for every generated asset: how to build it and what
+the validator must prove about the exported GLB."""
+from dataclasses import dataclass, field
+from typing import Callable
+
+from assets import buildings, character, ground, interior, props, vehicles
+
+
+@dataclass(frozen=True)
+class AssetSpec:
+    name: str
+    build: Callable[[], dict | None]
+    tris: int                       # triangle budget (visual meshes only)
+    mats: int = 6                   # max distinct materials
+    nodes: tuple = ()               # node names that must exist
+    colliders: tuple = (1, 6)       # allowed count of *-colonly boxes
+    min_z: float | None = 0.0       # expected visual min Z (Blender/Godot up); None = skip
+    center_xy: bool = True          # visual bbox centered on origin in the ground plane
+    size: tuple | None = None       # expected visual bbox (x, y, z) in Blender axes, +-tol
+    size_tol: float = 0.15
+    notes: str = ""
+
+
+SPECS = [
+    AssetSpec("car_sedan", vehicles.car_sedan, tris=5000, mats=6, nodes=("Body",),
+              colliders=(0, 0), min_z=vehicles.BODY_BOTTOM, size=(1.85, 4.4, 1.45), size_tol=0.25,
+              notes="origin on ground under footprint center; body floats at wheel clearance"),
+    AssetSpec("wheel", vehicles.wheel, tris=600, mats=3, nodes=("Wheel",), colliders=(0, 0),
+              min_z=-vehicles.WHEEL_R, size=(0.28, 0.72, 0.72), size_tol=0.05,
+              notes="origin at hub center"),
+    AssetSpec("character_parts", character.character_parts, tris=3000, mats=5,
+              nodes=tuple(character.JOINTS), colliders=(0, 0), size=(0.66, 0.3, 1.78), size_tol=0.15,
+              notes="parts placed at assembled positions; each node origin is its joint pivot"),
+    AssetSpec("pistol", character.pistol, tris=400, mats=3, nodes=("Pistol",), colliders=(0, 0),
+              min_z=None, center_xy=False, notes="origin at grip"),
+    # architecture
+    AssetSpec("corner_shop", buildings.corner_shop, tris=6000, mats=14,
+              nodes=("Walls", "Floor", "Window", "Sign", "Awning", "Roof", "RoofSlab", "Parapet", "ACUnit",
+                     "FloorCol-colonly", "WallFrontACol-colonly", "WallFrontBCol-colonly"),
+              colliders=(6, 6), size=(10.6, 9.6, 4.86), size_tol=0.1,
+              notes="awning projects 1.0 m past the front wall; footprint centered"),
+    AssetSpec("door", buildings.door, tris=600, mats=3, nodes=("Door",), colliders=(1, 1),
+              center_xy=False, size=(1.2, 0.14, 2.3), size_tol=0.1, notes="origin at hinge edge bottom"),
+    AssetSpec("apartment_a", buildings.apartment_a, tris=6000, mats=12, nodes=("Building",),
+              colliders=(1, 1)),
+    AssetSpec("apartment_b", buildings.apartment_b, tris=6000, mats=12, nodes=("Building",),
+              colliders=(1, 1), notes="fire escape on +X side"),
+    AssetSpec("office_c", buildings.office_c, tris=6000, mats=12, nodes=("Building",), colliders=(1, 1)),
+    # shop interior
+    AssetSpec("shelf", interior.shelf, tris=1500, mats=7, nodes=("Shelf",), colliders=(1, 1),
+              size=(2.0, 0.5, 1.6), size_tol=0.1),
+    AssetSpec("counter", interior.counter, tris=1500, mats=7, nodes=("Counter", "Register"),
+              colliders=(1, 1), size=(2.4, 0.7, 1.33), size_tol=0.1),
+    AssetSpec("fridge", interior.fridge, tris=1500, mats=8, nodes=("Fridge", "FridgeGlass"),
+              colliders=(1, 1), size=(1.2, 0.84, 2.0), size_tol=0.1),
+    # pickups
+    AssetSpec("soda_can", interior.soda_can, tris=400, mats=3, nodes=("SodaCan",), colliders=(0, 0)),
+    AssetSpec("chips_bag", interior.chips_bag, tris=400, mats=2, nodes=("ChipsBag",), colliders=(0, 0)),
+    AssetSpec("cash_bundle", interior.cash_bundle, tris=400, mats=2, nodes=("CashBundle",), colliders=(0, 0)),
+    AssetSpec("watch_box", interior.watch_box, tris=400, mats=2, nodes=("WatchBox",), colliders=(0, 0)),
+    AssetSpec("medkit", interior.medkit, tris=400, mats=3, nodes=("Medkit",), colliders=(0, 0)),
+    # street props
+    AssetSpec("lamp_post", props.lamp_post, tris=1500, mats=3, nodes=("LampPost",),
+              size=(0.4, 1.7, 4.5), size_tol=0.15, notes="origin at pole base; arm overhangs toward -Z"),
+    AssetSpec("lamp_post_broken", props.lamp_post_broken, tris=1500, mats=3, nodes=("LampPostBroken",),
+              center_xy=False, notes="origin at stump base; pole lies toward Godot -Z"),
+    AssetSpec("hydrant", props.hydrant, tris=1500, mats=2, nodes=("Hydrant",)),
+    AssetSpec("hydrant_broken", props.hydrant_broken, tris=1500, mats=3, nodes=("HydrantBroken",)),
+    AssetSpec("trash_bin", props.trash_bin, tris=1500, mats=3, nodes=("TrashBin",)),
+    AssetSpec("bench", props.bench, tris=1500, mats=2, nodes=("Bench",), size=(1.8, 0.6, 0.86)),
+    AssetSpec("traffic_cone", props.traffic_cone, tris=1500, mats=3, nodes=("TrafficCone",),
+              size=(0.38, 0.38, 0.7)),
+    AssetSpec("street_tree", props.street_tree, tris=1500, mats=6, nodes=("StreetTree",)),
+    AssetSpec("dumpster", props.dumpster, tris=1500, mats=4, nodes=("Dumpster",)),
+    AssetSpec("newspaper_box", props.newspaper_box, tris=1500, mats=4, nodes=("NewspaperBox",)),
+    AssetSpec("barrier", props.barrier, tris=1500, mats=3, nodes=("Barrier",), size=(2.0, 0.6, 0.81)),
+    # ground kit
+    AssetSpec("road_tile", ground.road_tile, tris=500, mats=3, nodes=("Road",), colliders=(1, 1),
+              size=(8, 8, 0.03), size_tol=0.05),
+    AssetSpec("sidewalk_tile", ground.sidewalk_tile, tris=500, mats=2, nodes=("Sidewalk",),
+              colliders=(1, 1), size=(4, 4, 0.17), size_tol=0.05),
+    AssetSpec("crosswalk_tile", ground.crosswalk_tile, tris=500, mats=2, nodes=("Crosswalk",),
+              colliders=(1, 1), size=(8, 8, 0.03), size_tol=0.05),
+]
+
+BY_NAME = {s.name: s for s in SPECS}
