@@ -20,7 +20,7 @@ const CHAT_RANGE := 2.5
 const CHAT_COOLDOWN := 8.0
 ## How much of a grievance survives each retelling.
 const RUMOR_DECAY := 0.5
-const VIOLENT := ["discharge", "assault", "murder", "assault_officer"]
+const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson"]
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
 ## reports_on_own_faction: any crime against its own faction is reported.
@@ -212,7 +212,7 @@ func _grievance(crime: Dictionary) -> float:
 func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
 	if state == State.DEAD or body.inside or source == body or body.global_position.distance_to(at) > radius:
 		return
-	if kind == "gunshot" and role != "guard" and state in [State.ROUTINE, State.REPORT]:
+	if kind in ["gunshot", "fire"] and role != "guard" and state in [State.ROUTINE, State.REPORT]:
 		_threat = source
 		_threat_pos = at
 		_enter(State.COWER if _cfg["cower"] else State.FLEE)

@@ -53,7 +53,8 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | --- | --- | --- | --- |
 | 3.1 | Civilians hold personal opinions; grievances scale with severity, one incident counts once; idle neighbors pass stories on at half strength | done | test_rumors, test_one_kill_is_one_grievance |
 | 3.2 | NPC crime: a starving resident with no money shoplifts (needs Law to track suspects other than the player) | todo | hungry broke resident steals; shopkeeper reports; guard pursues that resident, not the player |
-| 3.3 | Fire: flammable props, spread, burning cars, NPCs flee fire, guards call it in | todo | a fire started at a bin spreads to neighbors and burns out; persisted |
+| 3.3 | Fire: flammable props burn, spread heat, burn out to wreckage, hurt and scare people; lighter + arson crime | done | test_fire |
+| 3.4 | Fire on cars (wrecked car burns, explodes, ignites neighbors) and buildings (shop interior) | todo | a wrecked car fire spreads to a bin; shop fire closes the shop |
 
 ## Later
 

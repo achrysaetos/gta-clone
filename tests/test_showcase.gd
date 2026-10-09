@@ -80,3 +80,16 @@ func test_midday_street_life(h: GameHarness) -> void:
 	h.note("%d NPCs outdoors at %.1f h" % [out, h.world.hour()])
 	h.check(out >= 10, "the street is populated at midday")
 	await h.shot("view_midday_street")
+
+
+func test_fire_at_dusk(h: GameHarness) -> void:
+	await h.set_hour(19.6)
+	for id in Game.entities():
+		var e = Game.entity(id)
+		if e is Destructible and e.kind == "trash_bin" and e.global_position.distance_to(Vector3(-5.6, 0.12, -8.2)) < 0.5:
+			e.ignite()
+	h.player.global_position = Vector3(-2, 0.15, -6.5)
+	h.world.camera.zoom = 16.0
+	h.world.camera.snap()
+	await h.seconds(5.0)
+	await h.shot("view_fire_dusk")

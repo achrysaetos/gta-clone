@@ -73,6 +73,7 @@ static func data() -> Dictionary:
 			{"id": "pickup_watch_1", "item": "watch", "pos": Vector3(-14.2, 1.12, -12.5), "owner": "shop"},
 			{"id": "pickup_cash_1", "item": "cash", "pos": Vector3(-14.2, 1.12, -13.9), "owner": "shop"},
 			{"id": "pickup_soda_2", "item": "soda", "pos": Vector3(-6.6, 1.2, -16.45), "owner": "shop"},
+			{"id": "pickup_lighter_1", "item": "lighter", "pos": Vector3(-9.2, 1.2, -13.2), "owner": "shop"},
 		],
 		"npcs": [
 			{"id": "npc_shopkeeper", "name": "Marta", "role": "shopkeeper", "faction": "shop", "pos": counter, "armed": false,
