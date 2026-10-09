@@ -26,10 +26,10 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 1.8 | Guard firefight fairness: guard shoots at 2+ stars, player can be WASTED and respawns; player can down the guard | done | new test: both outcomes reachable, respawn restores control |
 | 1.9 | Use corner_shop.glb and door.glb art instead of code boxes for the shop | done | commit 89be5e7, test_chain green |
 | 1.10 | Footsteps, ambient city bed, wanted stingers | done | test_audio |
-| 1.11 | Draw calls: palette-baked buildings and props (169 -> 78 surfaces in the kit) | done, partial | 1385 -> 812 measured; characters (17 surfaces x ~30) are the next lever (1.14) |
-| 1.14 | Character draw calls: bake character parts to vertex colors with per-NPC tint via instance uniforms | todo | draw calls < 400 in test_perf |
 | 1.12 | Occluder hiding also reveals NPCs engaged with the player (the guard is hidden behind the south office block during firefights) | done | test_showcase asserts a pursuing guard is visible; firefight shots show him |
 
+| 1.11 | Draw calls: palette-baked buildings and props (169 -> 78 surfaces in the kit) | done, partial | 1385 -> 812 measured; characters (17 surfaces x ~30) are the next lever (1.14) |
+| 1.14 | Character draw calls: bake character parts to vertex colors with per-NPC tint via instance uniforms | todo | draw calls < 400 in test_perf |
 | 1.13 | Review leftovers: one kill counts as discharge + assault + murder so each witness takes three standing hits; NPC auto-close can shut the door on a player standing in it; damaging an owned car is no crime | done | a test per case |
 
 ## Phase 2. Living neighborhood
@@ -46,6 +46,8 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 2.7 | Hunger, wages and the shop till: residents buy food, the register holds the till, no shopkeeper means no food | done | test_economy |
 | 2.8 | Walkers cross roads at crossings (data), routing through nested crossings | done | test_walkers_cross_at_crossings |
 
+| 2.10 | Seated occupants (player or NPC) cannot be shot; bailed-out drivers stand idle and never return to a car | todo | a shot through a window can hit the driver; a bailed driver resumes a routine |
+| 2.11 | A car on a crossing creeps through at 2 m/s, shoving people (no injury below 4 m/s closing). Replace with walkers that avoid parked cars | todo | no crossing deadlock with the creep rule removed |
 | 2.9 | Investigate: an idle NPC turned ~90° in 3 frames in a test | done | not a game bug: the test cleared the routine mid-walk, and the body acted on the previous frame's walk intent for one frame (0.63 m/s = one frame at 38 m/s²) and turned. Two earlier explanations (teleport velocity, separation shove) were wrong. The test now clears intent too |
 
 ## Phase 3. Emergent simulation

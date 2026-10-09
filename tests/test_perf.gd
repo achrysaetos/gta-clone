@@ -34,3 +34,6 @@ func test_frame_budget_while_driving(h: GameHarness) -> void:
 		Performance.get_monitor(Performance.OBJECT_COUNT)])
 	var budget := 4.0 if headless else 16.6
 	h.check(p95 < budget, "p95 frame %.2f ms within %.1f ms budget" % [p95, budget])
+	if not headless:
+		h.check(draw_calls.max() < 1000, "draw calls %d within the 1000 gate" % draw_calls.max())
+		h.check(vmem < 1024.0, "video memory %.0f MB within 1 GB" % vmem)

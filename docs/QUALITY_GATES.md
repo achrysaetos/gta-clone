@@ -5,11 +5,11 @@ Measured on the target machine (Apple M1, 16 GB, 1600x900, Forward+). Re-measure
 | Gate | Budget | Current (2026-10-09) | Check |
 | --- | --- | --- | --- |
 | Rendered frame, p95, driving, zoom 34, vsync off, 28 NPCs + 4 traffic cars | < 16.6 ms | 12.0 ms (p50 10.6) | test_perf (windowed) |
-| Simulation-only frame, p95 | < 4 ms | measured per run in test_perf note | test_perf (headless) |
-| Draw calls per frame | < 1000 now, target < 400 | 812 (was ~1385 before the palette bake) | test_perf note |
+| Simulation-only frame, p95, 28 NPCs + 4 traffic cars | < 4 ms | 2.18 ms (was 0.25 ms with no crowd; yield and separation checks scan all humanoids) | test_perf (headless) |
+| Draw calls per frame (asserted windowed) | < 1000 now; target < 400 NOT met | 812 (was ~1385 before the palette bake) | test_perf (windowed) |
 | Video memory | < 1 GB | 188 MB | test_perf note |
 | World boot (build + navmesh bake, 0.15 m cells) | < 250 ms | ~170 ms | test_smoke timing |
-| Full gameplay suite | green, < 30 s headless | green, ~3 s | tools/test.sh |
+| Full gameplay suite | green, < 60 s headless | green, 61 tests, ~10 s | tools/test.sh |
 | Asset validation | 31/31, byte-identical rebuild | 31/31, identical | tools/blender/pipeline.sh |
 
 Gameplay gates, enforced by tests:
