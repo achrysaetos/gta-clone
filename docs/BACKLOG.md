@@ -29,6 +29,8 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 1.11 | Draw-call reduction: vertex-color palette for buildings and props in the Blender pipeline (surfaces = materials today, 8-12 per building) | todo, deferred | draw calls < 400 in test_perf; do after measuring 40 NPCs (2.2) |
 | 1.12 | Occluder hiding also reveals NPCs engaged with the player (the guard is hidden behind the south office block during firefights) | todo | test_showcase asserts a pursuing guard is visible; firefight shots show him |
 
+| 1.13 | Review leftovers: one kill counts as discharge + assault + murder so each witness takes three standing hits; NPC auto-close can shut the door on a player standing in it; damaging an owned car is no crime | todo | a test per case |
+
 ## Phase 2. Living neighborhood
 
 | # | Item | Status | Acceptance |

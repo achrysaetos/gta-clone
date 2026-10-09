@@ -130,8 +130,16 @@ func walk_to(target: Vector3, timeout := 10.0, radius := 0.5) -> bool:
 	return false
 
 
-func aim_at(point: Vector3) -> void:
+## Overrides mouse aim; pass null to hand aim back to the mouse.
+func aim_at(point: Variant) -> void:
 	player.get_node("Controller").aim_override = point
+
+
+## Stages a reported crime so the law reaches at least `stars` and security responds.
+func make_wanted(stars: int) -> void:
+	var type: String = {1: "theft", 2: "discharge", 3: "murder"}[stars]
+	var crime := world.law.commit(player, type, player.global_position)
+	Events.crime_reported.emit(Game.entity("npc_guard"), crime)
 
 
 func focus() -> Node:

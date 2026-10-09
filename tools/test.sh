@@ -4,4 +4,6 @@
 cd "$(dirname "$0")/.." || exit 1
 LIMIT=${LIMIT:-600}
 if [ -n "$WINDOWED" ]; then MODE=""; else MODE="--headless"; fi
+# A fresh checkout or worktree has no import cache yet.
+[ -d .godot/imported ] || godot --headless --path . --import > /dev/null 2>&1
 exec perl -e 'alarm shift; exec @ARGV' "$LIMIT" godot $MODE --path . --fixed-fps 60 -s tests/run.gd -- "$@"
