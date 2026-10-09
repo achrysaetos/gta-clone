@@ -7,6 +7,13 @@ var body: Humanoid
 var focus: Node = null
 ## When set, replaces mouse aim. Used by automated tests.
 var aim_override: Variant = null
+## Last cursor position seen in a mouse-motion event.
+var _cursor := Vector2.ZERO
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_cursor = event.position
 
 
 func _ready() -> void:
@@ -56,10 +63,14 @@ func _drive() -> void:
 func _aim() -> Vector3:
 	if aim_override != null:
 		return aim_override
+	return aim_from_screen(_cursor)
+
+
+## The point at muzzle height under a screen position.
+func aim_from_screen(screen: Vector2) -> Vector3:
 	var cam: Camera3D = Game.world.camera
-	var mouse := cam.get_viewport().get_mouse_position()
-	var origin := cam.project_ray_origin(mouse)
-	var dir := cam.project_ray_normal(mouse)
+	var origin := cam.project_ray_origin(screen)
+	var dir := cam.project_ray_normal(screen)
 	var plane := Plane(Vector3.UP, body.global_position.y + Humanoid.MUZZLE_HEIGHT)
 	var hit = plane.intersects_ray(origin, dir)
 	return hit if hit != null else body.global_position + body.forward() * 5.0

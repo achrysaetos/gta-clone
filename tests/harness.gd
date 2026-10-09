@@ -158,6 +158,10 @@ func focus() -> Node:
 	return player.get_node("Controller").focus
 
 
+func windowed() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
 func check(cond: bool, msg: String) -> bool:
 	if not cond:
 		failures.append(msg)

@@ -27,6 +27,8 @@ Before keeping a regression test, show that it fails without the fix: copy the f
 
 Staging scenarios: set positions directly (`h.player.global_position = ...`), use `h.make_wanted(stars)` for a reported crime, `h.world.factions.adjust(faction, "player", -100)` for hostility, and `h.player.take_damage(...)` for injury. `tests/test_review_regressions.gd` has short examples of each.
 
+Windowed-only checks: headless Godot delivers no mouse events and renders nothing. Tests that need either guard with `h.windowed()` and leave a note; run `WINDOWED=1 tools/test.sh test_controls` and the showcase tests before committing input or visual changes.
+
 Evidence: windowed shots go to the gitignored `evidence/`. When a milestone or a visual change lands, copy the few shots that prove it into `docs/evidence/` and commit them.
 
 ## Conventions
