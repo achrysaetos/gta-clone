@@ -119,14 +119,14 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 
 static func _ground(nav: Node) -> void:
 	var ext := LevelMicro.OUTER
-	var lot := solid(nav, Vector3(ext.get_center().x, -0.5, ext.get_center().y), Vector3(ext.size.x, 1.0, ext.size.y), mat("8f8a80"))
+	var lot := solid(nav, Vector3(ext.get_center().x, -0.5, ext.get_center().y), Vector3(ext.size.x, 1.0, ext.size.y), Materials.surface("lot"))
 	lot.name = "Ground"
-	var asphalt := mat("3a3c40", 0.92)
+	var asphalt := Materials.surface("asphalt")
 	var rz := LevelMicro.ROAD_Z
 	var cx := LevelMicro.CROSS_X
 	quad(nav, Vector3(ext.get_center().x, 0.005, (rz.x + rz.y) / 2), Vector2(ext.size.x, rz.y - rz.x), asphalt)
 	quad(nav, Vector3((cx.x + cx.y) / 2, 0.004, ext.get_center().y), Vector2(cx.y - cx.x, ext.size.y), asphalt)
-	var line := mat("d9d2bf", 0.6)
+	var line := Materials.surface("road_paint")
 	var x := ext.position.x + 2.0
 	while x < ext.end.x:
 		if x < cx.x - 1.0 or x > cx.y + 1.0:
@@ -144,8 +144,8 @@ static func _ground(nav: Node) -> void:
 				quad(nav, Vector3(c["at"], 0.013, t), Vector2(2.6, 0.8), line)
 			else:
 				quad(nav, Vector3(t, 0.013, c["at"]), Vector2(0.8, 2.6), line)
-	var walk := mat("b8b0a2", 0.9)
-	var curb := mat("cfc8ba", 0.8)
+	var walk := Materials.surface("sidewalk")
+	var curb := Materials.surface("curb")
 	var h := LevelMicro.CURB
 	var w := LevelMicro.SIDEWALK
 	# Sidewalk slabs, split around the cross street so the road stays clear.
@@ -169,6 +169,7 @@ static func _shop(world: Node3D, nav: Node) -> void:
 	nav.add_child(shop)
 	# The breakable Destructible window replaces the static pane.
 	shop.get_node("Window").free()
+	shop.get_node("Sign").material_override = Materials.palette(true)
 	var door := Door.new()
 	door.persist_id = "door_shop"
 	door.owner_faction = "shop"
@@ -201,6 +202,7 @@ static func _backdrop(nav: Node, b: Dictionary, rng: RandomNumberGenerator) -> v
 		node.rotation.y = b["rot"]
 		node.add_to_group("occluder")
 		nav.add_child(node)
+		Materials.light_windows(node, b["kind"], Materials.window_seed(rng.seed, b["pos"]))
 		return
 	var tones := ["9a5a46", "b8b0a2", "7d8a8f", "a39176", "8a6f5e"]
 	var body := solid(nav, b["pos"] + Vector3(0, size.y / 2, 0), size, mat(tones[rng.randi() % tones.size()]))
@@ -255,10 +257,10 @@ static func _filler(nav: Node, authored: Array, lots: Array, rng: RandomNumberGe
 
 static func _lot(nav: Node, lot: Dictionary) -> void:
 	var r: Rect2 = lot["rect"]
+	quad(nav, Vector3(r.get_center().x, 0.006, r.get_center().y), r.size, Materials.surface(lot["kind"] if Materials.SURFACES.has(lot["kind"]) else "lot"))
 	if lot["kind"] != "parking":
 		return
-	quad(nav, Vector3(r.get_center().x, 0.006, r.get_center().y), r.size, mat("44464a", 0.9))
-	var line := mat("d9d2bf", 0.6)
+	var line := Materials.surface("road_paint")
 	var x := r.position.x + 1.0
 	while x <= r.end.x - 1.0:
 		quad(nav, Vector3(x, 0.012, r.position.y + 3.0), Vector2(0.12, 5.0), line)

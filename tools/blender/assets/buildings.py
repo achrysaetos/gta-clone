@@ -220,7 +220,11 @@ def _facade_building(w, d, ground_h, floors, floor_h, wall, cols_x, cols_y, acce
         mb.box((-hx, sy * hy, top + 0.3), (hx, sy * (hy - 0.3), ptop), wall, 0.03)
     for sx in (-1, 1):
         mb.box((sx * hx, -hy + 0.3, top + 0.3), (sx * (hx - 0.3), hy - 0.3, ptop), wall, 0.03)
-    return mb, top + 0.15, rng
+    # Window grid in Godot terms (x along width, -z along depth) so night
+    # lighting can address each pane without copying these numbers.
+    grid = {"ground_h": ground_h, "floor_h": floor_h, "floors": floors, "pier": pier,
+            "size": [w, d], "cols": [cols_x, cols_y]}
+    return mb, top + 0.15, rng, grid
 
 
 def _water_tank(mb, x, y, z):
@@ -250,7 +254,7 @@ def _bulkhead(mb, x, y, z, mat):
 
 def apartment_a():
     w, d = 12.0, 12.0
-    mb, rz, rng = _facade_building(w, d, 4.0, 3, 3.0, "Brick", 4, 4, "Teal", seed=1)
+    mb, rz, rng, grid = _facade_building(w, d, 4.0, 3, 3.0, "Brick", 4, 4, "Teal", seed=1)
     _water_tank(mb, -2.5, -2.0, rz)
     _bulkhead(mb, 2.8, -2.6, rz, "Brick")
     _vent(mb, 3.5, 3.0, rz)
@@ -258,12 +262,12 @@ def apartment_a():
     _ac(mb, 0.5, 3.2, rz)
     mb.finish("Building")
     collider("Building", (-w / 2, -d / 2, 0), (w / 2, d / 2, 14.0))
-    return {"footprint": [w, d], "height": 14.0}
+    return {"footprint": [w, d], "height": 14.0, "windows": grid}
 
 
 def apartment_b():
     w, d = 14.0, 12.0
-    mb, rz, rng = _facade_building(w, d, 3.6, 2, 3.0, "Stucco", 5, 4, "CanvasMuted", seed=2,
+    mb, rz, rng, grid = _facade_building(w, d, 3.6, 2, 3.0, "Stucco", 5, 4, "CanvasMuted", seed=2,
                                    plinth="BrickDark")
     # fire escape on the +X side
     hx = w / 2
@@ -283,12 +287,12 @@ def apartment_b():
     _bulkhead(mb, 3.0, -2.2, rz, "Stucco")
     mb.finish("Building")
     collider("Building", (-w / 2, -d / 2, 0), (w / 2, d / 2, 10.6))
-    return {"footprint": [w, d], "height": 10.6}
+    return {"footprint": [w, d], "height": 10.6, "windows": grid}
 
 
 def office_c():
     w, d = 16.0, 14.0
-    mb, rz, rng = _facade_building(w, d, 4.5, 4, 3.4, "Concrete", 6, 5, "Teal", seed=3,
+    mb, rz, rng, grid = _facade_building(w, d, 4.5, 4, 3.4, "Concrete", 6, 5, "Teal", seed=3,
                                    cornice=False, plinth="ConcreteDark")
     # mechanical penthouse + roof equipment
     mb.box((-3.5, -2.5, rz), (2.5, 2.5, rz + 3.0), "ConcreteDark", 0.04)
@@ -300,4 +304,4 @@ def office_c():
     _vent(mb, -1.0, 4.5, rz, 0.2)
     mb.finish("Building")
     collider("Building", (-w / 2, -d / 2, 0), (w / 2, d / 2, 18.6))
-    return {"footprint": [w, d], "height": 18.6}
+    return {"footprint": [w, d], "height": 18.6, "windows": grid}

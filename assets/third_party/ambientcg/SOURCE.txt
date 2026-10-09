@@ -1,0 +1,16 @@
+Source: ambientCG (https://ambientcg.com), downloaded 2026-10-09, 1K-JPG packages.
+License: CC0 1.0 Universal (https://docs.ambientcg.com/license/). No attribution required.
+
+Asset id            URL                                                   Maps kept
+Asphalt025C         https://ambientcg.com/view?id=Asphalt025C             Color, NormalGL, Roughness
+Concrete034         https://ambientcg.com/view?id=Concrete034             Color, NormalGL, Roughness
+Ground085           https://ambientcg.com/view?id=Ground085               Color, NormalGL, Roughness
+PavingStones128     https://ambientcg.com/view?id=PavingStones128         Color, NormalGL, Roughness
+Bricks085           https://ambientcg.com/view?id=Bricks085               Color, NormalGL
+Plaster001          https://ambientcg.com/view?id=Plaster001              Color, NormalGL
+AsphaltDamageSet001 https://ambientcg.com/view?id=AsphaltDamageSet001     decals/damage_*.png (Color + Opacity, cropped per patch)
+ManholeCover009     https://ambientcg.com/view?id=ManholeCover009         decals/manhole.png (Color + Opacity, 256 px)
+
+Download: https://ambientcg.com/get?file=<id>_1K-JPG.zip
+Rebuild the kept files from unzipped downloads with pack.gd (see its header).
+Import settings: VRAM compressed with mipmaps; NormalGL maps imported as normal maps.

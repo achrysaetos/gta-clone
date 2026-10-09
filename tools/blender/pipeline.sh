@@ -18,6 +18,7 @@ grep '^\[validate\]\|^  ' "$log"
 "$GODOT" --headless --path . --import
 # baked assets need the shared Palette material wired in via import settings, then a reimport
 python3 tools/blender/godot_import.py
+"$GODOT" --headless --path . -s tools/blender/palette_material.gd
 "$GODOT" --headless --path . --import
 "$GODOT" --path . tools/render_assets.tscn
 exit $status

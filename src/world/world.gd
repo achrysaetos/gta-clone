@@ -5,6 +5,20 @@ extends Node3D
 
 const DAY_SECONDS := 900.0
 const START_HOUR := 16.5
+## Sky and ambient grade through the day, interpolated by hour (wraps at 24).
+## top/horizon: sky colors, fog: depth-fog color, ambient: sky light energy.
+const GRADE := [
+	{"h": 0.0, "top": Color("1a2a4a"), "horizon": Color("2c3a58"), "fog": Color("1a2230"), "ambient": 0.32},
+	{"h": 5.0, "top": Color("1e2a46"), "horizon": Color("3a3a4a"), "fog": Color("2a2c38"), "ambient": 0.32},
+	{"h": 6.5, "top": Color("4a6588"), "horizon": Color("e0a878"), "fog": Color("b09080"), "ambient": 0.4},
+	{"h": 9.0, "top": Color("5d7fa3"), "horizon": Color("c9c0b0"), "fog": Color("a8a296"), "ambient": 0.55},
+	{"h": 15.5, "top": Color("5d7fa3"), "horizon": Color("c9b9a3"), "fog": Color("a89f92"), "ambient": 0.55},
+	{"h": 17.3, "top": Color("56638a"), "horizon": Color("f0a060"), "fog": Color("c8906a"), "ambient": 0.5},
+	{"h": 18.4, "top": Color("343a62"), "horizon": Color("d0684a"), "fog": Color("80565a"), "ambient": 0.36},
+	{"h": 19.6, "top": Color("1a2a4a"), "horizon": Color("2c3a58"), "fog": Color("1e2534"), "ambient": 0.32},
+]
+## Overcast grade blended in by weather wetness.
+const OVERCAST := {"top": Color("6a7380"), "horizon": Color("8c9096"), "fog": Color("7c8088")}
 
 @export var world_seed := 1337
 
@@ -16,6 +30,10 @@ var hud: Node
 var nav: NavigationRegion3D
 var sun: DirectionalLight3D
 var env: Environment
+var sky_material: ProceduralSkyMaterial
+var weather: Weather
+## 0 by day, 1 at night: how strongly lit windows and signs glow.
+var night_glow := 0.0
 var player: Humanoid
 var spawn_points := {}
 var _content: Node3D
@@ -61,6 +79,9 @@ func _build_content() -> void:
 	_content.add_child(law)
 	economy = Economy.new()
 	_content.add_child(economy)
+	weather = Weather.new()
+	weather.name = "Weather"
+	_content.add_child(weather)
 	nav = NavigationRegion3D.new()
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
@@ -82,6 +103,7 @@ func _build_content() -> void:
 	var data := LevelMicro.data()
 	spawn_points = data["spawn_points"]
 	WorldBuilder.build(_content, nav, data, rng)
+	GroundDetail.scatter(_content, data, world_seed)
 	nav.bake_navigation_mesh(false)
 	_spawn_player(data["player"])
 	camera.target = player
@@ -128,11 +150,10 @@ func _build_environment() -> void:
 	env = Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("5d7fa3")
-	sm.sky_horizon_color = Color("c9b9a3")
 	sm.ground_horizon_color = Color("a89a88")
 	sm.ground_bottom_color = Color("4a4540")
 	sky.sky_material = sm
+	sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -180,17 +201,49 @@ func _process(_delta: float) -> void:
 	var elev := lerpf(-10.0, 62.0, clampf(day, 0.0, 1.0))
 	sun.rotation_degrees = Vector3(-maxf(elev, 6.0), -35.0 + (h - 12.0) * 8.0, 0)
 	var warm := 1.0 - clampf(day * 1.6, 0.0, 1.0)
-	sun.light_color = Color(1.0, 0.95, 0.88).lerp(Color(1.0, 0.62, 0.38), warm)
-	sun.light_energy = clampf(day * 1.8 + 0.12, 0.08, 1.4)
-	env.ambient_light_energy = lerpf(0.18, 0.6, clampf(day + 0.2, 0, 1))
+	var moon := 1.0 - smoothstep(-0.05, 0.12, day)
+	sun.light_color = Color(1.0, 0.95, 0.88).lerp(Color(1.0, 0.58, 0.34), warm).lerp(Color(0.55, 0.65, 0.9), moon)
+	var wet := weather.wet if weather else 0.0
+	sun.light_energy = clampf(day * 1.8 + 0.12, 0.1, 1.4) * (1.0 - 0.55 * wet)
+	_apply_grade(h, wet)
 	var night := day < 0.18
+	night_glow = 1.0 - smoothstep(0.05, 0.3, day)
+	RenderingServer.global_shader_parameter_set("night_glow", night_glow)
 	for l in get_tree().get_nodes_in_group("street_light"):
-		l.get_node("Light").light_energy = 2.2 if night else 0.0
+		l.get_node("Light").light_energy = 2.6 if night else 0.0
 	_update_occluders()
 	if _outcome_t >= 0.0:
 		_outcome_t -= _delta
 		if _outcome_t < 0.0:
 			_respawn()
+
+
+var _graded := Vector2(-1, -1)
+
+
+## Changing the sky re-renders its radiance map, so the grade only updates
+## once the clock or the weather has moved enough to show.
+func _apply_grade(h: float, wet: float) -> void:
+	if absf(h - _graded.x) < 0.05 and absf(wet - _graded.y) < 0.03:
+		return
+	_graded = Vector2(h, wet)
+	var i := GRADE.size() - 1
+	while i > 0 and GRADE[i]["h"] > h:
+		i -= 1
+	var a: Dictionary = GRADE[i]
+	var b: Dictionary = GRADE[(i + 1) % GRADE.size()]
+	var span := fposmod(b["h"] - a["h"], 24.0)
+	var t := clampf(fposmod(h - a["h"], 24.0) / span, 0.0, 1.0)
+	var dark := 1.0 - clampf(a["ambient"] + (b["ambient"] - a["ambient"]) * t, 0.0, 1.0) / 0.55
+	var mix_c := func(key: String) -> Color:
+		var c: Color = a[key].lerp(b[key], t)
+		return c.lerp(OVERCAST[key] * lerpf(1.0, 0.25, dark), wet * 0.75)
+	sky_material.sky_top_color = mix_c.call("top")
+	sky_material.sky_horizon_color = mix_c.call("horizon")
+	env.fog_light_color = mix_c.call("fog")
+	env.fog_depth_begin = lerpf(70.0, 40.0, wet)
+	env.ambient_light_energy = lerpf(a["ambient"], b["ambient"], t) * (1.0 + 0.2 * wet)
+	env.ssr_enabled = wet > 0.05
 
 
 var _hidden_occluders := {}

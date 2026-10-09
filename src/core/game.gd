@@ -18,6 +18,7 @@ const ACTIONS := {
 	"help": [KEY_H],
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],
+	"toggle_weather": [KEY_F7],
 	"fire": [MOUSE_BUTTON_LEFT],
 	"aim": [MOUSE_BUTTON_RIGHT],
 	"zoom_in": [MOUSE_BUTTON_WHEEL_UP],

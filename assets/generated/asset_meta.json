@@ -4,14 +4,42 @@
       12.0,
       12.0
     ],
-    "height": 14.0
+    "height": 14.0,
+    "windows": {
+      "ground_h": 4.0,
+      "floor_h": 3.0,
+      "floors": 3,
+      "pier": 0.55,
+      "size": [
+        12.0,
+        12.0
+      ],
+      "cols": [
+        4,
+        4
+      ]
+    }
   },
   "apartment_b": {
     "footprint": [
       14.0,
       12.0
     ],
-    "height": 10.6
+    "height": 10.6,
+    "windows": {
+      "ground_h": 3.6,
+      "floor_h": 3.0,
+      "floors": 2,
+      "pier": 0.55,
+      "size": [
+        14.0,
+        12.0
+      ],
+      "cols": [
+        5,
+        4
+      ]
+    }
   },
   "barrier": {
     "length_axis": "X (Godot)"
@@ -313,7 +341,21 @@
       16.0,
       14.0
     ],
-    "height": 18.6
+    "height": 18.6,
+    "windows": {
+      "ground_h": 4.5,
+      "floor_h": 3.4,
+      "floors": 4,
+      "pier": 0.55,
+      "size": [
+        16.0,
+        14.0
+      ],
+      "cols": [
+        6,
+        5
+      ]
+    }
   },
   "pistol": {
     "origin": "grip",
