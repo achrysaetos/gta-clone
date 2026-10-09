@@ -211,6 +211,16 @@ func _hazard_ahead(car: Car) -> float:
 			var ahead := rel.dot(fwd)
 			if ahead > 0.0 and ahead < reach and absf(rel.cross(fwd).y) < 1.9:
 				nearest = minf(nearest, ahead - 2.2)
+	# Nor does it ram a car turning across its path.
+	for d in tree.get_nodes_in_group("traffic_driver"):
+		var other: Car = d.car
+		if other == car:
+			continue
+		for p in [other.global_position, other.global_position + other.linear_velocity * 1.2]:
+			var rel: Vector3 = p - car.global_position
+			var ahead := rel.dot(fwd)
+			if ahead > 0.0 and ahead < reach + 2.2 and absf(rel.cross(fwd).y) < 2.8:
+				nearest = minf(nearest, ahead - 4.4)
 	return nearest
 
 

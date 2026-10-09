@@ -94,6 +94,8 @@ func _ready() -> void:
 	_agent.path_desired_distance = 0.6
 	_agent.target_desired_distance = 0.7
 	_agent.radius = 0.35
+	# Re-path once pushed off the path (a detour around a car), not after 5 m.
+	_agent.path_max_distance = 1.0
 	body.add_child.call_deferred(_agent)
 	if role == "guard":
 		add_to_group("security")
@@ -687,10 +689,85 @@ func _go_to(target: Vector3, gait: Humanoid.Gait) -> bool:
 		var p := _agent.get_next_path_position()
 		if p.distance_to(body.global_position) > 0.05:
 			next = p
+	next = _around_cars(next, target)
 	var dir := next - body.global_position
 	dir.y = 0
 	body.move_dir = dir.normalized()
 	return false
+
+
+## Clearance kept from a car's body when walking around it.
+const CAR_CLEARANCE := 0.6
+const CAR_LOOKAHEAD := 3.0
+const CAR_STOPPED := 2.0
+const DETOUR_TIMEOUT := 4.0
+## A detour corner is kept until reached, so the choice cannot flip-flop.
+var _detour := Vector3.INF
+var _detour_since := 0.0
+## Extra distance a walker accepts to pass behind a car rather than in front.
+const BEHIND_BIAS := 4.0
+
+
+## A stopped car in the way (waiting on a crossing, parked) is walked around,
+## behind it unless the front is much shorter: passing in front keeps a car
+## that waits for us waiting. The navmesh does not know about cars, and
+## pressing against a car that is itself waiting for us deadlocks both.
+func _around_cars(next: Vector3, goal: Vector3) -> Vector3:
+	var me := body.global_position
+	if _detour != Vector3.INF:
+		var left := _detour - me
+		left.y = 0.0
+		if left.length() > 0.4 and Game.sim_time - _detour_since < DETOUR_TIMEOUT:
+			return _detour
+		_detour = Vector3.INF
+	var to := next - me
+	to.y = 0.0
+	if to.length() < 0.05:
+		return next
+	var from := me + Vector3.UP * 0.6
+	var q := PhysicsRayQueryParameters3D.create(from, from + to.normalized() * minf(to.length(), CAR_LOOKAHEAD), Layers.VEHICLE)
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or not hit.collider is Car or hit.collider.speed() > CAR_STOPPED:
+		return next
+	var car: Car = hit.collider
+	var half := _footprint(car) + Vector2.ONE * CAR_CLEARANCE
+	var inv := car.global_transform.affine_inverse()
+	var p := inv * me
+	# The side to pass on comes from the goal: a navmesh waypoint can lie under the car.
+	var t := inv * goal
+	var best := next
+	var best_len := INF
+	for end in [-1.0, 1.0]:
+		var corner: Vector3
+		if absf(p.z) < half.y - 0.5:
+			corner = Vector3(signf(p.x) * half.x, p.y, end * half.y)
+		elif signf(p.z) == end:
+			corner = Vector3((signf(t.x) if t.x != 0.0 else 1.0) * half.x, p.y, end * half.y)
+		else:
+			continue
+		var length := Vector2(corner.x - p.x, corner.z - p.z).length() + Vector2(t.x - corner.x, t.z - corner.z).length()
+		if end < 0.0:
+			length += BEHIND_BIAS
+		if length < best_len:
+			best_len = length
+			best = car.global_transform * corner
+	if Vector2(best.x - me.x, best.z - me.z).length() < 0.4:
+		return goal
+	_detour = best
+	_detour_since = Game.sim_time
+	return best
+
+
+## Half extents (x, z) of the car's collision boxes, in the car's frame.
+static func _footprint(car: Car) -> Vector2:
+	var half := Vector2.ZERO
+	for s in car.get_children():
+		if s is CollisionShape3D and s.shape is BoxShape3D:
+			var e: Vector3 = s.shape.size / 2.0
+			half.x = maxf(half.x, absf(s.position.x) + e.x)
+			half.y = maxf(half.y, absf(s.position.z) + e.z)
+	return half
+
 
 
 func _face(pos: Vector3) -> void:

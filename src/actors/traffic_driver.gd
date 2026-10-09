@@ -15,7 +15,6 @@ const DECEL := 3.5
 const HARD_DECEL := 6.0
 ## Distance kept to whatever blocks the lane, front bumper to obstacle.
 const GAP := 3.0
-const CREEP_SPEED := 2.0
 const RESUME_DELAY := 0.8
 const CLAIM_RANGE := 20.0
 const PROBE_EVERY := 3
@@ -180,14 +179,12 @@ func _target_speed(v: float, delta: float) -> float:
 			want = minf(want, sqrt(pow(_turn_speed(nx["radius"]), 2) + 2.0 * DECEL * maxf(remaining - 1.0, 0.0)))
 		var j: String = nx["junction"]
 		if j != "" and claim != j and not panic:
-			if remaining < CLAIM_RANGE and _junction_free(j):
+			if remaining < CLAIM_RANGE and obstacle >= remaining and _junction_free(j):
 				claim = j
 			else:
 				want = minf(want, sqrt(2.0 * DECEL * maxf(remaining - 1.0, 0.0)))
 	if obstacle < INF:
 		want = minf(want, sqrt(2.0 * HARD_DECEL * maxf(obstacle - GAP, 0.0)))
-	if on_crossing():
-		want = minf(want, CREEP_SPEED)
 	if obstacle - GAP < 0.5 and v < 1.0:
 		_hold = RESUME_DELAY
 	elif _hold > 0.0:
@@ -243,21 +240,13 @@ func _pedestrian_ahead(reach: float) -> float:
 	return nearest
 
 
-## True while the car is on a crossing's stripes. It then creeps through at
-## walking pace, shouldering past people, rather than waiting: a car stopped on
-## a crossing blocks the very people it would be waiting for.
-func on_crossing() -> bool:
-	return crossings.any(func(c): return Crossings.in_band(c, car.global_position))
-
-
 ## Sweeps boxes along the route ahead of the bumper. Returns the free distance.
 func _probe() -> float:
 	var v := maxf(car.forward_speed(), 0.0)
 	var reach := GAP + 4.0 + v * v / (2.0 * DECEL)
-	var creeping := on_crossing()
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _probe_shape
-	q.collision_mask = Layers.VEHICLE | Layers.PROP | (0 if creeping else Layers.ACTOR)
+	q.collision_mask = Layers.VEHICLE | Layers.PROP | Layers.ACTOR
 	q.exclude = [car.get_rid()]
 	var space := car.get_world_3d().direct_space_state
 	var d := 0.0
@@ -270,8 +259,6 @@ func _probe() -> float:
 		if not space.intersect_shape(q, 1).is_empty():
 			return d
 		d += PROBE_STEP
-	if creeping:
-		return INF
 	return minf(_pedestrian_ahead(reach), _red_crossing_ahead(reach))
 
 
