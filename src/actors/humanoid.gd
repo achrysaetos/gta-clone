@@ -39,6 +39,10 @@ var reserve := 36
 var vehicle: Node = null
 ## Set while an outcome (arrest) is playing; controllers must not act.
 var restrained := false
+## Seated on a bench or similar; the rig poses accordingly.
+var sitting := false
+## Inside a building: not rendered, not colliding, not simulated (low fidelity).
+var inside := false
 
 var rig: HumanoidRig
 var _cooldown := 0.0
@@ -73,8 +77,14 @@ func _physics_process(delta: float) -> void:
 		_reloading -= delta
 		if _reloading <= 0.0:
 			_finish_reload()
+	if inside:
+		return
 	if vehicle:
 		global_transform = vehicle.seat_transform()
+		rig.animate(delta, 0.0, Vector2.ZERO, false, false, true)
+		return
+	if sitting:
+		velocity = Vector3.ZERO
 		rig.animate(delta, 0.0, Vector2.ZERO, false, false, true)
 		return
 	if dead:
@@ -103,7 +113,7 @@ func _physics_process(delta: float) -> void:
 	var acc_world := (hv - _prev_vel) / maxf(delta, 0.001)
 	_prev_vel = hv
 	var local := global_basis.inverse() * acc_world
-	rig.animate(delta, hv.length(), Vector2(local.x, -local.z), aiming, armed and not dead, false)
+	rig.animate(delta, hv.length(), Vector2(local.x, -local.z), aiming, armed and not dead, sitting)
 
 
 func _separation() -> Vector3:
@@ -231,6 +241,14 @@ func add_item(id: String) -> void:
 		inventory.append(id)
 
 
+func set_inside(v: bool) -> void:
+	inside = v
+	visible = not v
+	collision_layer = 0 if v else Layers.ACTOR
+	velocity = Vector3.ZERO
+	sitting = false
+
+
 func enter_vehicle(car: Node) -> void:
 	vehicle = car
 	rig.visible = false
@@ -256,6 +274,7 @@ func save_state() -> Dictionary:
 		"money": money, "inventory": inventory.duplicate(), "armed": armed, "ammo": ammo, "reserve": reserve,
 		"vehicle": vehicle.persist_id if vehicle else "",
 		"brain": get_node("Brain").save_state() if has_node("Brain") else {},
+		"inside": inside,
 	}
 
 
@@ -273,6 +292,8 @@ func load_state(d: Dictionary) -> void:
 	reserve = int(d["reserve"])
 	if d["dead"] and not dead:
 		die(null, false)
+	if d.get("inside", false) != inside:
+		set_inside(d.get("inside", false))
 	if d["vehicle"] != "":
 		enter_vehicle(Game.entity(d["vehicle"]))
 	if has_node("Brain"):

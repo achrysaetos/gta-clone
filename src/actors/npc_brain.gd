@@ -22,6 +22,7 @@ const VIOLENT := ["discharge", "assault", "murder", "assault_officer"]
 const ROLES := {
 	"shopkeeper": {"reports": ["theft", "vandalism", "trespass"] + VIOLENT, "flees": VIOLENT, "cower": true, "report_time": 2.5, "standing_hit": 60.0},
 	"pedestrian": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
+	"resident": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
 	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0,
 		"reaction": 0.9, "burst": 2, "burst_rest": 1.0},
 }
@@ -39,6 +40,10 @@ const LINES := {
 var body: Humanoid
 var role := "pedestrian"
 var routine: Array = []
+## Daily schedule rows {at, do, place}; when set, it replaces `routine`.
+var schedule: Array = []
+var places := {}
+var stroll_points: Array = []
 var state := State.ROUTINE
 var memory: Array = []
 
@@ -59,9 +64,12 @@ var _rng := RandomNumberGenerator.new()
 var _grievances := {}
 
 
-func setup(p_role: String, p_routine: Array, seed_value: int) -> void:
+func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array = [], p_places := {}, p_stroll: Array = []) -> void:
 	role = p_role
 	routine = p_routine
+	schedule = p_schedule
+	places = p_places
+	stroll_points = p_stroll
 	_cfg = ROLES[role]
 	_rng.seed = seed_value
 
@@ -85,6 +93,8 @@ func _enter(s: State) -> void:
 	_state_time = 0.0
 	_arrest_t = 0.0
 	body.aiming = false
+	if s != State.ROUTINE:
+		body.sitting = false
 	match s:
 		State.FLEE:
 			body.gait = Humanoid.Gait.SPRINT
@@ -105,6 +115,9 @@ func _enter(s: State) -> void:
 func _physics_process(delta: float) -> void:
 	_state_time += delta
 	if state == State.DEAD:
+		return
+	if body.inside:
+		_tick_inside()
 		return
 	_perceive_t -= delta
 	if _perceive_t <= 0.0:
@@ -144,7 +157,7 @@ func can_see_actor(actor: Node3D) -> bool:
 
 
 func _on_crime(crime: Dictionary) -> void:
-	if state == State.DEAD or crime["actor"] == body:
+	if state == State.DEAD or body.inside or crime["actor"] == body:
 		return
 	var actor: Node3D = crime["actor"]
 	if not can_see_actor(actor) and not can_see(crime["position"] + Vector3.UP * 0.5):
@@ -180,7 +193,7 @@ func _new_grievance(crime: Dictionary) -> bool:
 
 
 func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
-	if state == State.DEAD or source == body or body.global_position.distance_to(at) > radius:
+	if state == State.DEAD or body.inside or source == body or body.global_position.distance_to(at) > radius:
 		return
 	if kind == "gunshot" and role != "guard" and state in [State.ROUTINE, State.REPORT]:
 		_threat = source
@@ -250,7 +263,97 @@ func remembers(kind: String, subject: String) -> bool:
 
 # --- States -----------------------------------------------------------------
 
+var _sched_row := -1
+## The indoor place this NPC is in while body.inside.
+var _inside_place := ""
+var _strolling_instead := false
+var _dwell := 0.0
+var _stroll_target := Vector3.ZERO
+
+
+## Places the resident where its schedule says it is right now: at spawn and
+## after a clock jump. Indoor rows put it inside at the door.
+func settle_into_schedule() -> void:
+	if schedule.is_empty() or state == State.DEAD:
+		return
+	_sched_row = Population.current(schedule, Game.world.hour())
+	var row: Dictionary = schedule[_sched_row]
+	var place: Dictionary = places.get(row["place"], {})
+	if place.has("pos"):
+		body.global_position = place["pos"]
+	body.set_inside(place.get("inside", false))
+	_inside_place = row["place"] if body.inside else ""
+	_enter(State.ROUTINE)
+
+
+## Leaves the building once the schedule wants the NPC anywhere else.
+func _tick_inside() -> void:
+	if schedule.is_empty():
+		return
+	var row := Population.current(schedule, Game.world.hour())
+	if schedule[row]["place"] != _inside_place:
+		body.set_inside(false)
+		_inside_place = ""
+		_enter(State.ROUTINE)
+
+
+func _tick_schedule(delta: float) -> void:
+	var row := Population.current(schedule, Game.world.hour())
+	if row != _sched_row:
+		_sched_row = row
+		_dwell = 0.0
+		_stroll_target = Vector3.ZERO
+		_strolling_instead = false
+		body.sitting = false
+	var entry: Dictionary = schedule[row]
+	if entry["do"] == "stroll" or _strolling_instead:
+		if _stroll_target == Vector3.ZERO or _go_to(_stroll_target, Humanoid.Gait.WALK):
+			_stroll_target = stroll_points[_rng.randi() % stroll_points.size()]
+		return
+	var place: Dictionary = places[entry["place"]]
+	if body.sitting:
+		return
+	if not _go_to(place["pos"], Humanoid.Gait.WALK):
+		return
+	match entry["do"]:
+		"home", "work":
+			body.set_inside(true)
+			_inside_place = entry["place"]
+		"sit":
+			var taken := _seats_taken(place)
+			if taken >= place.get("seats", 1):
+				_go_stroll_instead(entry)
+				return
+			body.sitting = true
+			if place.has("seat"):
+				body.global_position = place["seat"] + place["axis"] * (0.45 if taken == 0 else -0.45)
+			if place.has("face"):
+				body.rotation.y = atan2(-(place["face"].x - body.global_position.x), -(place["face"].z - body.global_position.z))
+		"shop":
+			_dwell += delta
+			if _dwell > 6.0:
+				_go_stroll_instead(entry)
+
+
+func _seats_taken(place: Dictionary) -> int:
+	var n := 0
+	for other in get_tree().get_nodes_in_group("npc"):
+		if other != body and other.sitting and other.global_position.distance_to(place.get("seat", place["pos"])) < 1.5:
+			n += 1
+	return n
+
+
+## A full bench: stroll for the rest of this slot. Transient, so the
+## schedule (regenerated from the seed on load) never drifts.
+func _go_stroll_instead(_entry: Dictionary) -> void:
+	_strolling_instead = true
+	_stroll_target = Vector3.ZERO
+
+
 func _tick_routine(delta: float) -> void:
+	if not schedule.is_empty():
+		_tick_schedule(delta)
+		return
 	if routine.is_empty():
 		body.move_dir = Vector3.ZERO
 		return
@@ -412,11 +515,12 @@ func _say(kind: String) -> void:
 
 
 func save_state() -> Dictionary:
-	return {"state": state, "memory": memory.duplicate(true), "routine_i": _routine_i}
+	return {"state": state, "memory": memory.duplicate(true), "inside_place": _inside_place, "routine_i": _routine_i}
 
 
 func load_state(d: Dictionary) -> void:
 	memory = d["memory"].duplicate(true)
+	_inside_place = d.get("inside_place", "")
 	_routine_i = int(d["routine_i"]) % maxi(routine.size(), 1)
 	var s := int(d["state"])
 	_enter(State.DEAD if s == State.DEAD else State.ROUTINE)

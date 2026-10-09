@@ -135,6 +135,12 @@ func aim_at(point: Variant) -> void:
 	player.get_node("Controller").aim_override = point
 
 
+## Jumps the clock forward to hour `h`; scheduled NPCs follow on their next tick.
+func set_hour(h: float) -> void:
+	world.set_hour(h)
+	await step(2)
+
+
 ## Stages a reported crime so the law reaches at least `stars` and security responds.
 func make_wanted(stars: int) -> void:
 	var type: String = {1: "theft", 2: "discharge", 3: "murder"}[stars]

@@ -170,6 +170,7 @@ func animate(delta: float, speed: float, accel: Vector2, aiming: bool, armed: bo
 	joints["torso"].rotation.y = s * 0.12 * amt
 	joints["head"].rotation.x = 0.1 * amt + _flinch * 0.3
 
+	position.y = lerpf(position.y, -0.47 if seated else 0.0, clampf(delta * 10.0, 0, 1))
 	if seated:
 		_rot("upper_leg_l", 1.5)
 		_rot("upper_leg_r", 1.5)

@@ -68,3 +68,15 @@ func test_engaged_guard_is_never_hidden(h: GameHarness) -> void:
 	h.check(guard.get_node("Brain").engaged(), "guard is engaged")
 	if hit:
 		h.check(not h.world._occluder_root(hit.collider).visible, "the building hiding the engaged guard is hidden")
+
+
+func test_midday_street_life(h: GameHarness) -> void:
+	await h.set_hour(12.7)
+	h.world.camera.zoom = 30.0
+	h.player.global_position = Vector3(-4, 0.15, 7.5)
+	h.world.camera.snap()
+	await h.seconds(6.0)
+	var out := h.tree.get_nodes_in_group("npc").filter(func(n): return not n.inside and not n.dead).size()
+	h.note("%d NPCs outdoors at %.1f h" % [out, h.world.hour()])
+	h.check(out >= 10, "the street is populated at midday")
+	await h.shot("view_midday_street")

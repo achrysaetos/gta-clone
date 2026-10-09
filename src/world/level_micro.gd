@@ -47,6 +47,8 @@ static func data() -> Dictionary:
 			{"kind": "newspaper_box", "pos": Vector3(-3.8, CURB, -7.8), "rot": 0.0},
 			{"kind": "bench", "pos": Vector3(0, CURB, 7.6), "rot": PI},
 			{"kind": "bench", "pos": Vector3(-20, CURB, -7.8), "rot": 0.0},
+			{"kind": "bench", "pos": Vector3(14, CURB, 7.6), "rot": PI},
+			{"kind": "bench", "pos": Vector3(37.9, CURB, -18), "rot": -PI / 2},
 			{"kind": "traffic_cone", "pos": Vector3(24, 0, 3.5), "rot": 0.0},
 			{"kind": "traffic_cone", "pos": Vector3(24.6, 0, 1.8), "rot": 0.0},
 			{"kind": "traffic_cone", "pos": Vector3(25, 0, 0.2), "rot": 0.0},
@@ -115,5 +117,26 @@ static func data() -> Dictionary:
 			{"kind": "plaza", "rect": Rect2(-17, -19, 13, 10)},
 			{"kind": "plaza", "rect": Rect2(-6, -19, 4, 10)},
 		],
+		"residents": 24,
+		## Named places schedules refer to. Doors sit 0.6 m off building faces.
+		"places": {
+			"home_apt_nw": {"pos": Vector3(-30, 0, -12.4), "inside": true},
+			"home_apt_sw": {"pos": Vector3(-26, 0, 13.4), "inside": true},
+			"home_apt_s": {"pos": Vector3(-8, 0, 13.4), "inside": true},
+			"home_apt_se": {"pos": Vector3(48, 0, 13.4), "inside": true},
+			"home_apt_ne": {"pos": Vector3(46, 0, -12.4), "inside": true},
+			"work_office_n": {"pos": Vector3(6, 0, -12.4), "inside": true},
+			"work_office_s": {"pos": Vector3(12, 0, 13.4), "inside": true},
+			"shop": {"pos": Vector3(-12.6, 0.05, -13.6), "inside": false},
+			## Benches: "pos" is where people walk up to; they sit at seat + axis * offset.
+			"bench_main_s": {"pos": Vector3(0, CURB, 7.0), "seat": Vector3(0, CURB, 7.55), "axis": Vector3.RIGHT, "inside": false, "face": Vector3(0, 0, 0), "seats": 2},
+			"bench_main_n": {"pos": Vector3(-20, CURB, -7.3), "seat": Vector3(-20, CURB, -7.85), "axis": Vector3.RIGHT, "inside": false, "face": Vector3(-20, 0, 0), "seats": 2},
+			"bench_east_s": {"pos": Vector3(14, CURB, 7.0), "seat": Vector3(14, CURB, 7.55), "axis": Vector3.RIGHT, "inside": false, "face": Vector3(14, 0, 0), "seats": 2},
+			"bench_cross_e": {"pos": Vector3(37.3, CURB, -18), "seat": Vector3(37.85, CURB, -18), "axis": Vector3.BACK, "inside": false, "face": Vector3(31, 0, -18), "seats": 2},
+		},
+		## Sidewalk points strollers wander between.
+		"stroll": [Vector3(-36, CURB, -7), Vector3(-18, CURB, -7), Vector3(-2, CURB, -7), Vector3(18, CURB, -7), Vector3(38, CURB, -7),
+			Vector3(-36, CURB, 7), Vector3(-14, CURB, 7), Vector3(8, CURB, 7), Vector3(24, CURB, 7), Vector3(38, CURB, 7),
+			Vector3(38, CURB, -24), Vector3(24, CURB, -24), Vector3(38, CURB, 24), Vector3(24, CURB, 24)],
 		"spawn_points": {"hospital": Vector3(44, CURB, 7.0), "release": Vector3(4, CURB, 7.5)},
 	}

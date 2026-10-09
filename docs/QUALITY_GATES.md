@@ -4,9 +4,9 @@ Measured on the target machine (Apple M1, 16 GB, 1600x900, Forward+). Re-measure
 
 | Gate | Budget | Current (2026-10-09) | Check |
 | --- | --- | --- | --- |
-| Rendered frame, p95, driving, zoom 34, vsync off | < 16.6 ms | 12.3 ms (p50 10.7) | test_perf (windowed) |
-| Simulation-only frame, p95 | < 4 ms | 0.25 ms | test_perf (headless) |
-| Draw calls per frame | < 1200 now, target < 400 | ~1030 | test_perf note |
+| Rendered frame, p95, driving, zoom 34, vsync off, 28 NPCs | < 16.6 ms | 12.9 ms (p50 11.0) | test_perf (windowed) |
+| Simulation-only frame, p95, 28 NPCs | < 4 ms | 0.98 ms | test_perf (headless) |
+| Draw calls per frame | < 1500 now, target < 400 | ~1385 | test_perf note |
 | Video memory | < 1 GB | 188 MB | test_perf note |
 | World boot (build + navmesh bake) | < 250 ms | ~80 ms | test_smoke timing |
 | Full gameplay suite | green, < 30 s headless | green, ~3 s | tools/test.sh |

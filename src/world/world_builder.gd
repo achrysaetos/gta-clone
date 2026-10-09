@@ -93,7 +93,8 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		car.position = c["pos"]
 		car.rotation.y = c["rot"]
 		world.add_child(car)
-	for n in data["npcs"]:
+	var npcs: Array = data["npcs"] + Population.generate(rng, data["places"], data["residents"])
+	for n in npcs:
 		var h := Humanoid.new()
 		h.persist_id = n["id"]
 		h.display_name = n["name"]
@@ -108,9 +109,10 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 			h.set_meta("home", AABB(Vector3(LevelMicro.SHOP.position.x, -1, LevelMicro.SHOP.position.y), Vector3(LevelMicro.SHOP.size.x, 5, LevelMicro.SHOP.size.y)))
 		var brain := NpcBrain.new()
 		brain.name = "Brain"
-		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed)
+		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed, n.get("schedule", []), data["places"], data["stroll"])
 		h.add_child(brain)
 		world.add_child(h)
+		brain.settle_into_schedule()
 
 
 static func _ground(nav: Node) -> void:

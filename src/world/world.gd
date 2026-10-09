@@ -155,6 +155,13 @@ func _build_environment() -> void:
 	add_child(sun)
 
 
+## Moves the clock forward to the next time it reads `h` (never backwards).
+func set_hour(h: float) -> void:
+	Game.sim_time += fposmod(h - hour(), 24.0) / 24.0 * DAY_SECONDS
+	for n in get_tree().get_nodes_in_group("npc"):
+		n.get_node("Brain").settle_into_schedule()
+
+
 func hour() -> float:
 	return fmod(START_HOUR + Game.sim_time / DAY_SECONDS * 24.0, 24.0)
 

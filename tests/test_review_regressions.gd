@@ -93,6 +93,7 @@ func test_empty_gun_clicks_at_fire_rate(h: GameHarness) -> void:
 
 
 func test_one_kill_is_one_grievance(h: GameHarness) -> void:
+	await h.set_hour(4.0)
 	var witness: Humanoid = Game.entity("npc_ped_1")
 	var victim: Humanoid = Game.entity("npc_ped_2")
 	witness.global_position = Vector3(0, 0.15, 7.5)
