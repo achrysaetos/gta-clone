@@ -11,6 +11,7 @@ const NEAR_SENSE := 4.0
 const PERCEIVE_INTERVAL := 0.2
 const ARREST_RANGE := 1.7
 const ARREST_TIME := 1.2
+const GRIEVANCE_WINDOW := 2.0
 const VIOLENT := ["discharge", "assault", "murder", "assault_officer"]
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
@@ -55,6 +56,7 @@ var _fire_wait := 0.0
 var _burst_left := 0
 var _trespass_t := 0.0
 var _rng := RandomNumberGenerator.new()
+var _grievances := {}
 
 
 func setup(p_role: String, p_routine: Array, seed_value: int) -> void:
@@ -150,7 +152,7 @@ func _on_crime(crime: Dictionary) -> void:
 	remember("saw_" + crime["type"], crime["actor_id"], crime["position"])
 	Events.crime_witnessed.emit(body, crime)
 	var against_us: bool = crime["victim_faction"] == body.faction and body.faction != ""
-	if against_us or crime["type"] in VIOLENT:
+	if (against_us or crime["type"] in VIOLENT) and _new_grievance(crime):
 		Game.world.factions.adjust(body.faction, crime["actor_id"], -_cfg["standing_hit"])
 	_threat = actor
 	_threat_pos = actor.global_position
@@ -167,6 +169,14 @@ func _on_crime(crime: Dictionary) -> void:
 		_enter(State.COWER if _cfg["cower"] else State.FLEE)
 	elif reports and state != State.REPORT:
 		_enter(State.REPORT)
+
+
+## One incident (a shot that wounds and kills) raises several crimes within
+## moments; a witness holds it against the actor once.
+func _new_grievance(crime: Dictionary) -> bool:
+	var last: float = _grievances.get(crime["actor_id"], -INF)
+	_grievances[crime["actor_id"]] = crime["time"]
+	return crime["time"] - last > GRIEVANCE_WINDOW
 
 
 func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
@@ -220,6 +230,12 @@ func _perceive() -> void:
 func _in_home(actor: Node3D) -> bool:
 	var home = body.get_meta("home", null)
 	return home != null and (home as AABB).has_point(actor.global_position + Vector3.UP * 0.5)
+
+
+## True while this NPC is acting against or around the player in a way the
+## player needs to see (chasing, responding, searching).
+func engaged() -> bool:
+	return state in [State.PURSUE, State.RESPOND, State.SEARCH]
 
 
 func remember(kind: String, subject: String, at: Vector3) -> void:

@@ -53,3 +53,18 @@ func test_buildings_never_hide_the_player(h: GameHarness) -> void:
 	if hit:
 		h.check(not h.world._occluder_root(hit.collider).visible, "that building is hidden")
 	await h.shot("view_occluded_player")
+
+
+func test_engaged_guard_is_never_hidden(h: GameHarness) -> void:
+	var guard: Humanoid = Game.entity("npc_guard")
+	h.player.global_position = Vector3(-6.0, 0.15, -7.0)
+	guard.global_position = Vector3(8.0, 0.15, 9.0)
+	h.make_wanted(1)
+	await h.step(3)
+	var to_cam := h.world.camera.global_basis.z
+	var q := PhysicsRayQueryParameters3D.create(guard.global_position + Vector3.UP, guard.global_position + Vector3.UP + to_cam * 80.0, Layers.WORLD)
+	var hit := h.world.get_world_3d().direct_space_state.intersect_ray(q)
+	h.check(not hit.is_empty(), "scenario: a building stands between camera and guard")
+	h.check(guard.get_node("Brain").engaged(), "guard is engaged")
+	if hit:
+		h.check(not h.world._occluder_root(hit.collider).visible, "the building hiding the engaged guard is hidden")

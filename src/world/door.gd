@@ -65,7 +65,10 @@ func _physics_process(delta: float) -> void:
 			elif _auto_close > 0.0:
 				_auto_close = 2.5
 	if _auto_close < 0.0 and _auto_close > -delta * 1.5 and is_open:
-		set_open(false)
+		if _doorway_clear():
+			set_open(false)
+		else:
+			_auto_close = 1.0
 	_angle = move_toward(_angle, OPEN_ANGLE if is_open else 0.0, delta * 6.0)
 	_leaf.rotation.y = _angle
 	# An open leaf stands across the approach and is not in the navmesh,
@@ -74,6 +77,13 @@ func _physics_process(delta: float) -> void:
 
 
 ## Hostility bars entry only. Anyone inside can always let themselves out.
+func _doorway_clear() -> bool:
+	for h in get_tree().get_nodes_in_group("humanoid"):
+		if not h.dead and h.vehicle == null and h.global_position.distance_to(interact_position()) < 1.2:
+			return false
+	return true
+
+
 func locked_for(actor: Humanoid) -> bool:
 	var outside := to_local(actor.global_position).z < 0.0
 	return outside and owner_faction != "" and not is_open and Game.world.factions.is_hostile(owner_faction, actor.persist_id)

@@ -90,3 +90,44 @@ func test_empty_gun_clicks_at_fire_rate(h: GameHarness) -> void:
 	await h.seconds(1.0)
 	h.release("fire")
 	h.check(clicks[0] <= 7, "dry-fire clicks limited to the fire rate (%d in 1 s)" % clicks[0])
+
+
+func test_one_kill_is_one_grievance(h: GameHarness) -> void:
+	var witness: Humanoid = Game.entity("npc_ped_1")
+	var victim: Humanoid = Game.entity("npc_ped_2")
+	witness.global_position = Vector3(0, 0.15, 7.5)
+	witness.rotation.y = PI / 2
+	victim.global_position = Vector3(-6, 0.15, 7.5)
+	h.player.global_position = Vector3(-4, 0.15, 7.5)
+	await h.step(3)
+	var witnesses := {}
+	Events.crime_witnessed.connect(func(w, _c): if w.faction == "civilian": witnesses[w] = true)
+	var dir := (victim.global_position - h.player.global_position).normalized()
+	Events.noise.emit(h.player.global_position, 38.0, "gunshot", h.player)
+	victim.take_damage(500.0, h.player, victim.global_position + Vector3.UP, dir)
+	await h.step(2)
+	h.check(witnesses.size() >= 1, "the kill was witnessed")
+	h.check_eq(h.world.factions.get_standing("civilian", "player"), -30.0 * witnesses.size(), "one kill costs one standing hit per witness (%d witnesses)" % witnesses.size())
+
+
+func test_npc_door_does_not_close_on_a_player_in_the_doorway(h: GameHarness) -> void:
+	var door: Door = Game.entity("door_shop")
+	var keeper: Humanoid = Game.entity("npc_shopkeeper")
+	keeper.global_position = door.interact_position() + Vector3(0, 0, -0.8)
+	await h.step(3)
+	h.check(door.is_open, "NPC near the door opened it")
+	h.player.global_position = door.interact_position() + Vector3(0, 0.1, 0.0)
+	keeper.global_position = Vector3(-15.0, 0.05, -13.2)
+	await h.seconds(4.0)
+	h.check(door.is_open, "door stays open while the player stands in the doorway")
+
+
+func test_shooting_an_owned_car_is_a_crime(h: GameHarness) -> void:
+	var car: Car = Game.entity("car_civ_1")
+	var crimes := []
+	Events.crime_committed.connect(func(c): crimes.append(c["type"]))
+	car.take_damage(34.0, h.player, car.global_position + Vector3.UP, Vector3.FORWARD)
+	h.check("vandalism" in crimes, "damaging a civilian's car is vandalism (%s)" % str(crimes))
+	crimes.clear()
+	Game.entity("car_player").take_damage(34.0, h.player, car.global_position, Vector3.FORWARD)
+	h.check(crimes.is_empty(), "damaging your own car is not")

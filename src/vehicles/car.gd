@@ -262,8 +262,11 @@ func _on_bumper(other: Node) -> void:
 		health = maxf(health - 4.0, 0.0)
 
 
-func take_damage(amount: float, _source: Node, at: Vector3, _dir: Vector3) -> void:
+func take_damage(amount: float, source: Node, at: Vector3, _dir: Vector3) -> void:
 	health = maxf(health - amount * 0.25, 0.0)
+	var owner_id: String = Game.world.factions.owner_of(self)
+	if source and owner_id != "" and owner_id != source.get("persist_id"):
+		Game.world.law.commit(source, "vandalism", at, owner_faction)
 	Fx.burst(at, Vector3.UP, Color(1, 0.8, 0.4), 6, 5.0, 0.04, 0.2)
 	Sfx.play_at("impact", at)
 

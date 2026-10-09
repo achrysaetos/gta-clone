@@ -181,15 +181,30 @@ func _process(_delta: float) -> void:
 var _hidden_occluders := {}
 
 
-## Hides backdrop buildings standing between the camera and the player.
-## Visibility only; their collision keeps working.
+## Hides backdrop buildings standing between the camera and anyone the player
+## must see: the player and NPCs engaged with them. Visibility only; collision
+## keeps working.
 func _update_occluders() -> void:
 	if player == null:
 		return
-	var focus_node: Node3D = player.vehicle if player.vehicle else player
+	var watched: Array[Node3D] = [player.vehicle if player.vehicle else player]
+	for n in get_tree().get_nodes_in_group("npc"):
+		if not n.dead and n.get_node("Brain").engaged() and n.global_position.distance_to(player.global_position) < 40.0:
+			watched.append(n)
 	var space := get_world_3d().direct_space_state
 	var to_cam := camera.global_basis.z
 	var now := {}
+	for focus_node in watched:
+		_collect_occluders(space, focus_node, to_cam, now)
+	for root in _hidden_occluders:
+		if is_instance_valid(root) and not now.has(root):
+			root.visible = true
+	for root in now:
+		root.visible = false
+	_hidden_occluders = now
+
+
+func _collect_occluders(space: PhysicsDirectSpaceState3D, focus_node: Node3D, to_cam: Vector3, now: Dictionary) -> void:
 	for h in [0.4, 1.6]:
 		var from: Vector3 = focus_node.global_position + Vector3.UP * h
 		var exclude: Array[RID] = []
@@ -202,12 +217,6 @@ func _update_occluders() -> void:
 			var root := _occluder_root(hit.collider)
 			if root:
 				now[root] = true
-	for root in _hidden_occluders:
-		if is_instance_valid(root) and not now.has(root):
-			root.visible = true
-	for root in now:
-		root.visible = false
-	_hidden_occluders = now
 
 
 func _occluder_root(n: Node) -> Node3D:
