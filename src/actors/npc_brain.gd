@@ -43,6 +43,7 @@ var routine: Array = []
 ## Daily schedule rows {at, do, place}; when set, it replaces `routine`.
 var schedule: Array = []
 var places := {}
+var crossings: Array = []
 var stroll_points: Array = []
 var state := State.ROUTINE
 var memory: Array = []
@@ -64,7 +65,8 @@ var _rng := RandomNumberGenerator.new()
 var _grievances := {}
 
 
-func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array = [], p_places := {}, p_stroll: Array = []) -> void:
+func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array = [], p_places := {}, p_stroll: Array = [], p_crossings: Array = []) -> void:
+	crossings = p_crossings
 	role = p_role
 	routine = p_routine
 	schedule = p_schedule
@@ -482,12 +484,68 @@ func _tick_search() -> void:
 
 # --- Movement helpers ---------------------------------------------------------
 
+## Walkers cross roads at crossings: if a road lies between us and the target,
+## head for the nearest crossing on our side, then straight over. The crossing
+## itself may lie across another road, so the waypoint is routed the same way.
+func _via_crossing(target: Vector3, depth := 0) -> Vector3:
+	var w := _crossing_waypoint(target)
+	if w == target or depth >= 3:
+		return w
+	return _via_crossing(w, depth + 1)
+
+
+func _crossing_waypoint(target: Vector3) -> Vector3:
+	var me := body.global_position
+	for c in crossings:
+		var along := "z" if c["axis"] == "z" else "x"
+		var across := "x" if along == "z" else "z"
+		var road: Vector2 = c["road"]
+		var my_side := _side(me[along], road)
+		var their_side := _side(target[along], road)
+		if their_side == 0 or my_side == their_side:
+			continue
+		var exit_side := their_side
+		var best: Variant = _nearest_crossing(me, c, across)
+		if best == null:
+			continue
+		var near_line := absf(me[across] - best["at"]) < 1.0
+		var p := me
+		if my_side == 0 or near_line:
+			p[across] = best["at"]
+			p[along] = (road.y + 1.0) if exit_side > 0 else (road.x - 1.0)
+		else:
+			p[across] = best["at"]
+			p[along] = (road.y + 1.0) if my_side > 0 else (road.x - 1.0)
+		return p
+	return target
+
+
+func _side(v: float, road: Vector2) -> int:
+	if v > road.y:
+		return 1
+	if v < road.x:
+		return -1
+	return 0
+
+
+## The crossing over this road nearest to `me` (crossings sharing axis and road).
+func _nearest_crossing(me: Vector3, c: Dictionary, across: String) -> Variant:
+	var best: Variant = null
+	for o in crossings:
+		if o["axis"] == c["axis"] and o["road"] == c["road"] and (best == null or absf(me[across] - o["at"]) < absf(me[across] - best["at"])):
+			best = o
+	return best
+
+
 ## Steers toward target via the navmesh. Returns true when arrived.
 func _go_to(target: Vector3, gait: Humanoid.Gait) -> bool:
 	body.gait = gait
+	var final_target := target
+	if gait == Humanoid.Gait.WALK and not crossings.is_empty():
+		target = _via_crossing(target)
 	var flat := target - body.global_position
 	flat.y = 0
-	if flat.length() < 0.8:
+	if flat.length() < 0.8 and target == final_target:
 		body.move_dir = Vector3.ZERO
 		return true
 	var next := target

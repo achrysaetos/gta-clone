@@ -138,5 +138,12 @@ static func data() -> Dictionary:
 		"stroll": [Vector3(-36, CURB, -7), Vector3(-18, CURB, -7), Vector3(-2, CURB, -7), Vector3(18, CURB, -7), Vector3(38, CURB, -7),
 			Vector3(-36, CURB, 7), Vector3(-14, CURB, 7), Vector3(8, CURB, 7), Vector3(24, CURB, 7), Vector3(38, CURB, 7),
 			Vector3(38, CURB, -24), Vector3(24, CURB, -24), Vector3(38, CURB, 24), Vector3(24, CURB, 24)],
+		## Pedestrian crossings. A road spans `road` along `axis`; walkers cross at `at`.
+		"crossings": [
+			{"axis": "z", "road": ROAD_Z, "at": 24.0},
+			{"axis": "z", "road": ROAD_Z, "at": -24.0},
+			{"axis": "x", "road": CROSS_X, "at": -12.0},
+			{"axis": "x", "road": CROSS_X, "at": 12.0},
+		],
 		"spawn_points": {"hospital": Vector3(44, CURB, 7.0), "release": Vector3(4, CURB, 7.5)},
 	}

@@ -85,3 +85,26 @@ func test_benches_hold_only_their_seats(h: GameHarness) -> void:
 		var seat: Vector3 = places[name_]["seat"]
 		var sitting := h.tree.get_nodes_in_group("npc").filter(func(n): return n.sitting and n.global_position.distance_to(seat) < 1.5).size()
 		h.check(sitting <= places[name_]["seats"], "%s seats %d of %d" % [name_, sitting, places[name_]["seats"]])
+
+
+func test_walkers_cross_at_crossings(h: GameHarness) -> void:
+	await h.set_hour(12.7)
+	var crossings: Array = LevelMicro.data()["crossings"]
+	var jaywalks := {}
+	var walkers := h.tree.get_nodes_in_group("npc").filter(func(n): return n.persist_id.begins_with("res_"))
+	for i in int(40.0 * 60):
+		await h.step()
+		if i % 6 != 0:
+			continue
+		for n in walkers:
+			if n.inside or n.dead or n.gait != Humanoid.Gait.WALK:
+				continue
+			var p: Vector3 = n.global_position
+			var on_main := p.z > LevelMicro.ROAD_Z.x + 1.0 and p.z < LevelMicro.ROAD_Z.y - 1.0
+			var on_cross := p.x > LevelMicro.CROSS_X.x + 1.0 and p.x < LevelMicro.CROSS_X.y - 1.0
+			if not on_main and not on_cross:
+				continue
+			var at_crossing := crossings.any(func(c): return absf((p.x if c["axis"] == "z" else p.z) - c["at"]) < 1.6)
+			if not at_crossing:
+				jaywalks[n.persist_id] = "%s" % str(Vector2(p.x, p.z).snapped(Vector2(0.1, 0.1)))
+	h.check(jaywalks.is_empty(), "no walking resident on the road away from a crossing: %s" % str(jaywalks))

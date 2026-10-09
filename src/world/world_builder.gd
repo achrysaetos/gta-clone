@@ -109,7 +109,7 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 			h.set_meta("home", AABB(Vector3(LevelMicro.SHOP.position.x, -1, LevelMicro.SHOP.position.y), Vector3(LevelMicro.SHOP.size.x, 5, LevelMicro.SHOP.size.y)))
 		var brain := NpcBrain.new()
 		brain.name = "Brain"
-		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed, n.get("schedule", []), data["places"], data["stroll"])
+		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed, n.get("schedule", []), data["places"], data["stroll"], data["crossings"])
 		h.add_child(brain)
 		world.add_child(h)
 		brain.settle_into_schedule()
@@ -135,8 +135,13 @@ static func _ground(nav: Node) -> void:
 		if z < rz.x - 1.0 or z > rz.y + 1.0:
 			quad(nav, Vector3((cx.x + cx.y) / 2, 0.012, z), Vector2(0.16, 2.2), line)
 		z += 4.5
-	for i in 6:
-		quad(nav, Vector3(cx.x - 2.0, 0.013, rz.x + 1.0 + i * 1.6), Vector2(2.6, 0.8), line)
+	for c in LevelMicro.data()["crossings"]:
+		for i in 6:
+			var t: float = c["road"].x + 1.0 + i * 1.6
+			if c["axis"] == "z":
+				quad(nav, Vector3(c["at"], 0.013, t), Vector2(2.6, 0.8), line)
+			else:
+				quad(nav, Vector3(t, 0.013, c["at"]), Vector2(0.8, 2.6), line)
 	var walk := mat("b8b0a2", 0.9)
 	var curb := mat("cfc8ba", 0.8)
 	var h := LevelMicro.CURB
