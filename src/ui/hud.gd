@@ -16,6 +16,14 @@ var _ammo: Label
 var _toasts: VBoxContainer
 var _items: Label
 var _banner: Label
+var _help: Label
+var _help_t := 12.0
+
+const HELP := """WASD  move        Shift  sprint
+Mouse  aim        LMB  fire     RMB  aim     R  reload
+E  interact / drive / exit     G  steal / set fire
+Q  use healing item     Z / C  rotate camera     Wheel  zoom
+F5  quicksave     F9  quickload     H  this card"""
 var _wanted := 0
 var _flash := 0.0
 
@@ -97,6 +105,15 @@ func _ready() -> void:
 	_banner.add_theme_constant_override("outline_size", 18)
 	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 
+	_help = _label(root, HELP, 17, INK)
+	_help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_help.offset_left = -330
+	_help.offset_right = 330
+	_help.offset_top = 24
+	_help.offset_bottom = 160
+	_help.add_theme_constant_override("outline_size", 6)
+	_help.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+
 	Events.toast.connect(toast)
 	Events.wanted_changed.connect(func(_l): _flash = 1.5)
 
@@ -157,7 +174,15 @@ func banner(text: String) -> void:
 	_banner.text = text
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("help"):
+		_help_t = 0.0 if _help.visible and _help.modulate.a > 0.5 else 3600.0
+
+
 func _process(delta: float) -> void:
+	_help_t -= delta
+	_help.visible = _help_t > 0.0
+	_help.modulate.a = clampf(_help_t, 0.0, 1.0)
 	var p: Humanoid = Game.player
 	if p == null:
 		return

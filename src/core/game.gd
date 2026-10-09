@@ -15,6 +15,7 @@ const ACTIONS := {
 	"cam_rotate_right": [KEY_C],
 	"reload": [KEY_R],
 	"use_item": [KEY_Q],
+	"help": [KEY_H],
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],
 	"fire": [MOUSE_BUTTON_LEFT],
