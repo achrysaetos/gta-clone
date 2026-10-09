@@ -10,6 +10,8 @@ A 3D open-world sandbox in Godot 4.7 (GDScript, Forward+, Jolt), seen through an
 
 ## Commands
 
+- `git config core.hooksPath tools/hooks` once per clone: the pre-commit hook refuses commits that touch code while `tools/test.sh` is red. Never bypass it with `--no-verify`.
+
 - `tools/check.sh` parses every script through a headless import. Run it after every edit.
 - `tools/test.sh [filter]` runs the gameplay suite headless (about 3 s). It exits nonzero on failure and writes `tests/results/latest.json`.
 - `WINDOWED=1 tools/test.sh [filter] --shots evidence/shots` renders the same tests and saves screenshots. Read the PNGs: a passing test is not proof that it looks right.

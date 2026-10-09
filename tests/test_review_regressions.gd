@@ -134,12 +134,15 @@ func test_shooting_an_owned_car_is_a_crime(h: GameHarness) -> void:
 	h.check(crimes.is_empty(), "damaging your own car is not")
 
 
+## The body acts on the previous frame's intent (controllers run after it), so
+## a staged NPC needs its intent cleared as well as its velocity.
 func test_idle_npc_keeps_its_facing(h: GameHarness) -> void:
 	await h.set_hour(4.0)
 	var ped: Humanoid = Game.entity("npc_ped_2")
 	(ped.get_node("Brain") as NpcBrain).routine = []
 	ped.global_position = Vector3(2, 0.15, 7.5)
 	ped.velocity = Vector3.ZERO
+	ped.move_dir = Vector3.ZERO
 	ped.rotation.y = PI / 2
 	var yaws := []
 	for i in 10:

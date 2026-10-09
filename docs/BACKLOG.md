@@ -45,7 +45,7 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 2.7 | Needs layer under schedules (hunger, money, fatigue bend the day; shopping spends cash that the shop keeps) | todo | a hungry resident detours to the shop; the shop's till grows |
 | 2.8 | Crosswalk use: strollers cross at crossings, not mid-block | todo | no stroll path crosses the road outside a crosswalk |
 
-| 2.9 | Investigate: an idle NPC turned ~90° in 3 frames in a test | done | cause: the test teleported a walking NPC without clearing velocity, so it turned toward its old heading while braking; schedule time-skips now clear velocity too (test_idle_npc_keeps_its_facing) |
+| 2.9 | Investigate: an idle NPC turned ~90° in 3 frames in a test | done | not a game bug: the test cleared the routine mid-walk, and the body acted on the previous frame's walk intent for one frame (0.63 m/s = one frame at 38 m/s²) and turned. Two earlier explanations (teleport velocity, separation shove) were wrong. The test now clears intent too |
 
 ## Phase 3+. Emergent simulation
 
