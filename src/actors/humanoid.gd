@@ -16,6 +16,14 @@ const BODY_MASK := Layers.WORLD | Layers.VEHICLE | Layers.PROP
 const PERSONAL_SPACE := 0.7
 const GUN := {"damage": 34.0, "interval": 0.17, "mag": 12, "reload": 1.15, "range": 45.0, "noise": 38.0}
 
+## Fists: punches land within reach and arc (dot with facing), knock back.
+const FISTS := {"damage": 14.0, "interval": 0.45, "reach": 1.4, "arc": 0.45, "knockback": 3.5, "noise": 8.0}
+## Camera trauma added for the player: firing, landing a punch, being hit
+## (scaled by damage between hurt_min and hurt_max).
+const SHAKE := {"fire": 0.1, "punch": 0.18, "hurt_min": 0.18, "hurt_max": 0.45}
+## After a hit the body staggers: it moves at STAGGER_SPEED of its pace.
+const STAGGER_TIME := 0.3
+const STAGGER_SPEED := 0.35
 ## Chest height of a seated occupant above the seat, and how close a shot
 ## entering the car must pass to hit them.
 const SEATED_CHEST := 0.75
@@ -23,6 +31,10 @@ const OCCUPANT_RADIUS := 0.4
 const CABIN_DEPTH := 3.0
 
 signal died_signal
+## For the rig: a hit landed on this body (kind: a Law.HARM key).
+signal hurt(amount: float, dir: Vector3, kind: String)
+## For the rig: this body fired ("gun") or swung ("melee").
+signal attacked(kind: String)
 
 @export var persist_id := ""
 @export var display_name := "Person"
@@ -52,10 +64,14 @@ var sitting := false
 ## Inside a building: not rendered, not colliding, not simulated (low fidelity).
 var inside := false
 
+## How the last hit was dealt (a Law.HARM key).
+var last_hit_kind := "weapon"
+
 var rig: HumanoidRig
 var _cooldown := 0.0
 var _reloading := 0.0
 var _prev_vel := Vector3.ZERO
+var _stagger := 0.0
 
 
 func _ready() -> void:
@@ -101,6 +117,9 @@ func _physics_process(delta: float) -> void:
 	var target: Vector3 = move_dir.limit_length(1.0) * SPEED[gait]
 	if aiming and armed:
 		target *= 0.55
+	if _stagger > 0.0:
+		_stagger -= delta
+		target *= STAGGER_SPEED
 	var hv := Vector3(velocity.x, 0, velocity.z)
 	var rate := ACCEL if target.length() > hv.length() else DECEL
 	hv = hv.move_toward(target, rate * delta)
@@ -211,26 +230,74 @@ func fire_at(point: Vector3) -> Dictionary:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var end: Vector3 = hit.position if hit else to
 	Fx.tracer(from, end)
-	Fx.flash(from)
+	Fx.muzzle(from, dir)
 	Sfx.play_at("gunshot", from, 2.0)
 	Events.noise.emit(from, GUN["noise"], "gunshot", self)
+	attacked.emit("gun")
 	if self == Game.player:
-		Fx.shake(0.12)
+		Fx.shake(SHAKE["fire"])
 	if hit:
 		var target: Object = hit.collider
-		var flesh := target is Humanoid
-		Fx.impact(hit.position, hit.normal, flesh)
+		Fx.impact(hit.position, hit.normal, surface_of(target))
 		if target.has_method("take_damage"):
 			target.take_damage(GUN["damage"], self, hit.position, dir)
-		elif not flesh:
+		if not target is Humanoid:
 			Sfx.play_at("impact", hit.position, -6.0)
 		var occupant := _occupant_in_line(target, hit.position, dir)
 		if occupant:
-			Fx.impact(occupant.global_position + occupant.global_basis.y * SEATED_CHEST, -dir, true)
+			Fx.impact(occupant.global_position + occupant.global_basis.y * SEATED_CHEST, -dir, "flesh")
 			occupant.take_damage(GUN["damage"], self, hit.position, dir)
 	if ammo == 0:
 		reload()
 	return hit
+
+
+## What a shot or blow hitting `target` looks like (an Fx.SURFACES key).
+static func surface_of(target: Object) -> String:
+	if target is Humanoid:
+		return "flesh"
+	if target is VehicleBody3D:
+		return "metal"
+	return "stone"
+
+
+## Throws a punch at whoever stands within reach in front. Returns who was hit.
+func punch() -> Humanoid:
+	if dead or restrained or vehicle or _cooldown > 0.0:
+		return null
+	_cooldown = FISTS["interval"]
+	attacked.emit("melee")
+	var target := _melee_target()
+	if target == null:
+		return null
+	var dir := target.global_position - global_position
+	dir.y = 0.0
+	dir = dir.normalized()
+	var at := target.global_position + Vector3.UP * 1.35
+	Fx.impact(at, -dir, "flesh")
+	Sfx.play_at("impact", at, -2.0, 1.4)
+	target.take_damage(FISTS["damage"], self, at, dir, "melee")
+	target.velocity += dir * FISTS["knockback"]
+	Events.noise.emit(at, FISTS["noise"], "scuffle", self)
+	if self == Game.player:
+		Fx.shake(SHAKE["punch"])
+	return target
+
+
+## The nearest standing person within reach and inside the swing's arc.
+func _melee_target() -> Humanoid:
+	var best: Humanoid = null
+	var best_d: float = FISTS["reach"]
+	for other in get_tree().get_nodes_in_group("humanoid"):
+		if other == self or other.dead or other.inside or other.vehicle:
+			continue
+		var to: Vector3 = other.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d < best_d and (d < 0.3 or forward().dot(to / d) > FISTS["arc"]):
+			best = other
+			best_d = d
+	return best
 
 
 ## The seated occupant a shot entering `target` (a car) at `entry` passes
@@ -258,13 +325,21 @@ func _finish_reload() -> void:
 	reserve -= take
 
 
-func take_damage(amount: float, source: Node, at: Vector3, dir: Vector3) -> void:
+## kind: a Law.HARM key, so the law can tell a punch from a shooting.
+func take_damage(amount: float, source: Node, at: Vector3, dir: Vector3, kind := "weapon") -> void:
 	if dead:
 		return
+	last_hit_kind = kind
 	hp -= amount
 	rig.flinch()
+	hurt.emit(amount, dir, kind)
+	_stagger = STAGGER_TIME
 	velocity += Vector3(dir.x, 0, dir.z).normalized() * 2.5
 	Sfx.play_at("hurt", at, -4.0)
+	if kind == "weapon":
+		Fx.blood(global_position, dir)
+	if self == Game.player:
+		Fx.shake(clampf(amount / 100.0, SHAKE["hurt_min"], SHAKE["hurt_max"]))
 	Events.damaged.emit(self, amount, source, at)
 	if hp <= 0.0:
 		die(source)

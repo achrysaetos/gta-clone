@@ -1,8 +1,9 @@
 class_name Law
 extends Node
-## Turns world events into crimes, crimes into reports, reports into a wanted
-## level, and runs pursuit bookkeeping until the suspect escapes or is caught.
-## Witnessing is not decided here: NPCs perceive crimes and decide to report.
+## Turns world events into crimes, crimes into reports, and reports into open
+## cases, one per suspect (the player or any NPC). Runs pursuit bookkeeping
+## until each suspect escapes or is caught. Witnessing is not decided here:
+## NPCs perceive crimes and decide to report.
 
 ## type -> [stars, severity]
 const CRIMES := {
@@ -16,19 +17,27 @@ const CRIMES := {
 	"trespass": [1, 0.5],
 	"looting": [1, 1.0],
 	"arson": [2, 2.0],
+	"brawl": [1, 1.0],
 }
+## What hurting someone is, by how it was done (Humanoid.last_hit_kind).
+const HARM := {"weapon": "assault", "melee": "brawl"}
 const SEARCH_TIME := 9.0
 const SEARCH_TIME_PER_STAR := 4.0
 
+signal arrested(suspect: Humanoid, officer: Humanoid)
+
 var persist_id := "law"
-var wanted := 0
-var suspect_id := ""
-var last_known := Vector3.ZERO
-var unseen_time := 0.0
-var _reported := {}
-## Crimes with ids below this were settled by a clear; late reports are ignored.
-var _settled_below := 0
+## suspect id -> {stars, last_known, unseen, reported: {crime id: true}}
+var cases := {}
+## suspect id -> crimes with ids below this were settled when that case
+## closed; late reports of them are ignored.
+var _settled_below := {}
 var _next_crime := 1
+
+## The player's wanted level (what the HUD shows).
+var wanted: int:
+	get:
+		return stars(_player_id())
 
 
 func _ready() -> void:
@@ -38,6 +47,10 @@ func _ready() -> void:
 	Events.died.connect(_on_died)
 	Events.prop_broken.connect(_on_prop_broken)
 	Events.crime_reported.connect(_on_reported)
+
+
+func _player_id() -> String:
+	return Game.player.persist_id if Game.player else ""
 
 
 ## Records a crime. Returns the crime record for witnesses to perceive.
@@ -65,7 +78,7 @@ func _on_noise(at: Vector3, _radius: float, kind: String, source: Node) -> void:
 
 func _on_damaged(target: Node, _amount: float, source: Node, at: Vector3) -> void:
 	if target is Humanoid and source != target and not target.dead:
-		var type := "assault_officer" if target.faction == "security" else "assault"
+		var type: String = "assault_officer" if target.faction == "security" else HARM[target.last_hit_kind]
 		commit(source, type, at, target.faction)
 
 
@@ -79,72 +92,115 @@ func _on_prop_broken(prop: Node, cause: Node) -> void:
 		commit(cause, "vandalism", prop.global_position, prop.owner_faction)
 
 
-## Only the player can be wanted. NPCs still witness and flee from crimes by
-## other NPCs (a driver running someone over), but nobody is dispatched.
+## A report opens or raises the suspect's case and sends security after them.
 func _on_reported(_reporter: Node, crime: Dictionary) -> void:
 	var actor: Node = crime["actor"]
-	if actor != Game.player or actor.dead or crime["id"] < _settled_below:
+	var id: String = crime["actor_id"]
+	if actor.dead or id == "" or crime["id"] < _settled_below.get(id, 0):
 		return
-	suspect_id = crime["actor_id"]
-	last_known = actor.global_position
-	unseen_time = 0.0
-	if _reported.has(crime["id"]):
+	if not cases.has(id):
+		cases[id] = {"stars": 0, "last_known": actor.global_position, "unseen": 0.0, "reported": {}}
+	var c: Dictionary = cases[id]
+	c["last_known"] = actor.global_position
+	c["unseen"] = 0.0
+	if c["reported"].has(crime["id"]):
 		return
-	_reported[crime["id"]] = true
-	if crime["stars"] > wanted:
-		_set_wanted(crime["stars"])
+	c["reported"][crime["id"]] = true
+	if crime["stars"] > c["stars"]:
+		c["stars"] = crime["stars"]
+		if id == _player_id():
+			Events.wanted_changed.emit(c["stars"])
 	for g in get_tree().get_nodes_in_group("security"):
-		g.dispatch(last_known)
+		g.dispatch(c["last_known"], id)
 
 
-## Called by security NPCs each time they see the suspect.
-func suspect_seen(pos: Vector3) -> void:
-	last_known = pos
-	unseen_time = 0.0
+func has_case(id: String) -> bool:
+	return cases.has(id)
 
 
-func suspect() -> Node:
-	return Game.entity(suspect_id) if wanted > 0 else null
+func stars(id: String) -> int:
+	return cases[id]["stars"] if cases.has(id) else 0
+
+
+func last_known(id: String) -> Vector3:
+	return cases[id]["last_known"] if cases.has(id) else Vector3.ZERO
+
+
+## Open cases, most wanted first.
+func suspects() -> Array:
+	var ids := cases.keys()
+	ids.sort_custom(func(a, b): return cases[a]["stars"] > cases[b]["stars"])
+	return ids
+
+
+## Called by security NPCs each time they see a suspect.
+func suspect_seen(id: String, pos: Vector3) -> void:
+	if cases.has(id):
+		cases[id]["last_known"] = pos
+		cases[id]["unseen"] = 0.0
 
 
 func _physics_process(delta: float) -> void:
-	if wanted == 0:
-		return
-	unseen_time += delta
-	if unseen_time > SEARCH_TIME + SEARCH_TIME_PER_STAR * wanted:
-		_set_wanted(0)
-		Events.toast.emit("You lost them")
+	for id in cases.keys():
+		var c: Dictionary = cases[id]
+		c["unseen"] += delta
+		var suspect := Game.entity(id) as Humanoid
+		# The player's case outlives a death until the respawn clears it.
+		if suspect == null or suspect.dead and id != _player_id():
+			close(id)
+		elif c["unseen"] > SEARCH_TIME + SEARCH_TIME_PER_STAR * c["stars"]:
+			close(id)
+			if id == _player_id():
+				Events.toast.emit("You lost them")
 
 
+## An officer has the suspect in hand: the case closes by arrest.
+func arrest(suspect: Humanoid, officer: Humanoid) -> void:
+	close(suspect.persist_id)
+	arrested.emit(suspect, officer)
+	if suspect == Game.player:
+		Events.player_busted.emit()
+
+
+## Clears the player's case (after WASTED or BUSTED).
 func clear() -> void:
-	_set_wanted(0)
+	close(_player_id())
 
 
-func _set_wanted(level: int) -> void:
-	wanted = level
-	if level == 0:
-		_reported.clear()
-		_settled_below = _next_crime
-		for g in get_tree().get_nodes_in_group("security"):
-			g.stand_down()
-	Events.wanted_changed.emit(level)
+func close(id: String) -> void:
+	var was := stars(id)
+	cases.erase(id)
+	_settled_below[id] = _next_crime
+	for g in get_tree().get_nodes_in_group("security"):
+		g.stand_down(id)
+	if id == _player_id() and was > 0:
+		Events.wanted_changed.emit(0)
 
 
 func save_state() -> Dictionary:
-	return {"wanted": wanted, "suspect": suspect_id, "last_known": SaveSystem.arr(last_known), "unseen": unseen_time, "next_crime": _next_crime, "settled_below": _settled_below}
+	var out := {}
+	for id in cases:
+		var c: Dictionary = cases[id]
+		out[id] = {"stars": c["stars"], "last_known": SaveSystem.arr(c["last_known"]), "unseen": c["unseen"], "reported": c["reported"].keys()}
+	return {"cases": out, "next_crime": _next_crime, "settled_below": _settled_below.duplicate()}
 
 
 func load_state(d: Dictionary) -> void:
-	suspect_id = d["suspect"]
-	last_known = SaveSystem.v3(d["last_known"])
-	unseen_time = d["unseen"]
+	cases.clear()
+	for id in d["cases"]:
+		var c: Dictionary = d["cases"][id]
+		var reported := {}
+		for crime_id in c["reported"]:
+			reported[int(crime_id)] = true
+		cases[id] = {"stars": int(c["stars"]), "last_known": SaveSystem.v3(c["last_known"]), "unseen": c["unseen"], "reported": reported}
 	_next_crime = int(d["next_crime"])
-	_settled_below = int(d["settled_below"])
-	wanted = int(d["wanted"])
+	_settled_below.clear()
+	for id in d["settled_below"]:
+		_settled_below[id] = int(d["settled_below"][id])
 
 
 ## Runs once every entity has loaded, so guards are not reset after dispatch.
 func after_load() -> void:
-	if wanted > 0:
+	for id in suspects():
 		for g in get_tree().get_nodes_in_group("security"):
-			g.dispatch(last_known)
+			g.dispatch(cases[id]["last_known"], id)

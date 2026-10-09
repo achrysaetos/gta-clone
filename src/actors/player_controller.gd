@@ -37,6 +37,8 @@ func _physics_process(_delta: float) -> void:
 	body.aiming = Input.is_action_pressed("aim") or Input.is_action_pressed("fire")
 	if Input.is_action_pressed("fire") and body.armed:
 		body.fire_at(body.aim_point)
+	if Input.is_action_just_pressed("melee") or Input.is_action_just_pressed("fire") and not body.armed:
+		body.punch()
 	if Input.is_action_just_pressed("reload"):
 		body.reload()
 	if Input.is_action_just_pressed("use_item"):

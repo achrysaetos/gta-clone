@@ -3,7 +3,7 @@ extends Node
 ## Autonomous NPC mind: a state machine fed by perception. Roles differ only by
 ## data (ROLES), so new NPC kinds are new rows, not new branches.
 
-enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD }
+enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURRENDER, DETAINED }
 
 const SIGHT_RANGE := 24.0
 const FOV_DOT := -0.2
@@ -16,22 +16,29 @@ const HUNGER_PER_HOUR := 4.0
 const HUNGRY := 65.0
 const WAGE := 35
 const FOOD := ["chips", "soda"]
+## Hunger one snack takes away.
+const EAT := 45.0
+const SHELF_REACH := 1.4
 const CHAT_RANGE := 2.5
 const CHAT_COOLDOWN := 8.0
 ## How much of a grievance survives each retelling.
 const RUMOR_DECAY := 0.5
-const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson"]
+const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson", "brawl"]
+## A wanted NPC gives up when an officer chasing it gets this close.
+const SURRENDER_RANGE := 4.0
+const DETAIN_TIME := 6.0
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
 ## reports_on_own_faction: any crime against its own faction is reported.
 ## wanders: with no routine or schedule, it strolls the sidewalks while on foot.
+## shoplifts: hungry with no money, it steals food from the shop.
 ## Armed roles: reaction is the delay from acquiring a target to the first shot;
 ## burst shots then a burst_rest pause. Two shots per burst cannot kill a
 ## full-health player, so a player who is hit always has time to answer.
 const ROLES := {
 	"shopkeeper": {"reports": ["theft", "vandalism", "trespass"] + VIOLENT, "flees": VIOLENT, "cower": true, "report_time": 2.5, "standing_hit": 60.0},
 	"pedestrian": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
-	"resident": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
+	"resident": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0, "shoplifts": true},
 	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0,
 		"reaction": 0.9, "burst": 2, "burst_rest": 1.0},
 	"driver": {"reports": ["car_theft"] + VIOLENT, "flees": ["car_theft"] + VIOLENT, "cower": false, "report_time": 2.0, "standing_hit": 40.0, "wanders": true},
@@ -76,6 +83,8 @@ var _burst_left := 0
 var _trespass_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _grievances := {}
+## Security: the suspect id of the case this officer is working.
+var _case := ""
 
 
 func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array = [], p_places := {}, p_stroll: Array = [], p_crossings: Array = []) -> void:
@@ -107,6 +116,7 @@ func _ready() -> void:
 	body.died_signal.connect(func(): _enter(State.DEAD))
 	Events.crime_committed.connect(_on_crime)
 	Events.noise.connect(_on_noise)
+	Game.world.law.arrested.connect(_on_arrested)
 
 
 func _enter(s: State) -> void:
@@ -114,6 +124,7 @@ func _enter(s: State) -> void:
 	_state_time = 0.0
 	_arrest_t = 0.0
 	body.aiming = false
+	body.restrained = s == State.DETAINED
 	if s != State.ROUTINE:
 		body.sitting = false
 	match s:
@@ -129,7 +140,7 @@ func _enter(s: State) -> void:
 			body.gait = Humanoid.Gait.WALK
 		State.ROUTINE:
 			body.gait = Humanoid.Gait.WALK
-		State.DEAD:
+		State.DEAD, State.SURRENDER, State.DETAINED:
 			body.move_dir = Vector3.ZERO
 
 
@@ -152,6 +163,8 @@ func _physics_process(delta: float) -> void:
 		State.RESPOND: _tick_respond()
 		State.PURSUE: _tick_pursue(delta)
 		State.SEARCH: _tick_search()
+		State.SURRENDER: _tick_surrender()
+		State.DETAINED: _tick_detained()
 
 
 # --- Perception -------------------------------------------------------------
@@ -188,11 +201,14 @@ func _on_crime(crime: Dictionary) -> void:
 	var against_us: bool = crime["victim_faction"] == body.faction and body.faction != ""
 	if against_us or crime["type"] in VIOLENT:
 		_hold_against(crime["actor_id"], _grievance(crime))
+	if state in [State.SURRENDER, State.DETAINED]:
+		return
 	_threat = actor
 	_threat_pos = actor.global_position
 	if role == "guard":
 		Events.crime_reported.emit(body, crime)
 		if state not in [State.PURSUE]:
+			_case = crime["actor_id"]
 			_enter(State.PURSUE)
 			_say("pursue")
 		return
@@ -231,17 +247,15 @@ func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
 
 ## Continuous perception: hostile actors in view, and the wanted suspect.
 func _perceive() -> void:
+	if role == "guard":
+		_look_for_suspects()
+		return
+	var law: Law = Game.world.law
+	if law.has_case(body.persist_id) and state not in [State.SURRENDER, State.DETAINED] and _officer_closing_in():
+		_enter(State.SURRENDER)
+		return
 	var player: Humanoid = Game.player
 	if player == null or player.dead:
-		return
-	if role == "guard":
-		var suspect: Node = Game.world.law.suspect()
-		if suspect and can_see_actor(suspect):
-			Game.world.law.suspect_seen(suspect.global_position)
-			_threat = suspect
-			if state != State.PURSUE:
-				_enter(State.PURSUE)
-				_say("pursue")
 		return
 	if role in ["resident", "pedestrian"] and state == State.ROUTINE:
 		_maybe_chat()
@@ -265,6 +279,36 @@ func _perceive() -> void:
 		if _trespass_t > 5.0:
 			_trespass_t = 0.0
 			Game.world.law.commit(player, "trespass", player.global_position, body.faction)
+
+
+## Security: reports every suspect in view to the law and chases one, keeping
+## the current case while it stays in view.
+func _look_for_suspects() -> void:
+	var law: Law = Game.world.law
+	var seen := ""
+	for id in law.suspects():
+		var s := Game.entity(id) as Humanoid
+		if s and not s.dead and not s.inside and can_see_actor(s):
+			law.suspect_seen(id, s.global_position)
+			if seen == "" or id == _case:
+				seen = id
+	if seen == "" or state == State.PURSUE and law.has_case(_case) and seen != _case:
+		return
+	_case = seen
+	_threat = Game.entity(seen)
+	if state != State.PURSUE:
+		_enter(State.PURSUE)
+		_say("pursue")
+
+
+## True when an officer chasing this NPC is close and in view.
+func _officer_closing_in() -> bool:
+	for g in get_tree().get_nodes_in_group("security"):
+		var officer: Humanoid = g.body
+		if g._case == body.persist_id and g.state == State.PURSUE and not officer.dead \
+				and officer.global_position.distance_to(body.global_position) < SURRENDER_RANGE and can_see_actor(officer):
+			return true
+	return false
 
 
 func _in_home(actor: Node3D) -> bool:
@@ -353,6 +397,8 @@ var _errand := ""
 var _bought := false
 var _dwell := 0.0
 var _stroll_target := Vector3.ZERO
+## Food a broke, hungry NPC is about to steal.
+var _loot: Pickup = null
 
 
 ## Places the resident where its schedule says it is right now: at spawn and
@@ -397,18 +443,55 @@ func _open_vendor() -> Humanoid:
 	return null
 
 
+func _food_price() -> int:
+	return FOOD.map(func(id): return Items.def(id)["price"]).min()
+
+
 ## Buys and eats the cheapest food the shop sells, if open and affordable.
 func _buy_food() -> bool:
 	var v := _open_vendor()
-	var item: String = FOOD[0] if Items.def(FOOD[0])["price"] <= Items.def(FOOD[1])["price"] else FOOD[1]
-	var price: int = Items.def(item)["price"]
+	var price := _food_price()
 	if v == null or body.money < price:
 		return false
 	body.money -= price
 	Game.world.economy.deposit(v.faction, price)
-	body.hunger = maxf(body.hunger - 45.0, 0.0)
+	_eat()
 	Sfx.play_at("cash", body.global_position, -8.0)
 	return true
+
+
+func _eat() -> void:
+	body.hunger = maxf(body.hunger - EAT, 0.0)
+
+
+## The nearest food still on the shop's shelves.
+func _food_on_shelf() -> Pickup:
+	var best: Pickup = null
+	for n in get_tree().get_nodes_in_group("interactable"):
+		if n is Pickup and not n.taken and n.owner_faction != "" and n.item_id in FOOD \
+				and (best == null or n.global_position.distance_to(body.global_position) < best.global_position.distance_to(body.global_position)):
+			best = n
+	return best
+
+
+## Walks to the food and pockets it (a theft anyone watching may report),
+## then eats it on the spot.
+func _tick_shoplift() -> void:
+	if _loot.taken:
+		_loot = null
+		return
+	var shelf := _loot.global_position
+	shelf.y = body.global_position.y
+	if body.global_position.distance_to(shelf) > SHELF_REACH:
+		_go_to(shelf, Humanoid.Gait.WALK)
+		return
+	body.move_dir = Vector3.ZERO
+	_loot.interact(body, "interact_alt")
+	var food: String = _loot.item_id
+	_loot = null
+	if food in body.inventory:
+		body.inventory.erase(food)
+		_eat()
 
 
 func _tick_schedule(delta: float) -> void:
@@ -422,11 +505,15 @@ func _tick_schedule(delta: float) -> void:
 		_bought = false
 		body.sitting = false
 	var entry: Dictionary = schedule[row]
-	if _errand == "" and body.hunger > HUNGRY and entry["do"] in ["stroll", "sit"] and body.money >= 3 and _open_vendor() != null:
+	var can_eat: bool = body.money >= _food_price() or _cfg.get("shoplifts", false)
+	if _errand == "" and body.hunger > HUNGRY and entry["do"] in ["stroll", "sit"] and can_eat and _open_vendor() != null:
 		_errand = "shop"
 		body.sitting = false
 	if _errand == "shop":
 		entry = {"do": "shop", "place": "shop"}
+	if _loot:
+		_tick_shoplift()
+		return
 	if entry["do"] == "stroll" or _strolling_instead:
 		if _stroll_target == Vector3.ZERO or _go_to(_stroll_target, Humanoid.Gait.WALK):
 			_stroll_target = stroll_points[_rng.randi() % stroll_points.size()]
@@ -454,7 +541,8 @@ func _tick_schedule(delta: float) -> void:
 			_dwell += delta
 			if _dwell > 2.0 and not _bought:
 				_bought = true
-				_buy_food()
+				if not _buy_food() and _cfg.get("shoplifts", false) and body.hunger > HUNGRY and body.money < _food_price():
+					_loot = _food_on_shelf()
 			if _dwell > 6.0:
 				_dwell = 0.0
 				if _errand != "":
@@ -541,10 +629,11 @@ func _tick_cower() -> void:
 		_enter(State.ROUTINE)
 
 
-## Security only: called by Law when a crime is reported.
-func dispatch(pos: Vector3) -> void:
+## Security only: called by Law when a crime by `suspect_id` is reported.
+func dispatch(pos: Vector3, suspect_id: String) -> void:
 	if state in [State.DEAD, State.PURSUE]:
 		return
+	_case = suspect_id
 	_threat_pos = pos
 	_enter(State.RESPOND)
 
@@ -558,27 +647,31 @@ func flee_from(pos: Vector3) -> void:
 	_enter(State.FLEE)
 
 
-func stand_down() -> void:
-	if state in [State.PURSUE, State.RESPOND, State.SEARCH]:
+## Security only: called by Law when a case closes.
+func stand_down(suspect_id: String) -> void:
+	if suspect_id == _case and state in [State.PURSUE, State.RESPOND, State.SEARCH]:
 		_say("lost")
 		_enter(State.ROUTINE)
 
 
 func _tick_respond() -> void:
-	_threat_pos = Game.world.law.last_known
+	if Game.world.law.has_case(_case):
+		_threat_pos = Game.world.law.last_known(_case)
 	if _go_to(_threat_pos, Humanoid.Gait.RUN):
 		_enter(State.SEARCH)
 
 
 func _tick_pursue(delta: float) -> void:
-	var suspect: Humanoid = Game.world.law.suspect() if Game.world.law.wanted > 0 else _threat
+	var law: Law = Game.world.law
+	var suspect: Humanoid = Game.entity(_case) if law.has_case(_case) else _threat
 	if suspect == null or suspect.dead:
 		_enter(State.ROUTINE)
 		return
 	var visible := can_see_actor(suspect)
-	var target_pos: Vector3 = (suspect.vehicle.global_position if suspect.vehicle else suspect.global_position) if visible else Game.world.law.last_known
+	var last_known := law.last_known(_case) if law.has_case(_case) else _threat_pos
+	var target_pos: Vector3 = (suspect.vehicle.global_position if suspect.vehicle else suspect.global_position) if visible else last_known
 	var d := body.global_position.distance_to(target_pos)
-	var lethal: bool = Game.world.law.wanted >= 2
+	var lethal: bool = law.stars(_case) >= 2
 	if not visible:
 		body.aiming = false
 		if _go_to(target_pos, Humanoid.Gait.RUN):
@@ -612,8 +705,25 @@ func _tick_pursue(delta: float) -> void:
 	_arrest_t += delta
 	if _arrest_t >= ARREST_TIME:
 		_say("arrest")
-		if suspect == Game.player:
-			Events.player_busted.emit()
+		_enter(State.ROUTINE)
+		law.arrest(suspect, body)
+
+
+func _tick_surrender() -> void:
+	body.move_dir = Vector3.ZERO
+	if not Game.world.law.has_case(body.persist_id):
+		_enter(State.ROUTINE)
+
+
+func _on_arrested(suspect: Humanoid, _officer: Humanoid) -> void:
+	if suspect == body and state != State.DEAD:
+		_enter(State.DETAINED)
+
+
+## Held in cuffs for a while, then let go.
+func _tick_detained() -> void:
+	body.move_dir = Vector3.ZERO
+	if _state_time > DETAIN_TIME:
 		_enter(State.ROUTINE)
 
 
@@ -778,7 +888,6 @@ static func _footprint(car: Car) -> Vector2:
 			half.x = maxf(half.x, absf(s.position.x) + e.x)
 			half.y = maxf(half.y, absf(s.position.z) + e.z)
 	return half
-
 
 
 func _face(pos: Vector3) -> void:
