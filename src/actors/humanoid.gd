@@ -1,0 +1,248 @@
+class_name Humanoid
+extends CharacterBody3D
+## A body that walks, carries things, shoots, drives and dies. It has no will:
+## a controller (PlayerController or NpcBrain) sets move_dir/gait/aim each tick.
+
+enum Gait { WALK, RUN, SPRINT }
+const SPEED := {Gait.WALK: 1.9, Gait.RUN: 4.6, Gait.SPRINT: 7.2}
+const ACCEL := 38.0
+const DECEL := 30.0
+const TURN_RATE := 14.0
+const EYE_HEIGHT := 1.65
+const MUZZLE_HEIGHT := 1.38
+const GUN := {"damage": 34.0, "interval": 0.17, "mag": 12, "reload": 1.15, "range": 45.0, "noise": 38.0}
+
+signal died_signal
+
+@export var persist_id := ""
+@export var display_name := "Person"
+@export var faction := ""
+var palette := {}
+
+var move_dir := Vector3.ZERO
+var gait := Gait.RUN
+var aiming := false
+var aim_point := Vector3.ZERO
+
+var hp := 100.0
+var max_hp := 100.0
+var dead := false
+var money := 0
+var inventory: Array[String] = []
+var armed := false
+var ammo := 12
+var reserve := 36
+var vehicle: Node = null
+## Set while an outcome (arrest) is playing; controllers must not act.
+var restrained := false
+
+var rig: HumanoidRig
+var _cooldown := 0.0
+var _reloading := 0.0
+var _prev_vel := Vector3.ZERO
+
+
+func _ready() -> void:
+	collision_layer = Layers.ACTOR
+	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.VEHICLE | Layers.PROP
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.8
+	shape.shape = cap
+	shape.position.y = 0.9
+	add_child(shape)
+	rig = HumanoidRig.new()
+	add_child(rig)
+	rig.build(palette)
+	if persist_id != "":
+		Game.register(self)
+
+
+func _physics_process(delta: float) -> void:
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	if _reloading > 0.0:
+		_reloading -= delta
+		if _reloading <= 0.0:
+			_finish_reload()
+	if vehicle:
+		global_transform = vehicle.seat_transform()
+		rig.animate(delta, 0.0, Vector2.ZERO, false, false, true)
+		return
+	if dead:
+		move_dir = Vector3.ZERO
+	var target: Vector3 = move_dir.limit_length(1.0) * SPEED[gait]
+	if aiming and armed:
+		target *= 0.55
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	var rate := ACCEL if target.length() > hv.length() else DECEL
+	hv = hv.move_toward(target, rate * delta)
+	velocity.x = hv.x
+	velocity.z = hv.z
+	velocity.y = 0.0 if is_on_floor() else velocity.y - 22.0 * delta
+	move_and_slide()
+
+	var face := Vector3.ZERO
+	if aiming and armed and not dead:
+		face = aim_point - global_position
+	elif hv.length() > 0.3:
+		face = hv
+	face.y = 0
+	if face.length() > 0.01:
+		var want := atan2(-face.x, -face.z)
+		rotation.y = lerp_angle(rotation.y, want, clampf(TURN_RATE * delta, 0, 1))
+	var acc_world := (hv - _prev_vel) / maxf(delta, 0.001)
+	_prev_vel = hv
+	var local := global_basis.inverse() * acc_world
+	rig.animate(delta, hv.length(), Vector2(local.x, -local.z), aiming, armed and not dead, false)
+
+
+func forward() -> Vector3:
+	return -global_basis.z
+
+
+func eye_position() -> Vector3:
+	return global_position + Vector3.UP * EYE_HEIGHT
+
+
+func muzzle_position() -> Vector3:
+	return global_position + Vector3.UP * MUZZLE_HEIGHT + forward() * 0.55
+
+
+func can_fire() -> bool:
+	return armed and not dead and vehicle == null and _cooldown <= 0.0 and _reloading <= 0.0
+
+
+## Hitscan shot toward point. Returns the hit result dictionary (empty on miss).
+func fire_at(point: Vector3) -> Dictionary:
+	if not can_fire():
+		return {}
+	if ammo <= 0:
+		reload()
+		Sfx.play_at("click", global_position)
+		return {}
+	ammo -= 1
+	_cooldown = GUN["interval"]
+	var from := muzzle_position()
+	var dir := (point - from)
+	dir.y = clampf(dir.y, -dir.length() * 0.3, dir.length() * 0.3)
+	dir = dir.normalized()
+	var spread := 0.015 + Vector3(velocity.x, 0, velocity.z).length() * 0.008
+	dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread) * 0.3, randf_range(-spread, spread))).normalized()
+	var to := from + dir * GUN["range"]
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SHOT_MASK, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var end: Vector3 = hit.position if hit else to
+	Fx.tracer(from, end)
+	Fx.flash(from)
+	Sfx.play_at("gunshot", from, 2.0)
+	Events.noise.emit(from, GUN["noise"], "gunshot", self)
+	if self == Game.player:
+		Fx.shake(0.12)
+	if hit:
+		var target: Object = hit.collider
+		var flesh := target is Humanoid
+		Fx.impact(hit.position, hit.normal, flesh)
+		if target.has_method("take_damage"):
+			target.take_damage(GUN["damage"], self, hit.position, dir)
+		elif not flesh:
+			Sfx.play_at("impact", hit.position, -6.0)
+	if ammo == 0:
+		reload()
+	return hit
+
+
+func reload() -> void:
+	if _reloading > 0.0 or reserve <= 0 or ammo == GUN["mag"]:
+		return
+	_reloading = GUN["reload"]
+
+
+func _finish_reload() -> void:
+	var take := mini(GUN["mag"] - ammo, reserve)
+	ammo += take
+	reserve -= take
+
+
+func take_damage(amount: float, source: Node, at: Vector3, dir: Vector3) -> void:
+	if dead:
+		return
+	hp -= amount
+	rig.flinch()
+	velocity += Vector3(dir.x, 0, dir.z).normalized() * 2.5
+	Sfx.play_at("hurt", at, -4.0)
+	Events.damaged.emit(self, amount, source, at)
+	if hp <= 0.0:
+		die(source)
+
+
+func heal(amount: float) -> void:
+	hp = minf(hp + amount, max_hp)
+
+
+## announce=false when restoring a save, so nobody reacts to an old death.
+func die(killer: Node, announce := true) -> void:
+	if dead:
+		return
+	dead = true
+	hp = 0.0
+	aiming = false
+	collision_layer = 0
+	rig.die()
+	died_signal.emit()
+	if announce:
+		Events.died.emit(self, killer)
+
+
+func add_item(id: String) -> void:
+	var d := Items.def(id)
+	if d.has("money"):
+		money += d["money"]
+	else:
+		inventory.append(id)
+
+
+func enter_vehicle(car: Node) -> void:
+	vehicle = car
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	car.set_driver(self)
+
+
+func exit_vehicle() -> void:
+	var car := vehicle
+	vehicle = null
+	car.set_driver(null)
+	global_transform = Transform3D(Basis(Vector3.UP, car.global_rotation.y), car.exit_position())
+	collision_layer = Layers.ACTOR
+	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.VEHICLE | Layers.PROP
+
+
+func save_state() -> Dictionary:
+	return {
+		"pos": SaveSystem.arr(global_position), "rot": rotation.y, "hp": hp, "dead": dead,
+		"money": money, "inventory": inventory.duplicate(), "armed": armed, "ammo": ammo, "reserve": reserve,
+		"vehicle": vehicle.persist_id if vehicle else "",
+		"brain": get_node("Brain").save_state() if has_node("Brain") else {},
+	}
+
+
+func load_state(d: Dictionary) -> void:
+	if vehicle:
+		exit_vehicle()
+	global_position = SaveSystem.v3(d["pos"])
+	rotation.y = d["rot"]
+	velocity = Vector3.ZERO
+	hp = d["hp"]
+	money = int(d["money"])
+	inventory.assign(d["inventory"])
+	armed = d["armed"]
+	ammo = int(d["ammo"])
+	reserve = int(d["reserve"])
+	if d["dead"] and not dead:
+		die(null, false)
+	if d["vehicle"] != "":
+		enter_vehicle(Game.entity(d["vehicle"]))
+	if has_node("Brain"):
+		get_node("Brain").load_state(d["brain"])

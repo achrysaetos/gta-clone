@@ -1,0 +1,387 @@
+class_name NpcBrain
+extends Node
+## Autonomous NPC mind: a state machine fed by perception. Roles differ only by
+## data (ROLES), so new NPC kinds are new rows, not new branches.
+
+enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD }
+
+const SIGHT_RANGE := 24.0
+const FOV_DOT := -0.2
+const NEAR_SENSE := 4.0
+const PERCEIVE_INTERVAL := 0.2
+const ARREST_RANGE := 1.7
+const ARREST_TIME := 1.2
+const VIOLENT := ["discharge", "assault", "murder", "assault_officer"]
+
+## reports: crime types this role phones in. flees: crime types that scare it.
+## reports_on_own_faction: any crime against its own faction is reported.
+const ROLES := {
+	"shopkeeper": {"reports": ["theft", "vandalism", "trespass"] + VIOLENT, "flees": VIOLENT, "cower": true, "report_time": 2.5, "standing_hit": 60.0},
+	"pedestrian": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
+	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0},
+}
+
+const LINES := {
+	"report": ["Security! Someone's stealing!", "I'm calling it in!", "Help! Thief!"],
+	"flee": ["Run!", "He's got a gun!", "Oh God!"],
+	"pursue": ["Stop right there!", "Security! Freeze!", "Don't move!"],
+	"arrest": ["You're coming with me."],
+	"lost": ["Lost him.", "Where'd he go?"],
+	"trespass": ["Get out of my store!", "You're not welcome here!"],
+	"refuse": ["I'm not serving you."],
+}
+
+var body: Humanoid
+var role := "pedestrian"
+var routine: Array = []
+var state := State.ROUTINE
+var memory: Array = []
+
+var _cfg: Dictionary
+var _agent: NavigationAgent3D
+var _routine_i := 0
+var _wait := 0.0
+var _state_time := 0.0
+var _perceive_t := 0.0
+var _threat: Node = null
+var _threat_pos := Vector3.ZERO
+var _pending_crime := {}
+var _arrest_t := 0.0
+var _trespass_t := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(p_role: String, p_routine: Array, seed_value: int) -> void:
+	role = p_role
+	routine = p_routine
+	_cfg = ROLES[role]
+	_rng.seed = seed_value
+
+
+func _ready() -> void:
+	body = get_parent()
+	_agent = NavigationAgent3D.new()
+	_agent.path_desired_distance = 0.6
+	_agent.target_desired_distance = 0.7
+	_agent.radius = 0.35
+	body.add_child.call_deferred(_agent)
+	if role == "guard":
+		add_to_group("security")
+	body.died_signal.connect(func(): _enter(State.DEAD))
+	Events.crime_committed.connect(_on_crime)
+	Events.noise.connect(_on_noise)
+
+
+func _enter(s: State) -> void:
+	state = s
+	_state_time = 0.0
+	_arrest_t = 0.0
+	body.aiming = false
+	match s:
+		State.FLEE:
+			body.gait = Humanoid.Gait.SPRINT
+			_say("flee")
+		State.REPORT:
+			body.move_dir = Vector3.ZERO
+			_say("report")
+		State.PURSUE, State.RESPOND:
+			body.gait = Humanoid.Gait.RUN
+		State.SEARCH:
+			body.gait = Humanoid.Gait.WALK
+		State.ROUTINE:
+			body.gait = Humanoid.Gait.WALK
+		State.DEAD:
+			body.move_dir = Vector3.ZERO
+
+
+func _physics_process(delta: float) -> void:
+	_state_time += delta
+	if state == State.DEAD:
+		return
+	_perceive_t -= delta
+	if _perceive_t <= 0.0:
+		_perceive_t = PERCEIVE_INTERVAL
+		_perceive()
+	match state:
+		State.ROUTINE: _tick_routine(delta)
+		State.REPORT: _tick_report()
+		State.FLEE: _tick_flee()
+		State.COWER: _tick_cower()
+		State.RESPOND: _tick_respond()
+		State.PURSUE: _tick_pursue(delta)
+		State.SEARCH: _tick_search()
+
+
+# --- Perception -------------------------------------------------------------
+
+func can_see(target_pos: Vector3) -> bool:
+	if body.dead:
+		return false
+	var eye := body.eye_position()
+	var to := target_pos - eye
+	var d := to.length()
+	if d > SIGHT_RANGE:
+		return false
+	if d > NEAR_SENSE and body.forward().dot(Vector3(to.x, 0, to.z).normalized()) < FOV_DOT:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(eye, target_pos, Layers.SIGHT_MASK, [body.get_rid()])
+	return body.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func can_see_actor(actor: Node3D) -> bool:
+	var target: Node3D = actor.vehicle if actor is Humanoid and actor.vehicle else actor
+	return can_see(target.global_position + Vector3.UP * 1.0)
+
+
+func _on_crime(crime: Dictionary) -> void:
+	if state == State.DEAD or crime["actor"] == body:
+		return
+	var actor: Node3D = crime["actor"]
+	if not can_see_actor(actor) and not can_see(crime["position"] + Vector3.UP * 0.5):
+		return
+	remember("saw_" + crime["type"], crime["actor_id"], crime["position"])
+	Events.crime_witnessed.emit(body, crime)
+	var against_us: bool = crime["victim_faction"] == body.faction and body.faction != ""
+	if against_us or crime["type"] in VIOLENT:
+		Game.world.factions.adjust(body.faction, crime["actor_id"], -_cfg["standing_hit"])
+	_threat = actor
+	_threat_pos = actor.global_position
+	if role == "guard":
+		Events.crime_reported.emit(body, crime)
+		if state not in [State.PURSUE]:
+			_enter(State.PURSUE)
+			_say("pursue")
+		return
+	var reports: bool = crime["type"] in _cfg["reports"] or against_us
+	if crime["type"] in _cfg["flees"]:
+		_pending_crime = crime if reports else {}
+		_enter(State.COWER if _cfg["cower"] else State.FLEE)
+	elif reports and state != State.REPORT:
+		_pending_crime = crime
+		_enter(State.REPORT)
+
+
+func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
+	if state == State.DEAD or source == body or body.global_position.distance_to(at) > radius:
+		return
+	if kind == "gunshot" and role != "guard" and state in [State.ROUTINE, State.REPORT]:
+		_threat = source
+		_threat_pos = at
+		_enter(State.COWER if _cfg["cower"] else State.FLEE)
+	elif role == "guard" and state == State.ROUTINE:
+		_threat_pos = at
+		_enter(State.SEARCH)
+
+
+## Continuous perception: hostile actors in view, and the wanted suspect.
+func _perceive() -> void:
+	var player: Humanoid = Game.player
+	if player == null or player.dead:
+		return
+	if role == "guard":
+		var suspect: Node = Game.world.law.suspect()
+		if suspect and can_see_actor(suspect):
+			Game.world.law.suspect_seen(suspect.global_position)
+			_threat = suspect
+			if state != State.PURSUE:
+				_enter(State.PURSUE)
+				_say("pursue")
+		return
+	var hostile: bool = Game.world.factions.is_hostile(body.faction, player.persist_id)
+	if hostile and role == "shopkeeper" and not _in_home(player):
+		for door in get_tree().get_nodes_in_group("door"):
+			if door.owner_faction == body.faction:
+				door.lock_against(player)
+	if not hostile or not can_see_actor(player):
+		_trespass_t = 0.0
+		return
+	var d := body.global_position.distance_to(player.global_position)
+	if role == "pedestrian" and d < 8.0 and state == State.ROUTINE:
+		_threat = player
+		_enter(State.FLEE)
+	elif role == "shopkeeper" and state == State.ROUTINE and _in_home(player):
+		_trespass_t += PERCEIVE_INTERVAL
+		if _trespass_t > 0.3 and _trespass_t < 0.5:
+			_say("trespass")
+		if _trespass_t > 5.0:
+			_trespass_t = 0.0
+			Game.world.law.commit(player, "trespass", player.global_position, body.faction)
+
+
+func _in_home(actor: Node3D) -> bool:
+	var home = body.get_meta("home", null)
+	return home != null and (home as AABB).has_point(actor.global_position + Vector3.UP * 0.5)
+
+
+func remember(kind: String, subject: String, at: Vector3) -> void:
+	memory.append({"kind": kind, "subject": subject, "pos": SaveSystem.arr(at), "time": snappedf(Game.sim_time, 0.1)})
+	if memory.size() > 32:
+		memory.pop_front()
+
+
+func remembers(kind: String, subject: String) -> bool:
+	return memory.any(func(m): return m["kind"] == kind and m["subject"] == subject)
+
+
+# --- States -----------------------------------------------------------------
+
+func _tick_routine(delta: float) -> void:
+	if routine.is_empty():
+		body.move_dir = Vector3.ZERO
+		return
+	var step: Dictionary = routine[_routine_i]
+	var target: Vector3 = step["pos"]
+	if _wait > 0.0:
+		_wait -= delta
+		body.move_dir = Vector3.ZERO
+		if step.has("face"):
+			_face(step["face"])
+		if _wait <= 0.0:
+			_routine_i = (_routine_i + 1) % routine.size()
+		return
+	if _go_to(target, Humanoid.Gait.WALK):
+		_wait = _rng.randf_range(step.get("wait_min", 0.0), step.get("wait_max", 0.5))
+		if _wait <= 0.0:
+			_routine_i = (_routine_i + 1) % routine.size()
+
+
+func _tick_report() -> void:
+	body.move_dir = Vector3.ZERO
+	if _threat:
+		_face(_threat.global_position)
+	if _state_time >= _cfg["report_time"]:
+		if not _pending_crime.is_empty():
+			Events.crime_reported.emit(body, _pending_crime)
+			_pending_crime = {}
+		_enter(State.ROUTINE)
+
+
+func _tick_flee() -> void:
+	var away := body.global_position - _threat_pos
+	away.y = 0
+	if away.length() < 0.1:
+		away = Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))
+	_go_to(body.global_position + away.normalized() * 6.0, Humanoid.Gait.SPRINT)
+	if _state_time > 3.0 and not _pending_crime.is_empty():
+		_enter(State.REPORT)
+	elif _state_time > 7.0:
+		_enter(State.ROUTINE)
+
+
+func _tick_cower() -> void:
+	body.move_dir = Vector3.ZERO
+	body.rig.flinch()
+	if _state_time > 3.0 and not _pending_crime.is_empty():
+		_enter(State.REPORT)
+	elif _state_time > 8.0:
+		_enter(State.ROUTINE)
+
+
+## Security only: called by Law when a crime is reported.
+func dispatch(pos: Vector3) -> void:
+	if state in [State.DEAD, State.PURSUE]:
+		return
+	_threat_pos = pos
+	_enter(State.RESPOND)
+
+
+func stand_down() -> void:
+	if state in [State.PURSUE, State.RESPOND, State.SEARCH]:
+		_say("lost")
+		_enter(State.ROUTINE)
+
+
+func _tick_respond() -> void:
+	_threat_pos = Game.world.law.last_known
+	if _go_to(_threat_pos, Humanoid.Gait.RUN):
+		_enter(State.SEARCH)
+
+
+func _tick_pursue(delta: float) -> void:
+	var suspect: Humanoid = Game.world.law.suspect() if Game.world.law.wanted > 0 else _threat
+	if suspect == null or suspect.dead:
+		_enter(State.ROUTINE)
+		return
+	var visible := can_see_actor(suspect)
+	var target_pos: Vector3 = (suspect.vehicle.global_position if suspect.vehicle else suspect.global_position) if visible else Game.world.law.last_known
+	var d := body.global_position.distance_to(target_pos)
+	var lethal: bool = Game.world.law.wanted >= 2
+	if not visible:
+		body.aiming = false
+		if _go_to(target_pos, Humanoid.Gait.RUN):
+			_enter(State.SEARCH)
+		return
+	if lethal and body.armed and d < 18.0:
+		body.aim_point = target_pos + Vector3.UP * 1.0
+		body.aiming = true
+		body.move_dir = Vector3.ZERO if d < 9.0 else (target_pos - body.global_position).normalized() * 0.6
+		if _state_time > 0.6:
+			body.fire_at(body.aim_point)
+		return
+	body.aiming = false
+	if d > ARREST_RANGE or suspect.vehicle:
+		_arrest_t = 0.0
+		_go_to(target_pos, Humanoid.Gait.SPRINT if lethal else Humanoid.Gait.RUN)
+		return
+	body.move_dir = Vector3.ZERO
+	_face(target_pos)
+	_arrest_t += delta
+	if _arrest_t >= ARREST_TIME:
+		_say("arrest")
+		if suspect == Game.player:
+			Events.player_busted.emit()
+		_enter(State.ROUTINE)
+
+
+func _tick_search() -> void:
+	if _state_time > 14.0:
+		_enter(State.ROUTINE)
+		return
+	var offset := Vector3(sin(_state_time * 0.7) * 5.0, 0, cos(_state_time * 0.5) * 5.0)
+	_go_to(_threat_pos + offset, Humanoid.Gait.WALK)
+
+
+# --- Movement helpers ---------------------------------------------------------
+
+## Steers toward target via the navmesh. Returns true when arrived.
+func _go_to(target: Vector3, gait: Humanoid.Gait) -> bool:
+	body.gait = gait
+	var flat := target - body.global_position
+	flat.y = 0
+	if flat.length() < 0.8:
+		body.move_dir = Vector3.ZERO
+		return true
+	var next := target
+	if _agent.is_inside_tree():
+		if _agent.target_position.distance_to(target) > 0.5:
+			_agent.target_position = target
+		var p := _agent.get_next_path_position()
+		if p.distance_to(body.global_position) > 0.05:
+			next = p
+	var dir := next - body.global_position
+	dir.y = 0
+	body.move_dir = dir.normalized()
+	return false
+
+
+func _face(pos: Vector3) -> void:
+	var to := pos - body.global_position
+	to.y = 0
+	if to.length() > 0.1:
+		body.rotation.y = lerp_angle(body.rotation.y, atan2(-to.x, -to.z), 0.2)
+
+
+func _say(kind: String) -> void:
+	var lines: Array = LINES[kind]
+	Game.world.speech(body, lines[_rng.randi() % lines.size()])
+
+
+func save_state() -> Dictionary:
+	return {"state": state, "memory": memory.duplicate(true), "routine_i": _routine_i}
+
+
+func load_state(d: Dictionary) -> void:
+	memory = d["memory"].duplicate(true)
+	_routine_i = int(d["routine_i"]) % maxi(routine.size(), 1)
+	var s := int(d["state"])
+	_enter(State.DEAD if s == State.DEAD else State.ROUTINE)

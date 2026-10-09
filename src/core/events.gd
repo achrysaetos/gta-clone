@@ -1,0 +1,16 @@
+extends Node
+## Global event bus. Systems talk through these signals instead of holding
+## references to each other, so a new system can listen without edits elsewhere.
+
+## crime: {id, type, actor, victim_owner, position, severity, time}
+signal crime_committed(crime: Dictionary)
+signal crime_witnessed(witness: Node, crime: Dictionary)
+signal crime_reported(reporter: Node, crime: Dictionary)
+## A sound the world can perceive. kind: "gunshot", "crash", "glass", "alarm".
+signal noise(position: Vector3, radius: float, kind: String, source: Node)
+signal damaged(target: Node, amount: float, source: Node, position: Vector3)
+signal died(entity: Node, killer: Node)
+signal prop_broken(prop: Node, cause: Node)
+signal wanted_changed(level: int)
+signal player_busted()
+signal toast(text: String)

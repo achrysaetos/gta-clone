@@ -1,0 +1,201 @@
+class_name GameHarness
+extends RefCounted
+## Drives a live World through the same input actions a player uses, steps
+## physics frames, and records assertion failures and evidence.
+
+var tree: SceneTree
+var world: World
+var failures: Array[String] = []
+var notes: Array[String] = []
+var shots_dir := ""
+var _held := {}
+var _trace: Array[String] = []
+
+
+func _init(p_tree: SceneTree) -> void:
+	tree = p_tree
+
+
+func boot(seed_value := 1337) -> void:
+	world = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	world.world_seed = seed_value
+	tree.root.add_child(world)
+	await step(10)
+
+
+func teardown() -> void:
+	release_all()
+	if world:
+		world.queue_free()
+		await tree.process_frame
+	Game.reset()
+
+
+var player: Humanoid:
+	get:
+		return Game.player
+
+
+func step(frames := 1) -> void:
+	for i in frames:
+		await tree.physics_frame
+
+
+func seconds(s: float) -> void:
+	await step(int(s * Engine.physics_ticks_per_second))
+
+
+func press(action: String, strength := 1.0) -> void:
+	Input.action_press(action, strength)
+	_held[action] = true
+
+
+func release(action: String) -> void:
+	Input.action_release(action)
+	_held.erase(action)
+
+
+func release_all() -> void:
+	for a in _held.keys():
+		Input.action_release(a)
+	_held.clear()
+
+
+func tap(action: String) -> void:
+	press(action)
+	await step(2)
+	release(action)
+	await step(1)
+
+
+func hold(action: String, s: float) -> void:
+	press(action)
+	await seconds(s)
+	release(action)
+
+
+## Presses movement actions so the player heads toward a world direction,
+## converted into the camera's screen axes like a real stick would be.
+func steer(dir: Vector3) -> void:
+	var axes: Array[Vector3] = world.camera.ground_axes()
+	dir.y = 0
+	dir = dir.normalized()
+	var fwd := dir.dot(axes[0])
+	var right := dir.dot(axes[1])
+	_axis("move_forward", "move_back", fwd)
+	_axis("move_right", "move_left", right)
+
+
+func _axis(pos: String, neg: String, v: float) -> void:
+	if v > 0.05:
+		press(pos, v)
+		release(neg)
+	elif v < -0.05:
+		press(neg, -v)
+		release(pos)
+	else:
+		release(pos)
+		release(neg)
+
+
+## Walks the player along a navmesh path to a point, steering with movement
+## input. Returns true if reached within timeout.
+func walk_to(target: Vector3, timeout := 10.0, radius := 0.5) -> bool:
+	var map := world.get_world_3d().navigation_map
+	var path := NavigationServer3D.map_get_path(map, player.global_position, target, true)
+	var idx := 1
+	var frames := int(timeout * Engine.physics_ticks_per_second)
+	for i in frames:
+		var to := target - player.global_position
+		to.y = 0
+		if to.length() < radius:
+			for a in ["move_forward", "move_back", "move_left", "move_right"]:
+				release(a)
+			return true
+		var waypoint := target
+		while idx < path.size() - 1 and Vector2(path[idx].x - player.global_position.x, path[idx].z - player.global_position.z).length() < 0.6:
+			idx += 1
+		if idx < path.size() - 1:
+			waypoint = path[idx]
+		steer(waypoint - player.global_position)
+		await step()
+	release_all()
+	note("walk_to %s stopped at %s" % [str(target), str(player.global_position)])
+	return false
+
+
+func aim_at(point: Vector3) -> void:
+	player.get_node("Controller").aim_override = point
+
+
+func focus() -> Node:
+	return player.get_node("Controller").focus
+
+
+func check(cond: bool, msg: String) -> bool:
+	if not cond:
+		failures.append(msg)
+	return cond
+
+
+func check_eq(actual: Variant, expected: Variant, msg: String) -> bool:
+	return check(actual == expected, "%s: expected %s, got %s" % [msg, str(expected), str(actual)])
+
+
+func note(msg: String) -> void:
+	notes.append(msg)
+
+
+func shot(name_: String) -> void:
+	if shots_dir == "" or DisplayServer.get_name() == "headless":
+		return
+	await tree.process_frame
+	await RenderingServer.frame_post_draw
+	var img := tree.root.get_texture().get_image()
+	img.save_png("%s/%s.png" % [shots_dir, name_])
+	note("screenshot %s/%s.png" % [shots_dir, name_])
+
+
+## Drives the player's vehicle toward a point with a simple steering
+## controller pressing the real movement actions. Returns true on arrival.
+func drive_to(target: Vector3, timeout := 20.0, radius := 4.0, max_speed := 22.0) -> bool:
+	return await drive_route([target], timeout, radius, max_speed)
+
+
+## Follows waypoints without stopping between them; stops at the last one.
+func drive_route(points: Array, timeout := 30.0, radius := 4.0, max_speed := 22.0) -> bool:
+	var idx := 0
+	var car: Car = player.vehicle
+	_trace.clear()
+	var frames := int(timeout * Engine.physics_ticks_per_second)
+	for i in frames:
+		var target: Vector3 = points[idx]
+		var to := target - car.global_position
+		to.y = 0
+		if to.length() < radius and idx < points.size() - 1:
+			idx += 1
+			continue
+		if to.length() < radius:
+			release_all()
+			press("move_back")
+			for j in 60:
+				await step()
+				if car.forward_speed() < 1.0:
+					break
+			release_all()
+			return true
+		var fwd := -car.global_basis.z
+		fwd.y = 0
+		var ang := fwd.signed_angle_to(to.normalized(), Vector3.UP)
+		_axis("move_left", "move_right", clampf(ang * 2.0, -1.0, 1.0))
+		var want := max_speed * clampf(1.0 - absf(ang) / 1.6, 0.25, 1.0)
+		var corner := 1.0 if idx == points.size() - 1 else 0.0
+		want = minf(want, sqrt(2.0 * 7.0 * maxf(to.length() - radius, 0.0)) + 3.0 + (1.0 - corner) * 5.0)
+		_axis("move_forward", "move_back", 1.0 if car.forward_speed() < want else (0.0 if car.forward_speed() < want + 4.0 else -0.6))
+		if i % 60 == 0:
+			_trace.append("%.0f,%.0f@%.0f" % [car.global_position.x, car.global_position.z, car.forward_speed()])
+		await step()
+	release_all()
+	note("drive_route to %s failed; trace %s" % [str(points[-1]), " ".join(_trace)])
+	_trace.clear()
+	return false
