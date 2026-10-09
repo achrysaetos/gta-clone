@@ -9,12 +9,13 @@ tools/blender/pipeline.sh                # build all, validate, import, render c
 tools/blender/pipeline.sh wheel shelf    # rebuild only these, then validate/import/render all
 ```
 
-The pipeline runs these four steps:
+The pipeline runs these steps:
 
 1. `blender -b --factory-startup -P tools/blender/build_all.py` writes `*.glb` and `asset_meta.json`. The output is byte-identical across runs.
 2. `blender -b --factory-startup -P tools/blender/validate.py` writes `validation.json` and exits 1 on any failure.
 3. `godot --headless --path . --import` imports the GLBs.
-4. `godot --path . tools/render_assets.tscn [-- sheet ...]` writes `contact_sheet_*.png` and quits.
+4. `python3 tools/blender/godot_import.py` writes the import settings for baked GLBs (see Material baking), then a second `godot --import` applies them.
+5. `godot --path . tools/render_assets.tscn [-- sheet ...]` writes `contact_sheet_*.png` and quits.
 
 Each asset is one `AssetSpec` in `tools/blender/registry.py`. The spec holds the builder, triangle budget, material cap, required nodes, collider count, expected size and origin rule. The validator checks the following against the re-imported GLB:
 
@@ -26,14 +27,45 @@ Each asset is one `AssetSpec` in `tools/blender/registry.py`. The spec holds the
 - Every material comes from the shared palette.
 - Colliders are 8-corner boxes with no material.
 - No node names clash once Godot strips `-colonly`.
+- Baked assets: each mesh node has at most one `Palette` surface plus its kept surfaces, the kept set equals the spec's `kept`, and `Palette` meshes carry vertex colors.
 
 `asset_meta.json` holds the measured contract numbers below in machine-readable form. Read it rather than copying numbers.
+
+## Material baking (draw calls)
+
+Godot makes one surface, and so one draw call, per material on each mesh. Assets with `bake=True` in the registry collapse their palette materials into one shared material named `Palette` (`tools/blender/lib/bake.py`):
+
+- Per-corner vertex colors (glTF `COLOR_0`, linear) carry the palette base color in RGB and roughness in alpha.
+- Metallic is not encoded. Palette is dielectric, and metal colors are darkened by 0.6 x metallic so they still read as metal under sky light.
+- `Glass` and emissive materials (`LampGlow`) stay separate surfaces under their own names.
+- Each mesh node keeps its own surface, so per-node visibility (corner shop walls, `Roof`) still works.
+
+Baked assets are the corner shop, the three backdrop buildings, all street props, shelf, counter, fridge and the ground tiles. The car, wheel, character, pistol, door and pickups are not baked, because code recolors or replaces their materials by name.
+
+Godot side. Godot's glTF importer leaves `vertex_color_use_as_albedo` off, which would render baked assets white. `godot_import.py` fixes this in each baked GLB's `.import` file:
+
+- It maps `Palette` to the shared external material `assets/generated/palette_material.tres`, which has vertex color as albedo, roughness 0.8, back-face culling and sRGB vertex color off.
+- It sets `meshes/generate_lods=false`. Import-time LOD simplification of one merged surface erased detail that per-material surfaces kept, such as storefront canopy shading.
+
+Game code that loads the GLB as a `PackedScene` needs nothing else. Code that builds meshes from the GLB at runtime (GLTFDocument) must set `vertex_color_use_as_albedo = true` on any material named `Palette`. To use per-corner roughness, a shader reads `COLOR.a`. StandardMaterial3D ignores it and uses the material's 0.8.
+
+| Asset | Surfaces before | After |
+| --- | --- | --- |
+| apartment_a | 12 | 1 |
+| apartment_b | 11 | 1 |
+| office_c | 8 | 1 |
+| corner_shop | 30 | 11 (10 Palette nodes, including the 4 walls, plus Window glass) |
+| shelf / counter / fridge | 7 / 7 / 8 | 1 / 2 / 2 (Register node; FridgeGlass) |
+| lamp_post | 3 | 2 (LampGlow) |
+| newspaper_box | 4 | 2 (Glass) |
+| other props, tiles | 2 to 6 | 1 |
+| total over all 31 GLBs | 169 | 78 |
 
 ## Coordinate conventions (verified)
 
 - Blender works in meters, Z up. The glTF export uses +Y up. A Blender point `(x, y, z)` becomes `(x, z, -y)` in Godot.
 - **The front of every directional asset faces Godot -Z**, which is Blender +Y. Two checks confirm this. The headlights show in the contact-sheet tile that looks at the -Z face. The wheels placed from `wheel_hubs_godot` sit in the car's wheel arches. Left is Godot -X and right is +X.
-- The importer keeps node names. Nodes carry translation only. Materials keep their palette names.
+- The importer keeps node names. Nodes carry translation only. Materials keep their palette names, except baked surfaces, which are `Palette`.
 - Collision follows the pattern `<Name>Col-colonly` and imports as a `StaticBody3D` named `<Name>Col` holding a `ConcavePolygonShape3D` box. The `Col` suffix exists because a body sharing a visual node's name gets renamed `@StaticBody3D@N`. The validator rejects such clashes.
 - `Glass` is opaque in the files. Gameplay code should set transparency on it.
 

@@ -37,7 +37,7 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | --- | --- | --- | --- |
 | 2.1 | Daily schedules driven by the clock (home, work, shop, bench, stroll); indoors = not simulated | done | test_population (commute, day vs night, seats, save/load) |
 | 2.2 | 24 seeded residents plus authored NPCs | done | test_perf: p95 12.9 ms rendered with the crowd |
-| 2.3 | NPC drivers and a traffic lane graph | todo | cars follow lanes, stop for obstacles |
+| 2.3 | NPC drivers and a traffic lane graph | done | test_traffic: 60 s on lanes, stop and resume, carjack reported, save/load on lanes |
 | 2.4 | Police vehicle response at 2+ stars | todo | a patrol car arrives and pursues |
 | 2.5 | Inventory HUD, Q uses the right healing item, searching bodies (a witnessed crime) | done | test_inventory |
 | 2.6 | More enterable interiors | todo | |

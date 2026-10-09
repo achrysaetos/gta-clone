@@ -114,6 +114,7 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		h.add_child(brain)
 		world.add_child(h)
 		brain.settle_into_schedule()
+	Traffic.build(world, data, rng.seed)
 
 
 static func _ground(nav: Node) -> void:

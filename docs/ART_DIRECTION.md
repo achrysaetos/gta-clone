@@ -12,7 +12,7 @@ The game camera is orthographic at pitch -40° and yaw 45°, with an ortho size 
 
 ## Palette
 
-All assets share one material set by name, defined in `tools/blender/lib/palette.py`. Godot can override any material by name, for example `CarPaint`, `Shirt` or `Glass`.
+All assets share one material set by name, defined in `tools/blender/lib/palette.py`. Godot can override materials by name on unbaked assets, for example `CarPaint`, `Shirt` or `Glass`. Backdrop buildings, props, furniture and ground tiles bake the palette into vertex colors under one `Palette` material for draw-call cost. They look the same but cannot be recolored per material. See `docs/ASSETS.md`.
 
 | Role | Material | Color |
 | --- | --- | --- |

@@ -79,9 +79,11 @@ func _on_prop_broken(prop: Node, cause: Node) -> void:
 		commit(cause, "vandalism", prop.global_position, prop.owner_faction)
 
 
+## Only the player can be wanted. NPCs still witness and flee from crimes by
+## other NPCs (a driver running someone over), but nobody is dispatched.
 func _on_reported(_reporter: Node, crime: Dictionary) -> void:
 	var actor: Node = crime["actor"]
-	if not is_instance_valid(actor) or actor.dead or crime["id"] < _settled_below:
+	if actor != Game.player or actor.dead or crime["id"] < _settled_below:
 		return
 	suspect_id = crime["actor_id"]
 	last_known = actor.global_position

@@ -33,6 +33,7 @@ const ROLES := {
 	"resident": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
 	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0,
 		"reaction": 0.9, "burst": 2, "burst_rest": 1.0},
+	"driver": {"reports": ["car_theft"] + VIOLENT, "flees": ["car_theft"] + VIOLENT, "cower": false, "report_time": 2.0, "standing_hit": 40.0},
 }
 
 const LINES := {
@@ -535,6 +536,15 @@ func dispatch(pos: Vector3) -> void:
 	_enter(State.RESPOND)
 
 
+## For a controller handing the body back in danger (a driver bailing out).
+func flee_from(pos: Vector3) -> void:
+	if state == State.DEAD:
+		return
+	_threat = null
+	_threat_pos = pos
+	_enter(State.FLEE)
+
+
 func stand_down() -> void:
 	if state in [State.PURSUE, State.RESPOND, State.SEARCH]:
 		_say("lost")
@@ -577,7 +587,10 @@ func _tick_pursue(delta: float) -> void:
 				_fire_wait = _cfg["burst_rest"]
 		return
 	body.aiming = false
-	if d > ARREST_RANGE or suspect.vehicle:
+	# A driver can be pulled from a car that has stopped; a moving one escapes.
+	var reach := ARREST_RANGE + (1.6 if suspect.vehicle else 0.0)
+	var held: bool = suspect.vehicle == null or suspect.vehicle.speed() < 1.5
+	if d > reach or not held:
 		_arrest_t = 0.0
 		_go_to(target_pos, Humanoid.Gait.SPRINT if lethal else Humanoid.Gait.RUN)
 		return
@@ -626,6 +639,8 @@ func _crossing_waypoint(target: Vector3) -> Vector3:
 		if best == null:
 			continue
 		var near_line := absf(me[across] - best["at"]) < 1.0
+		if near_line and my_side != 0 and not Crossings.walk(best):
+			return me
 		var p := me
 		if my_side == 0 or near_line:
 			p[across] = best["at"]

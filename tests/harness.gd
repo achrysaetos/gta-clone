@@ -192,6 +192,28 @@ func drive_to(target: Vector3, timeout := 20.0, radius := 4.0, max_speed := 22.0
 	return await drive_route([target], timeout, radius, max_speed)
 
 
+## Distance to the nearest person predicted in the car's path: what a careful
+## (but fleeing) driver brakes for. Empty red crossings are run.
+func _hazard_ahead(car: Car) -> float:
+	var fwd := -car.global_basis.z
+	fwd.y = 0
+	fwd = fwd.normalized()
+	var reach := 6.0 + car.forward_speed() * car.forward_speed() / 14.0
+	var nearest := INF
+	for n in tree.get_nodes_in_group("humanoid"):
+		if n == player or n.dead or n.inside or n.vehicle:
+			continue
+		# A fleeing driver does not brake for the officer chasing them.
+		if n.has_node("Brain") and n.get_node("Brain").engaged():
+			continue
+		for p in [n.global_position, n.global_position + Vector3(n.velocity.x, 0, n.velocity.z) * 1.2]:
+			var rel: Vector3 = p - car.global_position
+			var ahead := rel.dot(fwd)
+			if ahead > 0.0 and ahead < reach and absf(rel.cross(fwd).y) < 1.9:
+				nearest = minf(nearest, ahead - 2.2)
+	return nearest
+
+
 ## Follows waypoints without stopping between them; stops at the last one.
 func drive_route(points: Array, timeout := 30.0, radius := 4.0, max_speed := 22.0) -> bool:
 	var idx := 0
@@ -219,6 +241,9 @@ func drive_route(points: Array, timeout := 30.0, radius := 4.0, max_speed := 22.
 		var ang := fwd.signed_angle_to(to.normalized(), Vector3.UP)
 		_axis("move_left", "move_right", clampf(ang * 2.0, -1.0, 1.0))
 		var want := max_speed * clampf(1.0 - absf(ang) / 1.6, 0.25, 1.0)
+		var hazard := _hazard_ahead(car)
+		if hazard < INF:
+			want = minf(want, sqrt(2.0 * 7.0 * maxf(hazard - 4.0, 0.0)))
 		var corner := 1.0 if idx == points.size() - 1 else 0.0
 		want = minf(want, sqrt(2.0 * 7.0 * maxf(to.length() - radius, 0.0)) + 3.0 + (1.0 - corner) * 5.0)
 		_axis("move_forward", "move_back", 1.0 if car.forward_speed() < want else (0.0 if car.forward_speed() < want + 4.0 else -0.6))
@@ -226,6 +251,10 @@ func drive_route(points: Array, timeout := 30.0, radius := 4.0, max_speed := 22.
 			_trace.append("%.0f,%.0f@%.0f" % [car.global_position.x, car.global_position.z, car.forward_speed()])
 		await step()
 	release_all()
-	note("drive_route to %s failed; trace %s" % [str(points[-1]), " ".join(_trace)])
+	var near := []
+	for n in tree.get_nodes_in_group("humanoid"):
+		if n != player and not n.inside and not n.vehicle and n.global_position.distance_to(car.global_position) < 12.0:
+			near.append("%s@%s v%.1f" % [n.persist_id, str(Vector2(n.global_position.x, n.global_position.z).snapped(Vector2(0.1, 0.1))), n.velocity.length()])
+	note("drive_route to %s failed; hazard %.1f; restrained %s; near %s; trace %s" % [str(points[-1]), _hazard_ahead(car), player.restrained, str(near), " ".join(_trace.slice(0, 14))])
 	_trace.clear()
 	return false

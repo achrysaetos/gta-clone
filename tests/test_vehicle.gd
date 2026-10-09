@@ -45,3 +45,38 @@ func test_car_accelerates_turns_and_brakes(h: GameHarness) -> void:
 	h.note("braking from %.1f m/s: %.1f m in %.2f s" % [v0, dist, frames / 60.0])
 	h.check(dist < v0 * v0 / (2.0 * 8.0) + 1.0, "brakes at >= ~8 m/s^2")
 	h.check(car.global_basis.y.angle_to(Vector3.UP) < 0.2, "car upright after maneuvers")
+
+
+func test_brushing_past_someone_is_not_a_hit(h: GameHarness) -> void:
+	var car := await _enter_car(h)
+	if h.player.vehicle != car:
+		return
+	var guard: Humanoid = Game.entity("npc_guard")
+	(guard.get_node("Brain") as NpcBrain).routine = []
+	guard.global_position = car.global_transform * Vector3(-1.6, 0.0, 0.5)
+	guard.velocity = Vector3.ZERO
+	guard.move_dir = Vector3.ZERO
+	await h.step(2)
+	var hp0 := guard.hp
+	h.press("move_forward")
+	for i in 90:
+		await h.step()
+		var to := car.global_position - guard.global_position
+		to.y = 0
+		guard.move_dir = to.normalized() if car.speed() > 3.2 else Vector3.ZERO
+	h.release("move_forward")
+	h.check_eq(guard.hp, hp0, "someone stepping into the side of a car pulling away is shoved, not hurt")
+
+
+func test_running_someone_down_hurts(h: GameHarness) -> void:
+	var car := await _enter_car(h)
+	if h.player.vehicle != car:
+		return
+	var ped: Humanoid = Game.entity("npc_ped_1")
+	(ped.get_node("Brain") as NpcBrain).routine = []
+	ped.global_position = car.global_transform * Vector3(0.0, 0.0, -14.0)
+	ped.velocity = Vector3.ZERO
+	await h.step(2)
+	var hp0 := ped.hp
+	await h.hold("move_forward", 2.5)
+	h.check(ped.hp < hp0, "driving straight into someone hurts them (%.0f -> %.0f)" % [hp0, ped.hp])

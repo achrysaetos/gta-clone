@@ -75,3 +75,18 @@ func test_player_who_returns_fire_downs_the_guard(h: GameHarness) -> void:
 	h.check(guard.dead, "returning fire downs the guard")
 	h.check(not h.player.dead, "a player who answers the first hit survives")
 	await h.shot("firefight_03_guard_down")
+
+
+func test_guard_pulls_a_stopped_driver_out(h: GameHarness) -> void:
+	var car: Car = Game.entity("car_player")
+	await h.walk_to(car.exit_position(), 10.0, 0.8)
+	await h.tap("interact")
+	h.check(h.player.vehicle == car, "in the car")
+	var guard: Humanoid = Game.entity("npc_guard")
+	guard.global_position = car.global_transform * Vector3(-3.5, 0, 0)
+	guard.velocity = Vector3.ZERO
+	var busted := []
+	Events.player_busted.connect(func(): busted.append(true))
+	h.make_wanted(1)
+	await h.seconds(5.0)
+	h.check(not busted.is_empty(), "a guard reaching a stopped car arrests its driver")

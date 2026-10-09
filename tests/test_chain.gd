@@ -53,7 +53,7 @@ func test_theft_witness_pursuit_escape_persist(h: GameHarness) -> void:
 	await h.tap("interact")
 	h.check(h.player.vehicle == car, "player is driving")
 	var props_before := _broken_props()
-	h.check(await h.drive_route([Vector3(28, 0, 2.5), Vector3(31, 0, -6), Vector3(31, 0, -28), HIDEOUT], 40.0), "drove east, turned north, reached the hideout")
+	h.check(await h.drive_route([Vector3(28, 0, 2.5), Vector3(31, 0, -6), Vector3(31, 0, -28), HIDEOUT, Vector3(29, 0, -50), Vector3(29, 0, -110)], 60.0), "drove east, through the lot, and far up the cross street")
 	await h.shot("chain_03_hideout")
 	var escaped := false
 	for i in 40:

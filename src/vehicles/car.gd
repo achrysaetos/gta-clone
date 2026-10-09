@@ -15,6 +15,7 @@ const MAX_BRAKE := 95.0
 const MAX_STEER := 0.55
 const TOP_SPEED := 30.0
 const GRIP := 2.4
+const CARJACK_SPEED := 4.0
 
 @export var persist_id := ""
 @export var paint := Color("3f7f86")
@@ -249,13 +250,24 @@ func _on_body_entered(other: Node) -> void:
 		Fx.shake(clampf(dv * 0.05, 0.1, 0.8))
 
 
+## Closing speed (m/s) above which hitting a person hurts them. Brushing past
+## someone beside the car closes slowly and only shoves them.
+const HIT_SPEED := 4.0
+
+
 func _on_bumper(other: Node) -> void:
 	var v := linear_velocity.length()
-	if other is Humanoid and other.vehicle == null and v > 3.0:
+	if other is Humanoid and other.vehicle == null:
+		var to: Vector3 = other.global_position - global_position
+		to.y = 0
+		var closing := linear_velocity.dot(to.normalized())
 		var dir := linear_velocity.normalized()
-		other.take_damage(v * 7.0, driver, other.global_position + Vector3.UP, dir)
-		other.velocity += dir * v * 0.8 + Vector3.UP * 3.0
-		linear_velocity *= 0.92
+		if closing > HIT_SPEED:
+			other.take_damage(closing * 7.0, driver, other.global_position + Vector3.UP, dir)
+			other.velocity += dir * closing * 0.8 + Vector3.UP * 3.0
+			linear_velocity *= 0.92
+		elif v > 0.5:
+			other.velocity += to.normalized() * 2.0
 	elif other.has_method("smash") and v > other.break_speed:
 		other.smash(driver, linear_velocity)
 		linear_velocity *= other.slowdown
@@ -294,8 +306,12 @@ var interact_radius := 2.2
 
 
 func interact_options(actor: Humanoid) -> Array:
-	if driver or actor.vehicle or disabled():
+	if actor.vehicle or disabled():
 		return []
+	if driver:
+		if speed() > CARJACK_SPEED:
+			return []
+		return [{"action": "interact", "label": "Carjack", "crime": true}]
 	if owner_faction != "" and Game.world.factions.owner_of(self) != actor.persist_id:
 		return [{"action": "interact", "label": "Steal car", "crime": true}]
 	return [{"action": "interact", "label": "Drive"}]
@@ -305,6 +321,11 @@ func interact(actor: Humanoid, action: String) -> void:
 	var opts := interact_options(actor)
 	if opts.is_empty() or action != "interact":
 		return
+	if driver:
+		# Pulled out first, so the victim is on foot to witness the theft.
+		var victim := driver
+		victim.exit_vehicle()
+		victim.global_position -= global_basis.x * 0.8
 	if opts[0].get("crime", false):
 		Game.world.law.commit(actor, "car_theft", global_position, owner_faction)
 		Game.world.factions.transfer(self, actor.persist_id)
