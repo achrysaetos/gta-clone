@@ -14,7 +14,6 @@ uniform vec4 tint : source_color = vec4(1.0);
 // Meters per texture repeat.
 uniform float tile = 4.0;
 uniform float normal_strength = 1.0;
-uniform float rough_bias = 0.0;
 // Painted markings: albedo becomes paint_color where the noise says the paint survives.
 uniform vec4 paint_color : source_color = vec4(0.0);
 // Paving joints every joint_spacing meters (0 = none).
@@ -71,15 +70,17 @@ void fragment() {
 		alb *= 1.0 - joint * 0.45;
 	}
 	float up = smoothstep(0.6, 0.9, wnrm.y);
-	float puddle = up * puddles * smoothstep(0.62, 0.7, n_lo * 0.6 + texture(macro_noise, p * 0.04).r * 0.6);
-	float wet = wetness * porosity;
-	alb *= mix(1.0, 0.55, wet * (0.6 + 0.4 * up));
-	alb *= mix(1.0, 0.7, wetness * puddle);
-	rough = mix(rough + rough_bias, 0.12, wet * up);
-	rough = mix(rough, 0.02, wetness * puddle);
-	nm = mix(nm, vec3(0.5, 0.5, 1.0), wetness * max(puddle, 0.35 * up));
+	if (wetness > 0.0) {
+		float puddle = up * puddles * smoothstep(0.56, 0.64, n_lo * 0.6 + texture(macro_noise, p * 0.04).r * 0.6);
+		float wet = wetness * porosity;
+		alb *= mix(1.0, 0.55, wet * (0.6 + 0.4 * up));
+		alb *= mix(1.0, 0.7, wetness * puddle);
+		rough = mix(rough, 0.12, wet * up);
+		rough = mix(rough, 0.02, wetness * puddle);
+		nm = mix(nm, vec3(0.5, 0.5, 1.0), wetness * max(puddle, 0.35 * up));
+	}
 	ALBEDO = alb;
 	ROUGHNESS = clamp(rough, 0.02, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(projected_normal(nm, normalize(wnrm), normal_strength), 0.0)).xyz);
-	SPECULAR = mix(0.5, 0.8, wetness * up);
+	SPECULAR = 0.5 + 0.3 * wetness * up;
 }
