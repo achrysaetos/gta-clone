@@ -24,6 +24,7 @@ const ROLES := {
 	"pedestrian": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
 	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0,
 		"reaction": 0.9, "burst": 2, "burst_rest": 1.0},
+	"driver": {"reports": ["car_theft"] + VIOLENT, "flees": ["car_theft"] + VIOLENT, "cower": false, "report_time": 2.0, "standing_hit": 40.0},
 }
 
 const LINES := {
@@ -310,6 +311,15 @@ func dispatch(pos: Vector3) -> void:
 		return
 	_threat_pos = pos
 	_enter(State.RESPOND)
+
+
+## For a controller handing the body back in danger (a driver bailing out).
+func flee_from(pos: Vector3) -> void:
+	if state == State.DEAD:
+		return
+	_threat = null
+	_threat_pos = pos
+	_enter(State.FLEE)
 
 
 func stand_down() -> void:

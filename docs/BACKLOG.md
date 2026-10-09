@@ -37,7 +37,7 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | --- | --- | --- | --- |
 | 2.1 | NPC needs and daily schedules driven by the clock (home, work, shop) | todo | an NPC's location follows its schedule across a simulated day |
 | 2.2 | 20-40 pedestrians from data, spawned around 2-3 blocks | todo | perf gates hold with 40 NPCs |
-| 2.3 | NPC drivers and a traffic lane graph | todo | cars follow lanes, stop for obstacles |
+| 2.3 | NPC drivers and a traffic lane graph | done | test_traffic: 60 s on lanes, stop and resume, carjack reported, save/load on lanes |
 | 2.4 | Police vehicle response at 2+ stars | todo | a patrol car arrives and pursues |
 | 2.5 | Inventory UI, looting bodies and containers | todo | loot test |
 | 2.6 | More enterable interiors | todo | |

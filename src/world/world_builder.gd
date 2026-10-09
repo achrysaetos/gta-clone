@@ -111,6 +111,7 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed)
 		h.add_child(brain)
 		world.add_child(h)
+	Traffic.build(world, data, rng.seed)
 
 
 static func _ground(nav: Node) -> void:
