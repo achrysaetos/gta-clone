@@ -1,10 +1,20 @@
 #!/bin/sh
 # Refuses commits that touch game code or tests while the suite is red.
 # Enabled with: git config core.hooksPath tools/hooks
+# Frame-time gates measure wall clock. On a loaded machine (parallel agents),
+# test_perf failures alone are printed but do not block (user ruling 2026-10-09);
+# the coordinator reruns test_perf on an idle machine before every merge.
 if git diff --cached --name-only | grep -qE '\.(gd|tscn|glb|json)$'; then
   tools/check.sh > /dev/null || { echo "pre-commit: script errors (run tools/check.sh)"; exit 1; }
   out=$(tools/test.sh 2>&1)
   if [ $? -ne 0 ]; then
+    fails=$(printf '%s\n' "$out" | grep -E "^FAIL")
+    load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+    if [ -n "$fails" ] && ! printf '%s\n' "$fails" | grep -qv "test_perf.gd" && [ "$load" -ge 4 ]; then
+      printf '%s\n' "$fails"
+      echo "pre-commit: only frame-time gates failed at load $load; allowed. Rerun test_perf on an idle machine before merging."
+      exit 0
+    fi
     printf '%s\n' "$out" | grep -E "FAIL|  - " | head -20
     echo "pre-commit: test suite is red"
     exit 1
