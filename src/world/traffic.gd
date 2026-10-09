@@ -1,7 +1,8 @@
 class_name Traffic
 ## Builds the lane graph and the traffic from level data: each entry is a car
 ## placed on a lane and a civilian seated in it, with an NpcBrain for when
-## they are on foot and a TrafficDriver for while they drive.
+## they are on foot and a TrafficDriver for while they drive. Police units
+## share the lane graph and are built by Dispatch.
 
 
 static func build(world: Node3D, data: Dictionary, seed_value: int) -> void:
@@ -11,6 +12,7 @@ static func build(world: Node3D, data: Dictionary, seed_value: int) -> void:
 		assert(e >= 0, "traffic %s starts on unknown lane %s" % [t["id"], t["lane"]])
 		var car := Car.new()
 		car.persist_id = t["id"]
+		car.model = t.get("model", "sedan")
 		car.paint = t["paint"]
 		car.owner_faction = t["owner"]
 		var dir := graph.dir_at(e, t["at"])
@@ -37,3 +39,4 @@ static func build(world: Node3D, data: Dictionary, seed_value: int) -> void:
 		h.add_child(driver)
 		world.add_child(h)
 		h.enter_vehicle(car)
+	Dispatch.build(world, data, graph, seed_value)

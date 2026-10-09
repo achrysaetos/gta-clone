@@ -24,9 +24,17 @@ class AssetSpec:
 
 
 SPECS = [
-    AssetSpec("car_sedan", vehicles.car_sedan, tris=5000, mats=6, nodes=("Body",),
+    AssetSpec("car_sedan", vehicles.car_sedan, tris=5000, mats=6, nodes=("Body", "BumperFront", "BumperRear"),
               colliders=(0, 0), min_z=vehicles.BODY_BOTTOM, size=(1.85, 4.4, 1.45), size_tol=0.25,
               notes="origin on ground under footprint center; body floats at wheel clearance"),
+    AssetSpec("car_hatch", vehicles.car_hatch, tris=5000, mats=6, nodes=("Body", "BumperFront", "BumperRear"),
+              colliders=(0, 0), min_z=vehicles.BODY_BOTTOM, size=(1.72, 3.9, 1.5), size_tol=0.25),
+    AssetSpec("car_van", vehicles.car_van, tris=5000, mats=6, nodes=("Body", "BumperFront", "BumperRear"),
+              colliders=(0, 0), min_z=vehicles.BODY_BOTTOM, size=(2.0, 5.02, 2.12), size_tol=0.25),
+    AssetSpec("car_police", vehicles.car_police, tris=5000, mats=10,
+              nodes=("Body", "BumperFront", "BumperRear", "LightBar"),
+              colliders=(0, 0), min_z=vehicles.BODY_BOTTOM, size=(1.88, 4.63, 1.62), size_tol=0.25,
+              notes="sedan shell; LightBar node carries AccentRed (left) and GoodsBlue (right) lamps"),
     AssetSpec("wheel", vehicles.wheel, tris=600, mats=3, nodes=("Wheel",), colliders=(0, 0),
               min_z=-vehicles.WHEEL_R, size=(0.28, 0.72, 0.72), size_tol=0.05,
               notes="origin at hub center"),

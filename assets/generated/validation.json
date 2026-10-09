@@ -12,7 +12,7 @@
       "Trim"
     ],
     "colliders": 0,
-    "surfaces": 5,
+    "surfaces": 7,
     "bbox_min": [
       -1.02,
       -2.27,
@@ -29,6 +29,103 @@
       1.45
     ],
     "notes": "origin on ground under footprint center; body floats at wheel clearance"
+  },
+  "car_hatch": {
+    "ok": true,
+    "errors": [],
+    "tris": 1168,
+    "tri_budget": 5000,
+    "materials": [
+      "CarPaint",
+      "Glass",
+      "Headlight",
+      "Taillight",
+      "Trim"
+    ],
+    "colliders": 0,
+    "surfaces": 7,
+    "bbox_min": [
+      -0.96,
+      -1.93,
+      0.22
+    ],
+    "bbox_max": [
+      0.96,
+      1.97,
+      1.5
+    ],
+    "size": [
+      1.92,
+      3.9,
+      1.5
+    ],
+    "notes": ""
+  },
+  "car_van": {
+    "ok": true,
+    "errors": [],
+    "tris": 1036,
+    "tri_budget": 5000,
+    "materials": [
+      "CarPaint",
+      "Glass",
+      "Headlight",
+      "Taillight",
+      "Trim"
+    ],
+    "colliders": 0,
+    "surfaces": 7,
+    "bbox_min": [
+      -1.1,
+      -2.5,
+      0.22
+    ],
+    "bbox_max": [
+      1.1,
+      2.52,
+      2.12
+    ],
+    "size": [
+      2.2,
+      5.02,
+      2.12
+    ],
+    "notes": ""
+  },
+  "car_police": {
+    "ok": true,
+    "errors": [],
+    "tris": 1380,
+    "tri_budget": 5000,
+    "materials": [
+      "AccentRed",
+      "Appliance",
+      "CarPaint",
+      "DarkMetal",
+      "Glass",
+      "GoodsBlue",
+      "Headlight",
+      "Taillight",
+      "Trim"
+    ],
+    "colliders": 0,
+    "surfaces": 12,
+    "bbox_min": [
+      -1.02,
+      -2.27,
+      0.22
+    ],
+    "bbox_max": [
+      1.02,
+      2.36,
+      1.62
+    ],
+    "size": [
+      2.04,
+      4.63,
+      1.62
+    ],
+    "notes": "sedan shell; LightBar node carries AccentRed (left) and GoodsBlue (right) lamps"
   },
   "wheel": {
     "ok": true,
