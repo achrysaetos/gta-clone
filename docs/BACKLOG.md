@@ -23,10 +23,11 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 1.5 | Theft -> witness -> report -> pursuit -> escape -> persistence | done | test_chain |
 | 1.6 | Combat: hitscan pistol, damage, props break, 2-star response | done | test_combat_feedback |
 | 1.7 | Save/load (F5/F9) | done | test_persistence |
-| 1.8 | Guard firefight fairness: guard shoots at 2+ stars, player can be WASTED and respawns; player can down the guard | todo | new test: both outcomes reachable, respawn restores control |
+| 1.8 | Guard firefight fairness: guard shoots at 2+ stars, player can be WASTED and respawns; player can down the guard | done | new test: both outcomes reachable, respawn restores control |
 | 1.9 | Use corner_shop.glb and door.glb art instead of code boxes for the shop | todo | showcase shots, test_chain still green |
 | 1.10 | Footsteps, ambient city bed, UI sounds | todo | audio players exist and play in a windowed run |
 | 1.11 | Static geometry batching (MultiMesh or merged meshes for filler and ground) | todo | draw calls < 400 in test_perf |
+| 1.12 | Occluder hiding also reveals NPCs engaged with the player (the guard is hidden behind the south office block during firefights) | todo | test_showcase asserts a pursuing guard is visible; firefight shots show him |
 
 ## Phase 2. Living neighborhood
 
