@@ -53,6 +53,8 @@ func _build_content() -> void:
 	nm.agent_radius = 0.25
 	nm.agent_height = 1.8
 	nm.agent_max_climb = 0.3
+	var ext := LevelMicro.EXTENT
+	nm.filter_baking_aabb = AABB(Vector3(ext.position.x, -2, ext.position.y), Vector3(ext.size.x, 8, ext.size.y))
 	nav.navigation_mesh = nm
 	_content.add_child(nav)
 	var data := LevelMicro.data()
@@ -114,6 +116,12 @@ func _build_environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.05
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color("a89f92")
+	env.fog_depth_begin = 70.0
+	env.fog_depth_end = 160.0
+	env.fog_density = 1.0
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
 	env.adjustment_contrast = 1.05
@@ -142,10 +150,51 @@ func _process(_delta: float) -> void:
 	var night := day < 0.18
 	for l in get_tree().get_nodes_in_group("street_light"):
 		l.get_node("Light").light_energy = 2.2 if night else 0.0
+	_update_occluders()
 	if _outcome_t >= 0.0:
 		_outcome_t -= _delta
 		if _outcome_t < 0.0:
 			_respawn()
+
+
+var _hidden_occluders := {}
+
+
+## Hides backdrop buildings standing between the camera and the player.
+## Visibility only; their collision keeps working.
+func _update_occluders() -> void:
+	if player == null:
+		return
+	var focus_node: Node3D = player.vehicle if player.vehicle else player
+	var space := get_world_3d().direct_space_state
+	var to_cam := camera.global_basis.z
+	var now := {}
+	for h in [0.4, 1.6]:
+		var from: Vector3 = focus_node.global_position + Vector3.UP * h
+		var exclude: Array[RID] = []
+		for i in 4:
+			var q := PhysicsRayQueryParameters3D.create(from, from + to_cam * 80.0, Layers.WORLD, exclude)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				break
+			exclude.append(hit.rid)
+			var root := _occluder_root(hit.collider)
+			if root:
+				now[root] = true
+	for root in _hidden_occluders:
+		if is_instance_valid(root) and not now.has(root):
+			root.visible = true
+	for root in now:
+		root.visible = false
+	_hidden_occluders = now
+
+
+func _occluder_root(n: Node) -> Node3D:
+	while n and n != self:
+		if n.is_in_group("occluder"):
+			return n
+		n = n.get_parent()
+	return null
 
 
 func speech(who: Node3D, text: String) -> void:

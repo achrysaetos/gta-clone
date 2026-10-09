@@ -128,10 +128,12 @@ func _build_body() -> void:
 
 
 func _build_wheels() -> void:
+	var hubs: Dictionary = AssetMeta.get_asset("car_sedan").get("wheel_hubs_godot", {})
+	var hub_names := {"fl": "Front_Left", "fr": "Front_Right", "rl": "Rear_Left", "rr": "Rear_Right"}
 	for key in WHEELS:
 		var w := VehicleWheel3D.new()
 		w.name = "wheel_" + key
-		w.position = WHEELS[key]
+		w.position = AssetMeta.vec(hubs[hub_names[key]]) if hubs.has(hub_names[key]) else WHEELS[key]
 		w.wheel_radius = WHEEL_RADIUS
 		w.wheel_rest_length = 0.16
 		w.suspension_travel = 0.18

@@ -1,0 +1,55 @@
+extends RefCounted
+## Fixed camera views for visual review. Assertions cover what the shots
+## depend on; the PNGs (windowed runs with --shots) are the review artifact.
+
+
+func test_views(h: GameHarness) -> void:
+	h.world.camera.zoom = 34.0
+	h.world.camera.snap()
+	await h.seconds(0.5)
+	await h.shot("view_overview")
+	h.world.camera.zoom = 12.0
+	h.world.camera.snap()
+	await h.seconds(0.3)
+	await h.shot("view_closeup_player")
+	h.world.camera.rotate_step(1)
+	await h.seconds(1.0)
+	await h.shot("view_rotated")
+	Game.sim_time = (20.5 - World.START_HOUR) / 24.0 * World.DAY_SECONDS
+	h.world.camera.zoom = 26.0
+	await h.seconds(1.0)
+	h.check(h.world.hour() > 20.0, "clock advanced to night")
+	var lit := h.tree.get_nodes_in_group("street_light").filter(func(l): return l.get_node("Light").light_energy > 0.0)
+	h.check(lit.size() > 0, "street lights on at night (%d)" % lit.size())
+	await h.shot("view_night")
+
+
+func test_combat_feedback(h: GameHarness) -> void:
+	var lamp: Destructible = Game.entity("prop_lamp_post_1")
+	h.player.global_position = Vector3(2.0, 0.15, -7.5)
+	await h.step(5)
+	h.aim_at(lamp.global_position + Vector3.UP * 1.2)
+	h.press("fire")
+	for i in 90:
+		await h.step()
+		if lamp.broken:
+			break
+	await h.shot("view_combat")
+	h.release("fire")
+	h.check(lamp.broken, "sustained fire breaks a lamp post")
+	h.check(h.player.ammo < Humanoid.GUN["mag"], "shots consumed ammo (%d left)" % h.player.ammo)
+	await h.seconds(1.0)
+	h.check_eq(h.world.law.wanted, 2, "gunfire witnessed and reported -> 2 stars")
+
+
+func test_buildings_never_hide_the_player(h: GameHarness) -> void:
+	h.player.global_position = Vector3(-4.0, 0.15, -7.5)
+	h.world.camera.rotate_step(1)
+	await h.seconds(1.0)
+	var to_cam := h.world.camera.global_basis.z
+	var q := PhysicsRayQueryParameters3D.create(h.player.global_position + Vector3.UP, h.player.global_position + Vector3.UP + to_cam * 80.0, Layers.WORLD)
+	var hit := h.world.get_world_3d().direct_space_state.intersect_ray(q)
+	h.check(not hit.is_empty(), "scenario: a building does stand between camera and player")
+	if hit:
+		h.check(not h.world._occluder_root(hit.collider).visible, "that building is hidden")
+	await h.shot("view_occluded_player")

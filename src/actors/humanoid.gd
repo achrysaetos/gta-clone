@@ -10,6 +10,10 @@ const DECEL := 30.0
 const TURN_RATE := 14.0
 const EYE_HEIGHT := 1.65
 const MUZZLE_HEIGHT := 1.38
+## Humanoids do not collide with each other; they separate softly instead,
+## so a crowd in a doorway shuffles past rather than deadlocking.
+const BODY_MASK := Layers.WORLD | Layers.VEHICLE | Layers.PROP
+const PERSONAL_SPACE := 0.7
 const GUN := {"damage": 34.0, "interval": 0.17, "mag": 12, "reload": 1.15, "range": 45.0, "noise": 38.0}
 
 signal died_signal
@@ -44,7 +48,10 @@ var _prev_vel := Vector3.ZERO
 
 func _ready() -> void:
 	collision_layer = Layers.ACTOR
-	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.VEHICLE | Layers.PROP
+	collision_mask = BODY_MASK
+	# Curbs and slab edges (12 cm) must climb: a rounded capsule meets them at ~53 degrees.
+	floor_max_angle = deg_to_rad(60.0)
+	add_to_group("humanoid")
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.3
@@ -77,6 +84,7 @@ func _physics_process(delta: float) -> void:
 	var hv := Vector3(velocity.x, 0, velocity.z)
 	var rate := ACCEL if target.length() > hv.length() else DECEL
 	hv = hv.move_toward(target, rate * delta)
+	hv += _separation() * delta
 	velocity.x = hv.x
 	velocity.z = hv.z
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 22.0 * delta
@@ -95,6 +103,19 @@ func _physics_process(delta: float) -> void:
 	_prev_vel = hv
 	var local := global_basis.inverse() * acc_world
 	rig.animate(delta, hv.length(), Vector2(local.x, -local.z), aiming, armed and not dead, false)
+
+
+func _separation() -> Vector3:
+	var push := Vector3.ZERO
+	for other in get_tree().get_nodes_in_group("humanoid"):
+		if other == self or other.dead or other.vehicle:
+			continue
+		var away: Vector3 = global_position - other.global_position
+		away.y = 0
+		var d := away.length()
+		if d < PERSONAL_SPACE and d > 0.001:
+			push += away / d * (PERSONAL_SPACE - d) * 40.0
+	return push
 
 
 func forward() -> Vector3:
@@ -204,6 +225,7 @@ func add_item(id: String) -> void:
 
 func enter_vehicle(car: Node) -> void:
 	vehicle = car
+	rig.visible = false
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector3.ZERO
@@ -213,10 +235,11 @@ func enter_vehicle(car: Node) -> void:
 func exit_vehicle() -> void:
 	var car := vehicle
 	vehicle = null
+	rig.visible = true
 	car.set_driver(null)
 	global_transform = Transform3D(Basis(Vector3.UP, car.global_rotation.y), car.exit_position())
 	collision_layer = Layers.ACTOR
-	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.VEHICLE | Layers.PROP
+	collision_mask = BODY_MASK
 
 
 func save_state() -> Dictionary:

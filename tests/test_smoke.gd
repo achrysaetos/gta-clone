@@ -15,3 +15,25 @@ func test_player_moves_with_input(h: GameHarness) -> void:
 	var moved := h.player.global_position.distance_to(start)
 	h.check(moved > 3.0, "player moved %.2f m in 1 s of forward input" % moved)
 	h.note("moved %.2f m" % moved)
+
+
+func test_player_steps_up_curb_from_road(h: GameHarness) -> void:
+	h.player.global_position = Vector3(-20, 0.05, -3.0)
+	await h.step(5)
+	for i in 120:
+		h.steer(Vector3.FORWARD)
+		await h.step()
+	h.release_all()
+	h.check(h.player.global_position.z < -6.0, "walked from road onto north sidewalk (z=%.2f)" % h.player.global_position.z)
+	h.check(h.player.global_position.y > 0.1, "standing on the raised sidewalk (y=%.2f)" % h.player.global_position.y)
+
+
+func test_player_can_leave_hostile_shop(h: GameHarness) -> void:
+	var door: Door = Game.entity("door_shop")
+	h.world.factions.adjust("shop", "player", -100.0)
+	h.player.global_position = Vector3(-8.2, 0.15, -11.0)
+	await h.step(5)
+	h.check(not door.locked_for(h.player), "door not locked from inside")
+	h.player.global_position = Vector3(-8.2, 0.15, -7.5)
+	await h.step(5)
+	h.check(door.locked_for(h.player), "door locked against hostile player outside")

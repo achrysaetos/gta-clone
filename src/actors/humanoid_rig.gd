@@ -55,17 +55,33 @@ var _death := 0.0
 var _rest_y := {}
 
 
+## Joint layout measured by the asset pipeline, keyed like LAYOUT.
+static func _layout() -> Dictionary:
+	var joints: Dictionary = AssetMeta.get_asset("character_parts").get("joints", {})
+	if joints.is_empty():
+		return LAYOUT
+	var by_part := {}
+	for key in PART_NAMES:
+		by_part[PART_NAMES[key]] = key
+	var out := {}
+	for key in LAYOUT:
+		var j: Dictionary = joints[PART_NAMES[key]]
+		out[key] = [by_part.get(j["parent"], ""), AssetMeta.vec(j["offset"])]
+	return out
+
+
 func build(palette: Dictionary) -> void:
+	var layout := _layout()
 	var parts: Node = null
 	if ResourceLoader.exists(PARTS_PATH):
 		parts = (load(PARTS_PATH) as PackedScene).instantiate()
-	for key in LAYOUT:
+	for key in layout:
 		var j := Node3D.new()
 		j.name = key
 		joints[key] = j
-		var parent_key: String = LAYOUT[key][0]
+		var parent_key: String = layout[key][0]
 		(self if parent_key == "" else joints[parent_key]).add_child(j)
-		j.position = LAYOUT[key][1]
+		j.position = layout[key][1]
 		_rest_y[key] = j.position.y
 		var part: Node3D = parts.find_child(PART_NAMES[key], true, false) if parts else null
 		if part:

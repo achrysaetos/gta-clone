@@ -50,7 +50,8 @@ func _ready() -> void:
 	if "light" in k["effects"]:
 		var l := OmniLight3D.new()
 		l.name = "Light"
-		l.position = Vector3(0, 4.2, -0.6)
+		var lp: Array = AssetMeta.get_asset("lamp_post").get("light_pos_godot", [0.0, 4.2, -1.2])
+		l.position = AssetMeta.vec(lp) + Vector3.DOWN * 0.3
 		l.light_color = Color(1.0, 0.82, 0.55)
 		l.omni_range = 11.0
 		l.light_energy = 0.0

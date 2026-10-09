@@ -8,6 +8,8 @@ const CROSS_X := Vector2(26.0, 36.0)
 const SIDEWALK := 4.0
 const CURB := 0.12
 const EXTENT := Rect2(-46, -44, 100, 88)
+## Ground, roads and filler blocks continue out to here so edges never show void.
+const OUTER := Rect2(-150, -150, 300, 300)
 
 ## Shop interior box: x range, z range. The front wall is at z = SHOP.end.y,
 ## facing the street.
@@ -107,5 +109,10 @@ static func data() -> Dictionary:
 			{"id": "car_civ_1", "pos": Vector3(16, 0.5, -2.6), "rot": PI / 2, "paint": Color("c2463a"), "owner": "civilian"},
 		],
 		"player": {"pos": Vector3(-6.5, CURB, -6.5), "rot": PI, "money": 20, "armed": true},
+		"lots": [
+			{"kind": "parking", "rect": Rect2(10, -46, 15, 16)},
+			{"kind": "plaza", "rect": Rect2(-17, -19, 13, 10)},
+			{"kind": "plaza", "rect": Rect2(-6, -19, 4, 10)},
+		],
 		"spawn_points": {"hospital": Vector3(44, CURB, 7.0), "release": Vector3(4, CURB, 7.5)},
 	}

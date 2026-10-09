@@ -62,8 +62,10 @@ func _physics_process(delta: float) -> void:
 	_leaf.rotation.y = _angle
 
 
+## Hostility bars entry only. Anyone inside can always let themselves out.
 func locked_for(actor: Humanoid) -> bool:
-	return owner_faction != "" and Game.world.factions.is_hostile(owner_faction, actor.persist_id) and not is_open
+	var outside := to_local(actor.global_position).z > 0.0
+	return outside and owner_faction != "" and not is_open and Game.world.factions.is_hostile(owner_faction, actor.persist_id)
 
 
 func interact_position() -> Vector3:

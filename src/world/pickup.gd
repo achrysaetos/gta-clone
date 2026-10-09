@@ -10,6 +10,7 @@ extends Node3D
 var taken := false
 var interact_radius := 1.6
 var _visual: Node3D
+var _ring: MeshInstance3D
 var _t := 0.0
 
 
@@ -28,15 +29,40 @@ func _ready() -> void:
 		mat.albedo_color = d["color"]
 		m.material_override = mat
 		_visual = m
+	_visual.scale = Vector3.ONE * 1.8
 	add_child(_visual)
+	_ring = _make_ring(d["color"])
+	add_child(_ring)
 	_t = fmod(float(hash(persist_id)) * 0.001, TAU)
 	if persist_id != "":
 		Game.register(self)
 
 
+## A soft glowing disc under the item so small pickups read from the camera.
+func _make_ring(color: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.28
+	cyl.bottom_radius = 0.28
+	cyl.height = 0.01
+	cyl.radial_segments = 24
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color.lightened(0.4), 0.55)
+	cyl.material = mat
+	m.mesh = cyl
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position.y = -0.04
+	return m
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_visual.rotation.y = _t * 0.8
+	_visual.position.y = 0.06 + sin(_t * 2.4) * 0.04
+	var near: bool = Game.player != null and Game.player.global_position.distance_to(global_position) < 3.0
+	_ring.scale = _ring.scale.lerp(Vector3.ONE * (1.4 if near else 1.0), delta * 6.0)
 
 
 func interact_position() -> Vector3:
@@ -61,7 +87,7 @@ func interact_options(actor: Humanoid) -> Array:
 	var price: int = Items.def(item_id)["price"]
 	var v := vendor()
 	if v and not Game.world.factions.is_hostile(owner_faction, actor.persist_id):
-		opts.append({"action": "interact", "label": "Buy %s  $%d" % [label, price], "enabled": actor.money >= price})
+		opts.append({"action": "interact", "label": "Buy %s  $%d" % [label, price], "enabled": actor.money >= price, "reason": "not enough cash"})
 	opts.append({"action": "interact_alt", "label": "Steal " + label, "crime": true})
 	return opts
 

@@ -105,7 +105,12 @@ func walk_to(target: Vector3, timeout := 10.0, radius := 0.5) -> bool:
 	var path := NavigationServer3D.map_get_path(map, player.global_position, target, true)
 	var idx := 1
 	var frames := int(timeout * Engine.physics_ticks_per_second)
+	var last_pos := player.global_position
 	for i in frames:
+		if i % 30 == 29:
+			if player.global_position.distance_to(last_pos) < 0.3 and focus() is Door and not focus().is_open:
+				await tap("interact")
+			last_pos = player.global_position
 		var to := target - player.global_position
 		to.y = 0
 		if to.length() < radius:
@@ -120,7 +125,8 @@ func walk_to(target: Vector3, timeout := 10.0, radius := 0.5) -> bool:
 		steer(waypoint - player.global_position)
 		await step()
 	release_all()
-	note("walk_to %s stopped at %s" % [str(target), str(player.global_position)])
+	var doors := tree.get_nodes_in_group("door").map(func(d): return "open=%s angle=%.2f" % [d.is_open, d._angle])
+	note("walk_to %s stopped at %s; path=%s idx=%d vel=%s floor=%s focus=%s doors=%s restrained=%s dead=%s hp=%.0f wanted=%d inputs=%s" % [str(target), str(player.global_position), str(path), idx, str(player.velocity), player.is_on_floor(), str(focus()), str(doors), player.restrained, player.dead, player.hp, world.law.wanted, str(_held)])
 	return false
 
 

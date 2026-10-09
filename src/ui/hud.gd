@@ -159,7 +159,7 @@ func _process(delta: float) -> void:
 			var key := "E" if opt["action"] == "interact" else "G"
 			var txt: String = "[%s]  %s" % [key, opt["label"]]
 			if not opt.get("enabled", true):
-				txt = opt["label"]
+				txt = opt["label"] + ("  (%s)" % opt["reason"] if opt.has("reason") else "")
 			lines.append(txt)
 	elif p.vehicle:
 		lines.append("[E]  Exit")
