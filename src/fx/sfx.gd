@@ -17,11 +17,29 @@ func _ready() -> void:
 	_streams["door"] = _make(0.3, func(t, r): return ((r.randf() * 2 - 1) * 0.2 + sin(t * 2 * PI * 120.0) * 0.4) * exp(-t * 10.0))
 	_streams["hurt"] = _make(0.2, func(t, r): return (r.randf() * 2 - 1) * 0.3 * exp(-t * 20.0) + sin(t * 2 * PI * 220.0) * exp(-t * 15.0) * 0.4)
 	_streams["click"] = _make(0.05, func(t, _r): return sin(t * 2 * PI * 2000.0) * exp(-t * 80.0) * 0.4)
+	_streams["step"] = _make(0.09, func(t, r): return ((r.randf() * 2 - 1) * 0.5 + sin(t * 2 * PI * 85.0) * 0.6) * exp(-t * 60.0))
+	_streams["alert"] = _make(0.5, func(t, _r): return (sin(t * 2 * PI * 880.0) * 0.3 + sin(t * 2 * PI * 1320.0) * 0.2) * (1.0 if fmod(t, 0.25) < 0.16 else 0.0) * exp(-t * 2.0))
+	_streams["relief"] = _make(0.6, func(t, _r): return sin(t * 2 * PI * (520.0 - t * 300.0)) * 0.3 * exp(-t * 4.0))
+	var lp := [0.0, 0.0]
+	_streams["city"] = _make_loop(6.0, func(t, r):
+		lp[0] = lp[0] * 0.995 + (r.randf() * 2 - 1) * 0.005
+		lp[1] = lp[1] * 0.9 + (r.randf() * 2 - 1) * 0.1
+		return lp[0] * 9.0 + lp[1] * 0.04 + sin(t * 2 * PI * 47.0) * 0.03 * (0.6 + 0.4 * sin(t * 1.3)))
 	_streams["engine"] = _make_loop(1.0, func(t, r): return sin(t * 2 * PI * 50.0) * 0.35 + sin(t * 2 * PI * 100.0) * 0.2 + (r.randf() * 2 - 1) * 0.05)
 
 
 func stream(name: String) -> AudioStream:
 	return _streams[name]
+
+
+## Non-positional sound (UI and stingers).
+func play_ui(name: String, volume_db := -6.0) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = _streams[name]
+	p.volume_db = volume_db
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
 
 
 ## Fire-and-forget positional sound.

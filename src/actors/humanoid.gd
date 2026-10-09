@@ -62,6 +62,7 @@ func _ready() -> void:
 	rig = HumanoidRig.new()
 	add_child(rig)
 	rig.build(palette)
+	rig.footstep.connect(_on_footstep)
 	if persist_id != "":
 		Game.register(self)
 
@@ -116,6 +117,12 @@ func _separation() -> Vector3:
 		if d < PERSONAL_SPACE and d > 0.001:
 			push += away / d * (PERSONAL_SPACE - d) * 40.0
 	return push
+
+
+func _on_footstep(strength: float) -> void:
+	var near_player := self == Game.player or (Game.player and global_position.distance_to(Game.player.global_position) < 14.0)
+	if near_player:
+		Sfx.play_at("step", global_position, lerpf(-22.0, -10.0, strength) + (2.0 if self == Game.player else 0.0))
 
 
 func forward() -> Vector3:

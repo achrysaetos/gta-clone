@@ -15,3 +15,5 @@ ts	phase	decision	why	evidence	result
 2026-10-09T20:40Z	bugfix	hostile door locked the player inside; lock now bars entry only	found while chasing the stall	test_player_can_leave_hostile_shop	fixed
 2026-10-09T20:45Z	assets	verified asset determinism myself: rebuild checksum identical, validation 31/31	do not trust a subagent summary	md5 420eeba0...	ok
 2026-10-09T20:55Z	perf	measured rendered frame with vsync off: p50 10.7 ms p95 12.3 ms, 1030 draw calls	budgets from measured hardware	test_perf	within 16.6 ms; draw calls are the next lever
+2026-10-09T21:05Z	perf	deferred draw-call work: buildings already merged, surfaces = materials, only a vertex-color palette would cut them	gate passes with 25% headroom; measure 40 NPCs first	surface census: buildings 1926, ground 151, actors 134	deferred
+2026-10-09T21:15Z	audio	footsteps from gait phase crossings, synthesized city bed, wanted stingers	backlog 1.10; sounds tie to the simulation, not timers	test_audio	8 steps in 2 s running, 0 standing

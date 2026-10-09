@@ -1,5 +1,7 @@
 class_name HumanoidRig
 extends Node3D
+
+signal footstep(strength: float)
 ## Jointed character built from part meshes and animated procedurally.
 ## Each joint is a pivot Node3D; limbs hang along -Y and swing around X.
 ## Gait phase advances with distance travelled, so feet never skate.
@@ -147,7 +149,10 @@ func animate(delta: float, speed: float, accel: Vector2, aiming: bool, armed: bo
 		_animate_death(delta)
 		return
 	var stride := 1.1 + speed * 0.16
+	var prev_half := int(_phase / PI)
 	_phase = fmod(_phase + speed * delta / stride * TAU, TAU)
+	if speed > 0.5 and not seated and int(_phase / PI) != prev_half:
+		footstep.emit(clampf(speed / 7.0, 0.2, 1.0))
 	var amt := clampf(speed / 5.0, 0.0, 1.4)
 	var s := sin(_phase)
 	var c := cos(_phase)
