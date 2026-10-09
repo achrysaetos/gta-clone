@@ -780,6 +780,411 @@
     ],
     "notes": ""
   },
+  "booth": {
+    "ok": true,
+    "errors": [],
+    "tris": 212,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.7,
+      -0.32,
+      0.0
+    ],
+    "bbox_max": [
+      0.7,
+      0.3,
+      1.1
+    ],
+    "size": [
+      1.4,
+      0.62,
+      1.1
+    ],
+    "notes": "origin at footprint center; only the backrest collides"
+  },
+  "diner_table": {
+    "ok": true,
+    "errors": [],
+    "tris": 240,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.56,
+      -0.36,
+      0.0
+    ],
+    "bbox_max": [
+      0.56,
+      0.36,
+      0.92
+    ],
+    "size": [
+      1.12,
+      0.72,
+      0.92
+    ],
+    "notes": ""
+  },
+  "stool": {
+    "ok": true,
+    "errors": [],
+    "tris": 192,
+    "tri_budget": 800,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.2,
+      -0.2,
+      0.0
+    ],
+    "bbox_max": [
+      0.2,
+      0.2,
+      0.78
+    ],
+    "size": [
+      0.4,
+      0.4,
+      0.78
+    ],
+    "notes": ""
+  },
+  "washer": {
+    "ok": true,
+    "errors": [],
+    "tris": 280,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.35,
+      -0.35,
+      0.0
+    ],
+    "bbox_max": [
+      0.35,
+      0.395,
+      0.92
+    ],
+    "size": [
+      0.7,
+      0.745,
+      0.92
+    ],
+    "notes": ""
+  },
+  "bed": {
+    "ok": true,
+    "errors": [],
+    "tris": 264,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.75,
+      -1.05,
+      0.0
+    ],
+    "bbox_max": [
+      0.75,
+      1.05,
+      1.0
+    ],
+    "size": [
+      1.5,
+      2.1,
+      1.0
+    ],
+    "notes": ""
+  },
+  "sofa": {
+    "ok": true,
+    "errors": [],
+    "tris": 312,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.0,
+      -0.425,
+      0.0
+    ],
+    "bbox_max": [
+      1.0,
+      0.425,
+      0.85
+    ],
+    "size": [
+      2.0,
+      0.85,
+      0.85
+    ],
+    "notes": ""
+  },
+  "planter": {
+    "ok": true,
+    "errors": [],
+    "tris": 136,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.8,
+      -0.3,
+      0.0
+    ],
+    "bbox_max": [
+      0.815,
+      0.3,
+      0.972
+    ],
+    "size": [
+      1.615,
+      0.6,
+      0.972
+    ],
+    "notes": ""
+  },
+  "hedge": {
+    "ok": true,
+    "errors": [],
+    "tris": 124,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.085,
+      -0.4,
+      0.0
+    ],
+    "bbox_max": [
+      1.085,
+      0.4,
+      1.001
+    ],
+    "size": [
+      2.169,
+      0.8,
+      1.001
+    ],
+    "notes": ""
+  },
+  "fountain": {
+    "ok": true,
+    "errors": [],
+    "tris": 496,
+    "tri_budget": 3000,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -2.2,
+      -2.2,
+      0.0
+    ],
+    "bbox_max": [
+      2.2,
+      2.2,
+      2.28
+    ],
+    "size": [
+      4.4,
+      4.4,
+      2.28
+    ],
+    "notes": ""
+  },
+  "picnic_table": {
+    "ok": true,
+    "errors": [],
+    "tris": 180,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.9,
+      -0.78,
+      0.0
+    ],
+    "bbox_max": [
+      0.9,
+      0.78,
+      0.77
+    ],
+    "size": [
+      1.8,
+      1.56,
+      0.77
+    ],
+    "notes": ""
+  },
+  "mailboxes": {
+    "ok": true,
+    "errors": [],
+    "tris": 716,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.6,
+      -0.2,
+      0.0
+    ],
+    "bbox_max": [
+      0.6,
+      0.235,
+      1.6
+    ],
+    "size": [
+      1.2,
+      0.435,
+      1.6
+    ],
+    "notes": ""
+  },
+  "crates": {
+    "ok": true,
+    "errors": [],
+    "tris": 456,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.6,
+      -0.5,
+      0.0
+    ],
+    "bbox_max": [
+      0.6,
+      0.5,
+      1.024
+    ],
+    "size": [
+      1.2,
+      1.0,
+      1.024
+    ],
+    "notes": ""
+  },
+  "back_door": {
+    "ok": true,
+    "errors": [],
+    "tris": 232,
+    "tri_budget": 800,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.8,
+      -0.06,
+      0.0
+    ],
+    "bbox_max": [
+      0.8,
+      0.5,
+      2.78
+    ],
+    "size": [
+      1.6,
+      0.56,
+      2.78
+    ],
+    "notes": "origin on the wall plane; step projects toward -Z"
+  },
+  "fire_escape": {
+    "ok": true,
+    "errors": [],
+    "tris": 648,
+    "tri_budget": 3000,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.6,
+      0.0,
+      0.9
+    ],
+    "bbox_max": [
+      1.6,
+      1.2,
+      10.15
+    ],
+    "size": [
+      3.2,
+      1.2,
+      10.15
+    ],
+    "notes": "origin on the wall plane at ground; landings project toward -Z"
+  },
+  "park_tree": {
+    "ok": true,
+    "errors": [],
+    "tris": 220,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -2.631,
+      -2.121,
+      0.0
+    ],
+    "bbox_max": [
+      2.642,
+      2.306,
+      5.25
+    ],
+    "size": [
+      5.273,
+      4.427,
+      5.25
+    ],
+    "notes": ""
+  },
   "road_tile": {
     "ok": true,
     "errors": [],

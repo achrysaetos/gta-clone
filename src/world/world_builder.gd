@@ -62,13 +62,25 @@ static func quad(parent: Node, center: Vector3, size: Vector2, material: Materia
 static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng: RandomNumberGenerator) -> void:
 	_ground(nav)
 	_shop(world, nav)
+	var homes := {"shop": AABB(Vector3(LevelMicro.SHOP.position.x, -1, LevelMicro.SHOP.position.y), Vector3(LevelMicro.SHOP.size.x, 5, LevelMicro.SHOP.size.y))}
+	var contents := {}
+	var claimed: Array = data["lots"].duplicate()
+	for row in data["interiors"]:
+		var bld := _interior(world, nav, row)
+		homes[row["id"]] = bld.interior
+		contents[row["id"]] = bld.contents
+		claimed.append({"kind": "interior", "rect": Rect2(bld.interior.position.x, bld.interior.position.z, bld.interior.size.x, bld.interior.size.z)})
+	for f in data["furnishings"]:
+		_furnish(contents[f["in"]], f)
 	for b in data["buildings"]:
 		_backdrop(nav, b, rng)
 	for lot in data["lots"]:
 		_lot(nav, lot)
-	_filler(nav, data["buildings"], data["lots"], rng)
-	for d in data["decor"]:
-		_decor(nav, d)
+	_filler(nav, data["buildings"], claimed, rng)
+	_surfaces(nav, data["lots"])
+	_decor_batched(nav, data["decor"].filter(func(d): return not d.get("wall", false)))
+	for d in data["decor"].filter(func(d): return d.get("wall", false)):
+		_mount(nav, data["buildings"], d)
 	for i in data["props"].size():
 		var p: Dictionary = data["props"][i]
 		var prop := Destructible.new()
@@ -107,7 +119,7 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		h.add_to_group("npc")
 		if n["role"] == "shopkeeper":
 			h.add_to_group("vendor")
-			h.set_meta("home", AABB(Vector3(LevelMicro.SHOP.position.x, -1, LevelMicro.SHOP.position.y), Vector3(LevelMicro.SHOP.size.x, 5, LevelMicro.SHOP.size.y)))
+			h.set_meta("home", homes[n.get("home", "shop")])
 		var brain := NpcBrain.new()
 		brain.name = "Brain"
 		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed, n.get("schedule", []), data["places"], data["stroll"], data["crossings"])
@@ -193,6 +205,25 @@ static func _shop(world: Node3D, nav: Node) -> void:
 	shop.add_child(bld)
 
 
+static func _interior(world: Node3D, nav: Node, row: Dictionary) -> Building:
+	var shell := Building.shell(row)
+	nav.add_child(shell)
+	var door := Door.new()
+	door.persist_id = "door_" + row["id"]
+	door.owner_faction = row.get("owner", "")
+	door.transform = Building.door_transform(row)
+	world.add_child(door)
+	return shell.get_node("Cutaway")
+
+
+## Furniture GLBs keep their own colliders, which join the navmesh because
+## the interior's contents node sits under the navigation region.
+static func _furnish(contents: Node3D, f: Dictionary) -> void:
+	var node := glb(f["kind"])
+	node.transform = contents.global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, f["rot"]), f["pos"])
+	contents.add_child(node)
+
+
 static func _backdrop(nav: Node, b: Dictionary, rng: RandomNumberGenerator) -> void:
 	var node := glb(b["kind"])
 	var size: Vector3 = b["size"]
@@ -266,17 +297,81 @@ static func _lot(nav: Node, lot: Dictionary) -> void:
 		x += 2.6
 
 
-static func _decor(nav: Node, d: Dictionary) -> void:
+## Static dressing, batched: every instance of a kind draws through one
+## MultiMesh per mesh node, so dressing density costs draw calls per kind,
+## not per prop. Each instance keeps the GLB's own colliders for the navmesh.
+static func _decor_batched(nav: Node3D, rows: Array) -> void:
+	var by_kind := {}
+	for d in rows:
+		if not by_kind.has(d["kind"]):
+			by_kind[d["kind"]] = []
+		by_kind[d["kind"]].append(Transform3D(Basis(Vector3.UP, d.get("rot", 0.0)), d["pos"]))
+	for kind in by_kind:
+		var proto := glb(kind)
+		var xfs: Array = by_kind[kind]
+		for mi: MeshInstance3D in proto.find_children("*", "MeshInstance3D", true, false):
+			var local := _relative_to(proto, mi)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mi.mesh
+			mm.instance_count = xfs.size()
+			for i in xfs.size():
+				mm.set_instance_transform(i, xfs[i] * local)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Decor_%s_%s" % [kind, mi.name]
+			mmi.multimesh = mm
+			nav.add_child(mmi)
+		for body: StaticBody3D in proto.find_children("*", "StaticBody3D", true, false):
+			var local := _relative_to(proto, body)
+			for xf in xfs:
+				var copy := StaticBody3D.new()
+				copy.collision_layer = Layers.WORLD
+				copy.collision_mask = 0
+				for shape: CollisionShape3D in body.get_children():
+					var cs := CollisionShape3D.new()
+					cs.shape = shape.shape
+					cs.transform = shape.transform
+					copy.add_child(cs)
+				copy.transform = xf * local
+				nav.add_child(copy)
+		proto.free()
+
+
+## Fixtures on an authored building's wall (fire escapes, service doors) ride
+## on the building node, so they hide with it when it occludes the player.
+static func _mount(nav: Node3D, buildings: Array, d: Dictionary) -> void:
+	var parent: Node3D = nav
+	for b in buildings:
+		var bs: Vector3 = b["size"]
+		var rect := Rect2(b["pos"].x - bs.x / 2, b["pos"].z - bs.z / 2, bs.x, bs.z).grow(0.5)
+		if rect.has_point(Vector2(d["pos"].x, d["pos"].z)):
+			for n in nav.get_children():
+				if n.is_in_group("occluder") and n.position.is_equal_approx(b["pos"]):
+					parent = n
 	var node := glb(d["kind"])
-	var size: Vector3 = {"street_tree": Vector3(0.6, 4.0, 0.6), "dumpster": Vector3(2.0, 1.4, 1.2), "barrier": Vector3(2.0, 0.8, 0.6),
-		"shelf": Vector3(2.0, 1.6, 0.5), "fridge": Vector3(1.2, 2.0, 0.8), "counter": Vector3(2.4, 1.0, 0.7)}[d["kind"]]
-	if node:
-		node.position = d["pos"]
-		node.rotation.y = d.get("rot", 0.0)
-		nav.add_child(node)
-		if node.find_children("*", "StaticBody3D", true, false).is_empty():
-			solid(nav, d["pos"] + Vector3(0, size.y / 2, 0), size, null, false).rotation.y = d.get("rot", 0.0)
-		return
-	var colors := {"street_tree": "4f6b3a", "dumpster": "3f6b4f", "barrier": "b8b0a2", "shelf": "c9c2b0", "fridge": "dfe6ea", "counter": "7a5236"}
-	var s := solid(nav, d["pos"] + Vector3(0, size.y / 2, 0), size, mat(colors[d["kind"]]))
-	s.rotation.y = d.get("rot", 0.0)
+	node.transform = parent.global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, d.get("rot", 0.0)), d["pos"])
+	parent.add_child(node)
+
+
+static func _relative_to(root: Node3D, n: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	while n != root:
+		xf = n.transform * xf
+		n = n.get_parent()
+	return xf
+
+
+## Ground surfaces (paving, grass, paths, alley asphalt) from lot rows, all in
+## one vertex-colored mesh so the whole set costs a single draw call.
+static func _surfaces(nav: Node3D, lots: Array) -> void:
+	var boxes := []
+	for lot in lots:
+		var color = LevelMicro.SURFACES.get(lot["kind"])
+		if color == null:
+			continue
+		var r: Rect2 = lot["rect"]
+		var y: float = lot.get("y", 0.0)
+		boxes.append([Vector3(r.get_center().x, y + 0.004 + lot.get("layer", 0) * 0.002, r.get_center().y), Vector3(r.size.x, 0.004, r.size.y), Color(color).srgb_to_linear()])
+	if not boxes.is_empty():
+		var mi := Building.boxes_mesh(nav, "Surfaces", boxes)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

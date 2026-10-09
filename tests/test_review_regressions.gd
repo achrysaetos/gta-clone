@@ -101,6 +101,9 @@ func test_one_kill_is_one_grievance(h: GameHarness) -> void:
 	victim.global_position = Vector3(-6, 0.15, 7.5)
 	h.player.global_position = Vector3(-4, 0.15, 7.5)
 	await h.step(3)
+	# The witness's routine may have turned it away during those steps.
+	witness.global_position = Vector3(0, 0.15, 7.5)
+	witness.rotation.y = PI / 2
 	var witnesses := {}
 	Events.crime_witnessed.connect(func(w, _c): if w.faction == "civilian": witnesses[w] = true)
 	var dir := (victim.global_position - h.player.global_position).normalized()

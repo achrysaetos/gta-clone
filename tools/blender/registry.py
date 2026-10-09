@@ -3,7 +3,7 @@ the validator must prove about the exported GLB."""
 from dataclasses import dataclass, field
 from typing import Callable
 
-from assets import buildings, character, ground, interior, props, vehicles
+from assets import buildings, character, furniture, ground, interior, props, vehicles
 
 
 @dataclass(frozen=True)
@@ -78,6 +78,25 @@ SPECS = [
     AssetSpec("dumpster", props.dumpster, tris=1500, mats=4, nodes=("Dumpster",), bake=True),
     AssetSpec("newspaper_box", props.newspaper_box, tris=1500, mats=4, nodes=("NewspaperBox",), bake=True, kept=("Glass",)),
     AssetSpec("barrier", props.barrier, tris=1500, mats=3, nodes=("Barrier",), size=(2.0, 0.6, 0.81), bake=True),
+    # world track: diner, laundromat and lobby furnishings; park and alley dressing
+    AssetSpec("booth", furniture.booth, tris=1500, mats=4, nodes=("Booth",), colliders=(1, 1), center_xy=False,
+              notes="origin at footprint center; only the backrest collides", bake=True),
+    AssetSpec("diner_table", furniture.diner_table, tris=1500, mats=4, nodes=("DinerTable",), colliders=(0, 0), bake=True),
+    AssetSpec("stool", furniture.stool, tris=800, mats=2, nodes=("Stool",), colliders=(1, 1), bake=True),
+    AssetSpec("washer", furniture.washer, tris=1500, mats=7, nodes=("Washer",), colliders=(1, 1), bake=True),
+    AssetSpec("bed", furniture.bed, tris=1500, mats=4, nodes=("Bed",), colliders=(1, 1), bake=True),
+    AssetSpec("sofa", furniture.sofa, tris=1500, mats=2, nodes=("Sofa",), colliders=(1, 1), center_xy=False, bake=True),
+    AssetSpec("planter", furniture.planter, tris=1500, mats=4, nodes=("Planter",), colliders=(1, 1), bake=True),
+    AssetSpec("hedge", furniture.hedge, tris=1500, mats=2, nodes=("Hedge",), colliders=(1, 1), bake=True),
+    AssetSpec("fountain", furniture.fountain, tris=3000, mats=3, nodes=("Fountain",), colliders=(1, 1), bake=True),
+    AssetSpec("picnic_table", furniture.picnic_table, tris=1500, mats=1, nodes=("PicnicTable",), colliders=(1, 1), bake=True),
+    AssetSpec("mailboxes", furniture.mailboxes, tris=1500, mats=3, nodes=("Mailboxes",), colliders=(1, 1), bake=True),
+    AssetSpec("crates", furniture.crates, tris=1500, mats=3, nodes=("Crates",), colliders=(1, 1), bake=True),
+    AssetSpec("back_door", furniture.back_door, tris=800, mats=6, nodes=("BackDoor",), colliders=(0, 0),
+              center_xy=False, notes="origin on the wall plane; step projects toward -Z", bake=True),
+    AssetSpec("fire_escape", furniture.fire_escape, tris=3000, mats=1, nodes=("FireEscape",), colliders=(0, 0),
+              min_z=None, center_xy=False, notes="origin on the wall plane at ground; landings project toward -Z", bake=True),
+    AssetSpec("park_tree", furniture.park_tree, tris=1500, mats=4, nodes=("ParkTree",), colliders=(1, 1), bake=True),
     # ground kit
     AssetSpec("road_tile", ground.road_tile, tris=500, mats=3, nodes=("Road",), colliders=(1, 1),
               size=(8, 8, 0.03), size_tol=0.05, bake=True),

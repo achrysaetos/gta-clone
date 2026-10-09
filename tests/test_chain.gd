@@ -6,6 +6,8 @@ extends RefCounted
 
 const SHOP_INSIDE := Vector3(-13.3, 0.05, -12.5)
 const HIDEOUT := Vector3(20.0, 0.0, -38.0)
+## The escape cuts through the cones at the lot entrance, so it leaves damage to persist.
+const CONED_ENTRANCE := Vector3(25.0, 0.0, -32.6)
 
 
 func test_theft_witness_pursuit_escape_persist(h: GameHarness) -> void:
@@ -53,7 +55,7 @@ func test_theft_witness_pursuit_escape_persist(h: GameHarness) -> void:
 	await h.tap("interact")
 	h.check(h.player.vehicle == car, "player is driving")
 	var props_before := _broken_props()
-	h.check(await h.drive_route([Vector3(28, 0, 2.5), Vector3(31, 0, -6), Vector3(31, 0, -28), HIDEOUT, Vector3(29, 0, -50), Vector3(29, 0, -110)], 60.0), "drove east, through the lot, and far up the cross street")
+	h.check(await h.drive_route([Vector3(28, 0, 2.5), Vector3(31, 0, -6), Vector3(31, 0, -28), CONED_ENTRANCE, HIDEOUT, Vector3(29, 0, -50), Vector3(29, 0, -110)], 60.0), "drove east, through the lot, and far up the cross street")
 	await h.shot("chain_03_hideout")
 	var escaped := false
 	for i in 40:
