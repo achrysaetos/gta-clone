@@ -14,3 +14,5 @@ signal prop_broken(prop: Node, cause: Node)
 signal wanted_changed(level: int)
 signal player_busted()
 signal toast(text: String)
+## A vehicle blew up at `position`; `cause` is whoever wrecked it, or null.
+signal exploded(vehicle: Node, position: Vector3, cause: Node)

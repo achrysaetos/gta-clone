@@ -11,6 +11,7 @@ static func build(world: Node3D, data: Dictionary, seed_value: int) -> void:
 		assert(e >= 0, "traffic %s starts on unknown lane %s" % [t["id"], t["lane"]])
 		var car := Car.new()
 		car.persist_id = t["id"]
+		car.model = t.get("model", "sedan")
 		car.paint = t["paint"]
 		car.owner_faction = t["owner"]
 		var dir := graph.dir_at(e, t["at"])

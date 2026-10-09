@@ -80,3 +80,40 @@ func test_running_someone_down_hurts(h: GameHarness) -> void:
 	var hp0 := ped.hp
 	await h.hold("move_forward", 2.5)
 	h.check(ped.hp < hp0, "driving straight into someone hurts them (%.0f -> %.0f)" % [hp0, ped.hp])
+
+
+func test_headlights_at_night_and_brake_lights(h: GameHarness) -> void:
+	var car: Car = Game.entity("car_player")
+	await h.set_hour(13.0)
+	h.check(not car.headlights_on(), "a parked car's lights are off")
+	await _enter_car(h)
+	if h.player.vehicle != car:
+		return
+	await h.step(2)
+	h.check(not car.headlights_on(), "no headlights at midday")
+	await h.set_hour(22.0)
+	await h.step(2)
+	h.check(car.headlights_on(), "headlights come on at night")
+	h.press("move_forward")
+	await h.seconds(1.5)
+	h.check(not car.brake_lights_on(), "brake lights stay dark while accelerating")
+	h.release("move_forward")
+	h.press("move_back")
+	await h.step(6)
+	h.check(car.brake_lights_on(), "brake lights glow while braking")
+	await h.shot("vehicle_night_brake")
+	h.release_all()
+	await h.seconds(1.5)
+	h.check(not car.brake_lights_on(), "and go dark once the car is stopped and released")
+
+
+func test_city_has_several_car_models(h: GameHarness) -> void:
+	var models := {}
+	for c in h.tree.get_nodes_in_group("car"):
+		models[c.model] = true
+		var hubs: Dictionary = AssetMeta.get_asset(Car.MODELS[c.model]["asset"])["wheel_hubs_godot"]
+		var hub := AssetMeta.vec(hubs["Front_Left"])
+		var at: Vector3 = c.wheels["fl"].position
+		h.check(Vector2(at.x - hub.x, at.z - hub.z).length() < 0.01, "%s wheels sit on the %s hubs from AssetMeta" % [c.persist_id, c.model])
+	h.note("models in the city: %s" % str(models.keys()))
+	h.check(models.size() >= 3, "at least three car models drive the streets")
