@@ -22,37 +22,37 @@ def _wall_x(mb, x0, x1, z0, z1, y_out, outward):
 
 
 def corner_shop():
-    walls = MeshBuilder()
-    # back wall and side walls
-    _wall_x(walls, -OX, OX, 0, H, -OY, -1)
-    for sx in (-1, 1):
-        x_out, x_mid, x_in = sx * OX, sx * (OX - 0.12), sx * (OX - WALL)
-        walls.box((x_out, -OY + WALL, 0), (x_mid, OY - WALL, H), "Brick", 0.02)
-        walls.box((x_mid, -OY + WALL, 0), (x_in, OY - WALL, H), "Plaster", 0.01)
-    # front wall with door and window openings
+    # One mesh per side so the game can hide whichever walls face the camera.
+    # Left/right are Godot -X/+X; front is Godot -Z (Blender +Y).
+    f, pl, ph = 0.08, 0.05, 0.3   # frame width, plinth projection, plinth height
+    front, back = MeshBuilder(), MeshBuilder()
+    _wall_x(back, -OX, OX, 0, H, -OY, -1)
+    back.box((-OX - pl, -OY - pl, 0), (OX + pl, -OY, ph), "ConcreteDark", 0.02)
     runs = [(-OX, WIN_X[0], 0, H), (WIN_X[0], WIN_X[1], 0, WIN_Z[0]), (WIN_X[0], WIN_X[1], WIN_Z[1], H),
             (WIN_X[1], DOOR_X[0], 0, H), (DOOR_X[0], DOOR_X[1], DOOR_H, H), (DOOR_X[1], OX, 0, H)]
     for x0, x1, z0, z1 in runs:
-        _wall_x(walls, x0, x1, z0, z1, OY, 1)
-    # window frame + sill, door frame
-    f = 0.08
-    walls.box((WIN_X[0] - f, OY, WIN_Z[0] - 0.06), (WIN_X[1] + f, OY + 0.12, WIN_Z[0]), "ConcreteDark", 0.02)
-    walls.box((WIN_X[0] - f, OY, WIN_Z[1]), (WIN_X[1] + f, OY + 0.05, WIN_Z[1] + f), "Trim", 0.01)
+        _wall_x(front, x0, x1, z0, z1, OY, 1)
+    front.box((WIN_X[0] - f, OY, WIN_Z[0] - 0.06), (WIN_X[1] + f, OY + 0.12, WIN_Z[0]), "ConcreteDark", 0.02)
+    front.box((WIN_X[0] - f, OY, WIN_Z[1]), (WIN_X[1] + f, OY + 0.05, WIN_Z[1] + f), "Trim", 0.01)
     for x in WIN_X:
-        walls.box((x - f / 2, OY, WIN_Z[0]), (x + f / 2, OY + 0.05, WIN_Z[1]), "Trim", 0.01)
-    walls.box((DOOR_X[0] - f, OY, DOOR_H), (DOOR_X[1] + f, OY + 0.05, DOOR_H + f), "Trim", 0.01)
-    walls.box((DOOR_X[0] - f, OY, 0), (DOOR_X[0], OY + 0.05, DOOR_H), "Trim", 0.01)
-    walls.box((DOOR_X[1], OY, 0), (DOOR_X[1] + f, OY + 0.05, DOOR_H), "Trim", 0.01)
-    # plinth skirt (stops at the door) and corner piers to break up the brick box
-    pl, ph = 0.05, 0.3
-    walls.box((-OX - pl, OY, 0), (DOOR_X[0] - f, OY + pl, ph), "ConcreteDark", 0.02)
-    walls.box((DOOR_X[1] + f, OY, 0), (OX + pl, OY + pl, ph), "ConcreteDark", 0.02)
-    walls.box((-OX - pl, -OY - pl, 0), (OX + pl, -OY, ph), "ConcreteDark", 0.02)
-    for sx in (-1, 1):
-        walls.box((sx * OX, -OY, 0), (sx * (OX + pl), OY, ph), "ConcreteDark", 0.02)
-        walls.box((sx * (OX + 0.06), OY + 0.06, 0), (sx * (OX - 0.45), OY - 0.3, H), "Concrete", 0.03)
-        walls.box((sx * (OX + 0.06), -OY - 0.06, 0), (sx * (OX - 0.45), -OY + 0.3, H), "Concrete", 0.03)
-    walls.finish("Walls")
+        front.box((x - f / 2, OY, WIN_Z[0]), (x + f / 2, OY + 0.05, WIN_Z[1]), "Trim", 0.01)
+    front.box((DOOR_X[0] - f, OY, DOOR_H), (DOOR_X[1] + f, OY + 0.05, DOOR_H + f), "Trim", 0.01)
+    front.box((DOOR_X[0] - f, OY, 0), (DOOR_X[0], OY + 0.05, DOOR_H), "Trim", 0.01)
+    front.box((DOOR_X[1], OY, 0), (DOOR_X[1] + f, OY + 0.05, DOOR_H), "Trim", 0.01)
+    front.box((-OX - pl, OY, 0), (DOOR_X[0] - f, OY + pl, ph), "ConcreteDark", 0.02)   # plinth stops at door
+    front.box((DOOR_X[1] + f, OY, 0), (OX + pl, OY + pl, ph), "ConcreteDark", 0.02)
+    for sx, name in ((-1, "WallLeft"), (1, "WallRight")):
+        side = MeshBuilder()
+        x_out, x_mid, x_in = sx * OX, sx * (OX - 0.12), sx * (OX - WALL)
+        side.box((x_out, -OY + WALL, 0), (x_mid, OY - WALL, H), "Brick", 0.02)
+        side.box((x_mid, -OY + WALL, 0), (x_in, OY - WALL, H), "Plaster", 0.01)
+        side.box((sx * OX, -OY, 0), (sx * (OX + pl), OY, ph), "ConcreteDark", 0.02)
+        side.finish(name)
+        # corner piers belong to the front/back faces they are flush with
+        front.box((sx * (OX + 0.06), OY + 0.06, 0), (sx * (OX - 0.45), OY - 0.3, H), "Concrete", 0.03)
+        back.box((sx * (OX + 0.06), -OY - 0.06, 0), (sx * (OX - 0.45), -OY + 0.3, H), "Concrete", 0.03)
+    front.finish("WallFront")
+    back.finish("WallBack")
 
     floor = MeshBuilder()
     floor.box((-OX + WALL, -OY + WALL, 0), (OX - WALL, OY - WALL, 0.05), "FloorTile", 0.0)

@@ -1,8 +1,12 @@
 class_name Door
 extends Node3D
-## Hinged door. A faction-owned door refuses actors that faction is hostile to.
+## Hinged door, hinge at the origin, leaf along +X, outside toward -Z (the
+## asset convention). A faction-owned door refuses entry to actors that faction
+## is hostile to.
 
 const PATH := "res://assets/generated/door.glb"
+## Positive yaw swings the leaf outward (toward -Z).
+const OPEN_ANGLE := 1.75
 
 @export var persist_id := ""
 @export var owner_faction := ""
@@ -12,6 +16,7 @@ const PATH := "res://assets/generated/door.glb"
 var is_open := false
 var interact_radius := 1.8
 var _leaf: AnimatableBody3D
+var _shape: CollisionShape3D
 var _angle := 0.0
 
 
@@ -21,20 +26,23 @@ func _ready() -> void:
 	_leaf = AnimatableBody3D.new()
 	_leaf.collision_layer = Layers.WORLD
 	_leaf.sync_to_physics = false
-	var shape := CollisionShape3D.new()
+	_shape = CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(width, height, 0.08)
-	shape.shape = box
-	shape.position = Vector3(width / 2, height / 2, 0)
-	_leaf.add_child(shape)
+	_shape.shape = box
+	_shape.position = Vector3(width / 2, height / 2, 0)
+	_leaf.add_child(_shape)
 	if ResourceLoader.exists(PATH):
-		_leaf.add_child((load(PATH) as PackedScene).instantiate())
+		var visual: Node3D = (load(PATH) as PackedScene).instantiate()
+		for body in visual.find_children("*", "StaticBody3D", true, false):
+			body.free()
+		_leaf.add_child(visual)
 	else:
 		var m := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = box.size
 		m.mesh = bm
-		m.position = shape.position
+		m.position = _shape.position
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color("3f7f86")
 		m.material_override = mat
@@ -58,13 +66,16 @@ func _physics_process(delta: float) -> void:
 				_auto_close = 2.5
 	if _auto_close < 0.0 and _auto_close > -delta * 1.5 and is_open:
 		set_open(false)
-	_angle = move_toward(_angle, -1.75 if is_open else 0.0, delta * 6.0)
+	_angle = move_toward(_angle, OPEN_ANGLE if is_open else 0.0, delta * 6.0)
 	_leaf.rotation.y = _angle
+	# An open leaf stands across the approach and is not in the navmesh,
+	# so it only blocks while shut.
+	_shape.disabled = absf(_angle) > 0.2
 
 
 ## Hostility bars entry only. Anyone inside can always let themselves out.
 func locked_for(actor: Humanoid) -> bool:
-	var outside := to_local(actor.global_position).z > 0.0
+	var outside := to_local(actor.global_position).z < 0.0
 	return outside and owner_faction != "" and not is_open and Game.world.factions.is_hostile(owner_faction, actor.persist_id)
 
 
@@ -102,4 +113,4 @@ func save_state() -> Dictionary:
 
 func load_state(d: Dictionary) -> void:
 	is_open = d["open"]
-	_angle = -1.75 if is_open else 0.0
+	_angle = OPEN_ANGLE if is_open else 0.0

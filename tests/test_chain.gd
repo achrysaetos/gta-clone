@@ -4,7 +4,7 @@ extends RefCounted
 ## -> escape by car through the street -> lose the pursuit -> the world has
 ## changed -> save, rebuild and load -> the changes persist.
 
-const SHOP_INSIDE := Vector3(-13.4, 0.12, -11.4)
+const SHOP_INSIDE := Vector3(-13.3, 0.05, -12.5)
 const HIDEOUT := Vector3(20.0, 0.0, -38.0)
 
 
@@ -22,7 +22,7 @@ func test_theft_witness_pursuit_escape_persist(h: GameHarness) -> void:
 	await h.tap("interact")
 	await h.seconds(0.6)
 	h.check(door.is_open, "door opened by interact")
-	h.check(await h.walk_to(Vector3(-8.2, 0, -10.5), 4.0), "walked through doorway")
+	h.check(await h.walk_to(Vector3(-13.5, 0, -10.5), 4.0), "walked through doorway")
 	h.check(await h.walk_to(SHOP_INSIDE, 8.0), "reached the counter")
 	await h.seconds(0.3)
 	h.check(h.focus() == watch, "watch is the focus at the counter (got %s)" % str(h.focus()))
@@ -44,7 +44,7 @@ func test_theft_witness_pursuit_escape_persist(h: GameHarness) -> void:
 	await h.shot("chain_02_reported")
 
 	h.press("sprint")
-	h.check(await h.walk_to(Vector3(-8.2, 0, -10.5), 6.0), "back at doorway")
+	h.check(await h.walk_to(Vector3(-13.5, 0, -10.5), 6.0), "back at doorway")
 	var car: Car = Game.entity("car_player")
 	h.check(await h.walk_to(car.exit_position(), 8.0, 0.8), "reached car")
 	h.release("sprint")
@@ -66,7 +66,7 @@ func test_theft_witness_pursuit_escape_persist(h: GameHarness) -> void:
 	var broken := _broken_props()
 	h.note("props broken during escape: %s" % str(broken.filter(func(id): return id not in props_before)))
 	h.check(broken.size() > props_before.size(), "the escape left the street damaged")
-	h.check(door.locked_for(h.player) or not door.is_open, "shop door shut against the player")
+	h.check(Game.world.factions.get_standing("shop", "player") <= Factions.HOSTILE, "the shop holds the theft against the player")
 
 	h.check(SaveSystem.save("test_chain") == OK, "saved")
 	var car_pos := car.global_position

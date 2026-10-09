@@ -31,9 +31,9 @@ func test_player_steps_up_curb_from_road(h: GameHarness) -> void:
 func test_player_can_leave_hostile_shop(h: GameHarness) -> void:
 	var door: Door = Game.entity("door_shop")
 	h.world.factions.adjust("shop", "player", -100.0)
-	h.player.global_position = Vector3(-8.2, 0.15, -11.0)
+	h.player.global_position = Vector3(-13.5, 0.1, -11.0)
 	await h.step(5)
 	h.check(not door.locked_for(h.player), "door not locked from inside")
-	h.player.global_position = Vector3(-8.2, 0.15, -7.5)
+	h.player.global_position = Vector3(-13.5, 0.15, -7.5)
 	await h.step(5)
 	h.check(door.locked_for(h.player), "door locked against hostile player outside")

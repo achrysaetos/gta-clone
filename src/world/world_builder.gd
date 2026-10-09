@@ -150,73 +150,37 @@ static func _ground(nav: Node) -> void:
 			solid(nav, Vector3(xs, h / 2, (seg.x + seg.y) / 2), Vector3(w, h, seg.y - seg.x), walk)
 
 
+## The corner shop asset faces -Z; the level turns it to face the street.
 static func _shop(world: Node3D, nav: Node) -> void:
-	var r := LevelMicro.SHOP
-	var front := r.end.y
-	var t := 0.25
-	var hgt := 3.6
-	var wall := mat("9a5a46")
-	var trim := mat("cfc8ba")
-	var shop := Node3D.new()
+	var c := LevelMicro.SHOP_CENTER
+	var shop := glb("corner_shop")
 	shop.name = "CornerShop"
+	shop.position = c
+	shop.rotation.y = PI
 	nav.add_child(shop)
-	solid(shop, Vector3(r.get_center().x, 0.06, r.get_center().y), Vector3(r.size.x, 0.12, r.size.y), mat("c9c2b0", 0.6))
-	var north := solid(shop, Vector3(r.get_center().x, hgt / 2, r.position.y - t / 2), Vector3(r.size.x + 2 * t, hgt, t), wall)
-	var west := solid(shop, Vector3(r.position.x - t / 2, hgt / 2, r.get_center().y), Vector3(t, hgt, r.size.y), wall)
-	var east := solid(shop, Vector3(r.end.x + t / 2, hgt / 2, r.get_center().y), Vector3(t, hgt, r.size.y), wall)
-	# Front wall pieces around the door (1.2 m) and the window (3.5 x 1.8 at 0.9 m).
-	var door_l := LevelMicro.SHOP_DOOR_X - 0.6
-	var door_r := LevelMicro.SHOP_DOOR_X + 0.6
-	var win_l := LevelMicro.SHOP_WINDOW_X - 1.75
-	var win_r := LevelMicro.SHOP_WINDOW_X + 1.75
-	var fz := front + t / 2
-	var south: Array = []
-	var spans := [Vector2(r.position.x - t, win_l), Vector2(win_r, door_l), Vector2(door_r, r.end.x + t)]
-	for s in spans:
-		south.append(solid(shop, Vector3((s.x + s.y) / 2, hgt / 2, fz), Vector3(s.y - s.x, hgt, t), wall))
-	south.append(solid(shop, Vector3(LevelMicro.SHOP_WINDOW_X, 0.45, fz), Vector3(3.5, 0.9, t), wall))
-	south.append(solid(shop, Vector3(LevelMicro.SHOP_WINDOW_X, (2.7 + hgt) / 2, fz), Vector3(3.5, hgt - 2.7, t), wall))
-	south.append(solid(shop, Vector3(LevelMicro.SHOP_DOOR_X, (2.3 + hgt) / 2, fz), Vector3(1.2, hgt - 2.3, t), wall))
-	south.append(solid(shop, Vector3(r.get_center().x, hgt + 0.1, fz + 0.05), Vector3(r.size.x + 0.7, 0.2, t + 0.15), trim))
-	var awning := solid(shop, Vector3(r.get_center().x, 2.95, fz + 0.9), Vector3(r.size.x, 0.12, 1.6), mat("3f7f86"), true)
-	awning.collision_layer = 0
-	south.append(awning)
-	var sign := solid(shop, Vector3(r.get_center().x, 3.35, fz + 0.2), Vector3(5.0, 0.6, 0.12), mat("e8b83a", 0.5))
-	sign.collision_layer = 0
-	south.append(sign)
-	var label := Label3D.new()
-	label.text = "CORNER MART"
-	label.font_size = 96
-	label.outline_size = 0
-	label.modulate = Color("c2463a")
-	label.pixel_size = 0.004
-	label.position = Vector3(0, 0, 0.07)
-	sign.add_child(label)
-	var roof := Node3D.new()
-	roof.name = "Roof"
-	shop.add_child(roof)
-	var roof_slab := solid(roof, Vector3(r.get_center().x, hgt + 0.1, r.get_center().y), Vector3(r.size.x + 2 * t, 0.2, r.size.y + 2 * t), mat("6d6a66"), true)
-	roof_slab.collision_layer = 0
-	var ac := solid(roof, Vector3(r.get_center().x - 2, hgt + 0.6, r.get_center().y - 1), Vector3(1.6, 0.8, 1.2), mat("a9adb0", 0.5, 0.4))
-	ac.collision_layer = 0
+	# The breakable Destructible window replaces the static pane.
+	shop.get_node("Window").free()
 	var door := Door.new()
 	door.persist_id = "door_shop"
 	door.owner_faction = "shop"
-	door.position = Vector3(door_l, 0.12, fz)
+	door.position = shop.transform * AssetMeta.vec(AssetMeta.get_asset("corner_shop")["door_hinge_godot"])
+	door.rotation.y = PI
 	world.add_child(door)
 	var interior_light := OmniLight3D.new()
 	interior_light.light_color = Color(1.0, 0.93, 0.8)
 	interior_light.light_energy = 1.2
 	interior_light.omni_range = 9.0
-	interior_light.position = Vector3(r.get_center().x, 3.2, r.get_center().y)
-	shop.add_child(interior_light)
+	interior_light.position = c + Vector3(0, 3.2, 0)
+	nav.add_child(interior_light)
 	var bld := Building.new()
+	var r := LevelMicro.SHOP
 	bld.interior = AABB(Vector3(r.position.x, -1, r.position.y), Vector3(r.size.x, 5, r.size.y))
-	bld.roof = roof
-	bld.add_side(Vector3.BACK, south)
-	bld.add_side(Vector3.FORWARD, [north])
-	bld.add_side(Vector3.LEFT, [west])
-	bld.add_side(Vector3.RIGHT, [east])
+	bld.roof = shop.get_node("Roof")
+	var basis := shop.basis
+	bld.add_side(basis * Vector3.FORWARD, [shop.get_node("WallFront"), shop.get_node("Awning"), shop.get_node("Sign")])
+	bld.add_side(basis * Vector3.BACK, [shop.get_node("WallBack")])
+	bld.add_side(basis * Vector3.LEFT, [shop.get_node("WallLeft")])
+	bld.add_side(basis * Vector3.RIGHT, [shop.get_node("WallRight")])
 	shop.add_child(bld)
 
 

@@ -35,8 +35,10 @@ SPECS = [
               min_z=None, center_xy=False, notes="origin at grip"),
     # architecture
     AssetSpec("corner_shop", buildings.corner_shop, tris=6000, mats=14,
-              nodes=("Walls", "Floor", "Window", "Sign", "Awning", "Roof", "RoofSlab", "Parapet", "ACUnit",
-                     "FloorCol-colonly", "WallFrontACol-colonly", "WallFrontBCol-colonly"),
+              nodes=("WallFront", "WallBack", "WallLeft", "WallRight", "Floor", "Window", "Sign", "Awning",
+                     "Roof", "RoofSlab", "Parapet", "ACUnit",
+                     "FloorCol-colonly", "WallFrontACol-colonly", "WallFrontBCol-colonly", "WallBackCol-colonly",
+                     "WallLeftCol-colonly", "WallRightCol-colonly"),
               colliders=(6, 6), size=(10.6, 9.6, 4.86), size_tol=0.1,
               notes="awning projects 1.0 m past the front wall; footprint centered"),
     AssetSpec("door", buildings.door, tris=600, mats=3, nodes=("Door",), colliders=(1, 1),

@@ -94,5 +94,7 @@ Each part's origin is its joint, and the part hangs down in rest pose. The chara
 - The interior runs from (-5, 0.05, -4) to (5, 3.6, 4). Walls are 0.25 thick and the outer footprint is 10.5 x 8.5. The awning projects 1.0 m past the front.
 - The door opening is x 2.4 to 3.6, 2.3 high, in the front wall at z = -4.125, which is the wall centerline. **The door hinge is at (2.4, 0, -4.125).** Place `door.glb` there with no rotation to close the opening. A negative Y rotation swings the door inward.
 - The `Window` (`Glass`, 3.5 x 1.8) is centered at (-1.75, 1.6, -4.125).
-- The `Roof` node holds `RoofSlab`, `Parapet` and `ACUnit`. Hide it to show the interior. `Walls`, `Floor`, `Window`, `Sign` and `Awning` stay visible.
+- The `Roof` node holds `RoofSlab`, `Parapet` and `ACUnit`. Hide it to show the interior.
+- The walls are four mesh nodes so the camera-facing ones can be hidden. `WallFront` is the -Z wall with the openings, frames, front plinth and front corner piers. `WallBack` is +Z and includes the back corner piers. `WallLeft` is -X and `WallRight` is +X.
+- `Floor`, `Window`, `Sign` and `Awning` are separate nodes. `Awning` and `Sign` float if `WallFront` is hidden without them.
 - Collision is `FloorCol`, `WallBackCol`, `WallLeftCol`, `WallRightCol`, `WallFrontACol` (x up to 2.4) and `WallFrontBCol` (x from 3.6). The door gap is open.

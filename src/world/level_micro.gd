@@ -11,16 +11,17 @@ const EXTENT := Rect2(-46, -44, 100, 88)
 ## Ground, roads and filler blocks continue out to here so edges never show void.
 const OUTER := Rect2(-150, -150, 300, 300)
 
-## Shop interior box: x range, z range. The front wall is at z = SHOP.end.y,
-## facing the street.
-const SHOP := Rect2(-16, -18, 11, 8.5)
-const SHOP_DOOR_X := -8.2
-const SHOP_WINDOW_X := -12.6
+## The corner shop asset is centered here and turned to face the street (+Z).
+## Its door ends up at the west end of the front wall, the window to the east.
+const SHOP_CENTER := Vector3(-10.5, 0, -13.5)
+const SHOP := Rect2(-15.5, -17.5, 10, 8)
 
 
 static func data() -> Dictionary:
-	var front := SHOP.end.y
-	var counter := Vector3(-14.2, 0, -14.0)
+	var shop_xf := Transform3D(Basis(Vector3.UP, PI), SHOP_CENTER)
+	var meta := AssetMeta.get_asset("corner_shop")
+	var win: Vector3 = shop_xf * AssetMeta.vec(meta["window_center_godot"])
+	var counter := Vector3(-15.0, 0.05, -13.2)
 	return {
 		"buildings": [
 			{"kind": "apartment_a", "pos": Vector3(-30, 0, -20), "rot": 0.0, "size": Vector3(14, 12, 14)},
@@ -49,7 +50,7 @@ static func data() -> Dictionary:
 			{"kind": "traffic_cone", "pos": Vector3(24, 0, 3.5), "rot": 0.0},
 			{"kind": "traffic_cone", "pos": Vector3(24.6, 0, 1.8), "rot": 0.0},
 			{"kind": "traffic_cone", "pos": Vector3(25, 0, 0.2), "rot": 0.0},
-			{"kind": "window", "pos": Vector3(SHOP_WINDOW_X, 0.9, front), "rot": 0.0, "owner": "shop"},
+			{"kind": "window", "pos": win - Vector3(0, meta["window_size"][1] / 2.0, 0), "rot": 0.0, "owner": "shop"},
 		],
 		"decor": [
 			{"kind": "street_tree", "pos": Vector3(-10, CURB, 7.4)},
@@ -58,26 +59,26 @@ static func data() -> Dictionary:
 			{"kind": "street_tree", "pos": Vector3(18, CURB, 7.4)},
 			{"kind": "dumpster", "pos": Vector3(-3.2, CURB, -17.0), "rot": PI / 2},
 			{"kind": "barrier", "pos": Vector3(37.5, 0, -14.0), "rot": PI / 2},
-			{"kind": "shelf", "pos": Vector3(-9.5, 0.0, -16.6), "rot": 0.0},
-			{"kind": "shelf", "pos": Vector3(-9.5, 0.0, -13.4), "rot": PI},
-			{"kind": "fridge", "pos": Vector3(-6.0, 0.0, -17.3), "rot": 0.0},
-			{"kind": "counter", "pos": Vector3(-14.2, 0.0, -12.6), "rot": PI},
+			{"kind": "shelf", "pos": Vector3(-10.0, 0.05, -16.95), "rot": PI},
+			{"kind": "shelf", "pos": Vector3(-10.0, 0.05, -13.6), "rot": PI},
+			{"kind": "fridge", "pos": Vector3(-6.6, 0.05, -17.05), "rot": PI},
+			{"kind": "counter", "pos": Vector3(-14.2, 0.05, -13.2), "rot": -PI / 2},
 		],
 		"pickups": [
-			{"id": "pickup_soda_1", "item": "soda", "pos": Vector3(-10.2, 1.15, -16.5), "owner": "shop"},
-			{"id": "pickup_chips_1", "item": "chips", "pos": Vector3(-8.8, 1.15, -16.5), "owner": "shop"},
-			{"id": "pickup_medkit_1", "item": "medkit", "pos": Vector3(-9.5, 1.15, -13.5), "owner": "shop"},
-			{"id": "pickup_watch_1", "item": "watch", "pos": Vector3(-13.4, 1.12, -12.6), "owner": "shop"},
-			{"id": "pickup_cash_1", "item": "cash", "pos": Vector3(-15.0, 1.12, -12.6), "owner": "shop"},
-			{"id": "pickup_soda_2", "item": "soda", "pos": Vector3(-6.0, 1.15, -16.9), "owner": "shop"},
+			{"id": "pickup_soda_1", "item": "soda", "pos": Vector3(-10.6, 1.2, -16.6), "owner": "shop"},
+			{"id": "pickup_chips_1", "item": "chips", "pos": Vector3(-9.4, 1.2, -16.6), "owner": "shop"},
+			{"id": "pickup_medkit_1", "item": "medkit", "pos": Vector3(-10.0, 1.2, -13.2), "owner": "shop"},
+			{"id": "pickup_watch_1", "item": "watch", "pos": Vector3(-14.2, 1.12, -12.5), "owner": "shop"},
+			{"id": "pickup_cash_1", "item": "cash", "pos": Vector3(-14.2, 1.12, -13.9), "owner": "shop"},
+			{"id": "pickup_soda_2", "item": "soda", "pos": Vector3(-6.6, 1.2, -16.45), "owner": "shop"},
 		],
 		"npcs": [
 			{"id": "npc_shopkeeper", "name": "Marta", "role": "shopkeeper", "faction": "shop", "pos": counter, "armed": false,
 				"palette": {"skin": Color("c58c6a"), "shirt": Color("c2463a"), "pants": Color("2e3440"), "shoes": Color("1c1c1c"), "hair": Color("2a1d17")},
 				"routine": [
-					{"pos": counter, "wait_min": 6.0, "wait_max": 12.0, "face": Vector3(-14.2, 0, -9.0)},
-					{"pos": Vector3(-10.8, 0, -15.0), "wait_min": 2.0, "wait_max": 4.0, "face": Vector3(-10.8, 0, -17)},
-					{"pos": Vector3(-6.5, 0, -15.6), "wait_min": 1.5, "wait_max": 3.0, "face": Vector3(-6.0, 0, -17.3)},
+					{"pos": counter, "wait_min": 6.0, "wait_max": 12.0, "face": Vector3(-10.0, 0, -12.0)},
+					{"pos": Vector3(-10.0, 0.05, -15.6), "wait_min": 2.0, "wait_max": 4.0, "face": Vector3(-10.0, 0, -17.5)},
+					{"pos": Vector3(-6.6, 0.05, -15.8), "wait_min": 1.5, "wait_max": 3.0, "face": Vector3(-6.6, 0, -17.5)},
 				]},
 			{"id": "npc_guard", "name": "Officer Diaz", "role": "guard", "faction": "security", "pos": Vector3(6, CURB, 7.0), "armed": true,
 				"palette": {"skin": Color("8d5a3c"), "shirt": Color("2b3a55"), "pants": Color("1d2333"), "shoes": Color("111111"), "hair": Color("111111")},

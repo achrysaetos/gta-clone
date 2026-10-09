@@ -28,6 +28,8 @@ var sheets := {
 		{"asset": "corner_shop"},
 		{"asset": "corner_shop", "hide": ["Roof"], "label": "corner_shop Roof hidden"},
 		{"asset": "corner_shop", "hide": ["Roof"], "cols": true, "label": "corner_shop collision"},
+		{"asset": "corner_shop", "hide": ["Roof", "WallFront", "WallLeft"], "label": "shop: Roof + WallFront + WallLeft hidden"},
+		{"asset": "corner_shop", "hide": ["Roof", "WallBack", "WallRight"], "yaw": 45.0, "label": "shop (back view): Roof + WallBack + WallRight hidden"},
 		{"asset": "door"},
 		{"asset": "apartment_a"},
 		{"asset": "apartment_b"},
