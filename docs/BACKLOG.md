@@ -62,3 +62,16 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 ## Later
 
 Vehicle explosions, power and infrastructure (street lights already depend on intact lamp posts), factions with territory, reputation beyond standing, rumor propagation between NPC memories, simulation LOD and streaming.
+
+## Phase 4. Production pass (parallel tracks)
+
+Each track runs in its own worktree and writes its report to `docs/tracks/<track>.md`. Only the coordinator edits this file.
+
+| # | Track | Item | Status | Acceptance |
+| --- | --- | --- | --- | --- |
+| 4.1 | look | PBR materials from CC0 textures, sky and lighting grade, lit windows at night, rain, decals | doing | windowed shots at noon, dusk, night, rain; test_perf gates hold |
+| 4.2 | characters | Rigged, skinned CC0 characters with an animation state machine replacing the joint rig; absorbs 1.14 | doing | walk, run, sit, drive, aim, die shots; draw calls < 600 in test_perf |
+| 4.3 | vehicles | Police cars at 2+ stars (2.4), car fire and explosion (3.4 cars), damage visuals, lights, more car models | doing | a patrol car arrives and pursues; a wrecked car burns and ignites a bin |
+| 4.4 | world | More interiors (2.6), a second block with a park and alley, denser props | doing | each interior enterable with cutaway; population routes use the new places |
+| 4.5 | gameplay | NPC crime with multi-suspect Law (3.2), 2.10, 2.11, combat feel (VFX, hit reactions, a melee weapon) | doing | a broke resident shoplifts and the guard pursues them, not the player |
+| 4.6 | ui-audio | HUD redesign with minimap and wanted display, title and pause menus, settings, CC0 audio | doing | menus drive through input actions; audio test covers new cues |
