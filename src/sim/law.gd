@@ -14,6 +14,7 @@ const CRIMES := {
 	"murder": [3, 3.0],
 	"assault_officer": [3, 3.0],
 	"trespass": [1, 0.5],
+	"looting": [1, 1.0],
 }
 const SEARCH_TIME := 9.0
 const SEARCH_TIME_PER_STAR := 4.0

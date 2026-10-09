@@ -14,6 +14,7 @@ var _clock: Label
 var _prompt: Label
 var _ammo: Label
 var _toasts: VBoxContainer
+var _items: Label
 var _banner: Label
 var _wanted := 0
 var _flash := 0.0
@@ -69,6 +70,15 @@ func _ready() -> void:
 	_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ammo.add_theme_constant_override("outline_size", 8)
 	_ammo.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+
+	_items = _label(root, "", 18, INK)
+	_items.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_items.offset_left = 28
+	_items.offset_top = -64
+	_items.offset_right = 700
+	_items.offset_bottom = -28
+	_items.add_theme_constant_override("outline_size", 6)
+	_items.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 
 	_toasts = VBoxContainer.new()
 	_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
@@ -130,6 +140,19 @@ func toast(text: String) -> void:
 	tw.tween_callback(l.queue_free)
 
 
+func _inventory_text(p: Humanoid) -> String:
+	if p.inventory.is_empty():
+		return ""
+	var counts := {}
+	for id in p.inventory:
+		counts[id] = counts.get(id, 0) + 1
+	var parts := []
+	for id in counts:
+		parts.append(Items.display_name(id) + (" ×%d" % counts[id] if counts[id] > 1 else ""))
+	var usable := p.inventory.any(func(id): return Items.def(id).has("heal")) and p.hp < p.max_hp
+	return "   ".join(parts) + ("      [Q] use" if usable else "")
+
+
 func banner(text: String) -> void:
 	_banner.text = text
 
@@ -153,6 +176,7 @@ func _process(delta: float) -> void:
 		_ammo.text = "%d / %d" % [p.ammo, p.reserve]
 	else:
 		_ammo.text = ""
+	_items.text = _inventory_text(p)
 	var pc: PlayerController = p.get_node("Controller")
 	var lines := []
 	if pc.focus:

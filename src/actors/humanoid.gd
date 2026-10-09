@@ -56,6 +56,7 @@ func _ready() -> void:
 	# Curbs and slab edges (12 cm) must climb: a rounded capsule meets them at ~53 degrees.
 	floor_max_angle = deg_to_rad(60.0)
 	add_to_group("humanoid")
+	add_to_group("interactable")
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.3
@@ -133,6 +134,35 @@ func _on_footstep(strength: float) -> void:
 	var near_player := self == Game.player or (Game.player and global_position.distance_to(Game.player.global_position) < 14.0)
 	if near_player:
 		Sfx.play_at("step", global_position, lerpf(-22.0, -10.0, strength) + (2.0 if self == Game.player else 0.0))
+
+
+var interact_radius := 1.6
+
+
+func interact_position() -> Vector3:
+	return global_position
+
+
+## Bodies can be searched. Nothing else about a living person is interactable yet.
+func interact_options(actor: Humanoid) -> Array:
+	if not dead or actor == self or (money == 0 and inventory.is_empty()):
+		return []
+	return [{"action": "interact", "label": "Search " + display_name, "crime": true}]
+
+
+func interact(actor: Humanoid, action: String) -> void:
+	if interact_options(actor).is_empty() or action != "interact":
+		return
+	Game.world.law.commit(actor, "looting", global_position, faction)
+	actor.money += money
+	var found := "$%d" % money if money > 0 else ""
+	for id in inventory:
+		actor.add_item(id)
+		found += (", " if found != "" else "") + Items.display_name(id)
+	money = 0
+	inventory.clear()
+	Sfx.play_at("pickup", global_position)
+	Events.toast.emit("Found " + found)
 
 
 func forward() -> Vector3:
@@ -231,6 +261,24 @@ func die(killer: Node, announce := true) -> void:
 	died_signal.emit()
 	if announce:
 		Events.died.emit(self, killer)
+
+
+## Consumes the most useful carried item: the smallest heal that is not
+## wasted, else the biggest. Returns the item used, or "" if none helped.
+func use_best_item() -> String:
+	var missing := max_hp - hp
+	if missing < 1.0:
+		return ""
+	var heals := inventory.filter(func(id): return Items.def(id).get("heal", 0.0) > 0.0)
+	if heals.is_empty():
+		return ""
+	heals.sort_custom(func(a, b): return Items.def(a)["heal"] < Items.def(b)["heal"])
+	var enough := heals.filter(func(id): return Items.def(id)["heal"] >= missing)
+	var best: String = enough[0] if not enough.is_empty() else heals[-1]
+	inventory.erase(best)
+	heal(Items.def(best)["heal"])
+	Sfx.play_at("pickup", global_position, -4.0, 0.7)
+	return best
 
 
 func add_item(id: String) -> void:

@@ -39,11 +39,13 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 2.2 | 24 seeded residents plus authored NPCs | done | test_perf: p95 12.9 ms rendered with the crowd |
 | 2.3 | NPC drivers and a traffic lane graph | todo | cars follow lanes, stop for obstacles |
 | 2.4 | Police vehicle response at 2+ stars | todo | a patrol car arrives and pursues |
-| 2.5 | Inventory UI, looting bodies and containers | todo | loot test |
+| 2.5 | Inventory HUD, Q uses the right healing item, searching bodies (a witnessed crime) | done | test_inventory |
 | 2.6 | More enterable interiors | todo | |
 
 | 2.7 | Needs layer under schedules (hunger, money, fatigue bend the day; shopping spends cash that the shop keeps) | todo | a hungry resident detours to the shop; the shop's till grows |
 | 2.8 | Crosswalk use: strollers cross at crossings, not mid-block | todo | no stroll path crosses the road outside a crosswalk |
+
+| 2.9 | Investigate: an idle NPC with an empty routine turned ~90° within 3 frames during test_searching_a_body_is_looting (facing set by the test was lost) | todo | explain the rotation source; test that idle NPCs keep facing |
 
 ## Phase 3+. Emergent simulation
 

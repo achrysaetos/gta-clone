@@ -32,6 +32,10 @@ func _physics_process(_delta: float) -> void:
 		body.fire_at(body.aim_point)
 	if Input.is_action_just_pressed("reload"):
 		body.reload()
+	if Input.is_action_just_pressed("use_item"):
+		var used := body.use_best_item()
+		if used != "":
+			Events.toast.emit("Used " + Items.display_name(used))
 	focus = _find_focus()
 	for action in ["interact", "interact_alt"]:
 		if Input.is_action_just_pressed(action) and focus:
