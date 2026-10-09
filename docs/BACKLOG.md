@@ -47,6 +47,14 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 
 | 2.9 | Investigate: an idle NPC turned ~90° in 3 frames in a test | done | not a game bug: the test cleared the routine mid-walk, and the body acted on the previous frame's walk intent for one frame (0.63 m/s = one frame at 38 m/s²) and turned. Two earlier explanations (teleport velocity, separation shove) were wrong. The test now clears intent too |
 
-## Phase 3+. Emergent simulation
+## Phase 3. Emergent simulation
 
-Fire and spread, vehicle explosions, power and infrastructure (street lights already depend on intact lamp posts), factions with territory, reputation beyond standing, rumor propagation between NPC memories, simulation LOD and streaming.
+| # | Item | Status | Acceptance |
+| --- | --- | --- | --- |
+| 3.1 | Civilians hold personal opinions; grievances scale with severity, one incident counts once; idle neighbors pass stories on at half strength | done | test_rumors, test_one_kill_is_one_grievance |
+| 3.2 | NPC crime: a starving resident with no money shoplifts (needs Law to track suspects other than the player) | todo | hungry broke resident steals; shopkeeper reports; guard pursues that resident, not the player |
+| 3.3 | Fire: flammable props, spread, burning cars, NPCs flee fire, guards call it in | todo | a fire started at a bin spreads to neighbors and burns out; persisted |
+
+## Later
+
+Vehicle explosions, power and infrastructure (street lights already depend on intact lamp posts), factions with territory, reputation beyond standing, rumor propagation between NPC memories, simulation LOD and streaming.

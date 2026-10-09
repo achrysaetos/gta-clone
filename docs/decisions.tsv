@@ -43,3 +43,5 @@ ts	phase	decision	why	evidence	result
 2026-10-09T20:33Z	bugfix	navmesh agent radius 0.25 < body 0.3 let paths graze corners; 0.15 m cells allow radius 0.3 with the 1.2 m door open	Ana pinned on the shop's back corner after props joined the navmesh	boot 84 -> 170 ms, gate 250	fixed
 2026-10-09T20:33Z	harness	teardown disconnects lambdas tests connected to Events	'Lambda capture freed' errors leaked between tests	tests/harness.gd	fixed
 2026-10-09T20:33Z	config	editor rewrote project.godot dropping the default nav cell size; set it explicitly	51 nav cell mismatch warnings per run	project.godot	warnings gone
+2026-10-09T20:39Z	emergence	civilians judge personally and learn by seeing or hearing; grievance = role hit x crime severity, worst-of-incident; rumors carry half per retelling	faction-wide civilian standing made the whole town instantly omniscient; spreading knowledge is the emergent version	test_rumors; spreading test fails with chat disabled	done
+2026-10-09T20:39Z	harness	runner now fails the run when a test file does not parse	test_rumors.gd had a parse error and the suite still exited 0 with 42 passed	tests/run.gd	fixed

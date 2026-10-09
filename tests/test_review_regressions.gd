@@ -108,7 +108,9 @@ func test_one_kill_is_one_grievance(h: GameHarness) -> void:
 	victim.take_damage(500.0, h.player, victim.global_position + Vector3.UP, dir)
 	await h.step(2)
 	h.check(witnesses.size() >= 1, "the kill was witnessed")
-	h.check_eq(h.world.factions.get_standing("civilian", "player"), -30.0 * witnesses.size(), "one kill costs one standing hit per witness (%d witnesses)" % witnesses.size())
+	h.check(witness in witnesses, "the bystander saw it")
+	h.check_eq(witness.get_node("Brain").opinions.get("player", 0.0), -90.0, "the bystander holds one kill as one murder (3 x 30), not a sum")
+	h.check_eq(victim.get_node("Brain").opinions.get("player", 0.0), -60.0, "the victim only saw the assault before dying")
 
 
 func test_npc_door_does_not_close_on_a_player_in_the_doorway(h: GameHarness) -> void:

@@ -28,6 +28,12 @@ func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	for file in _test_files():
 		var script: GDScript = load("res://tests/" + file)
+		if script == null or not script.can_instantiate():
+			# A file that does not parse must fail the run, not vanish from it.
+			failed += 1
+			results.append({"test": file, "ok": false, "failures": ["test file failed to load or parse"], "notes": []})
+			print("FAIL  %s  (does not load)" % file)
+			continue
 		for m in script.get_script_method_list():
 			var name_: String = m["name"]
 			if not name_.begins_with("test_") or (filter != "" and not (file + ":" + name_).contains(filter)):

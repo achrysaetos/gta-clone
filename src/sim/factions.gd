@@ -5,6 +5,9 @@ extends Node
 ## service, locks its doors and treats the actor as a threat.
 
 const HOSTILE := -40.0
+## Members of these factions judge people personally (NpcBrain.opinions) and
+## learn about crimes only by seeing them or hearing about them.
+const INDIVIDUAL := ["civilian"]
 
 var persist_id := "factions"
 ## faction -> {actor_id: standing}

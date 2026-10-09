@@ -16,6 +16,10 @@ const HUNGER_PER_HOUR := 4.0
 const HUNGRY := 65.0
 const WAGE := 35
 const FOOD := ["chips", "soda"]
+const CHAT_RANGE := 2.5
+const CHAT_COOLDOWN := 8.0
+## How much of a grievance survives each retelling.
+const RUMOR_DECAY := 0.5
 const VIOLENT := ["discharge", "assault", "murder", "assault_officer"]
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
@@ -39,6 +43,7 @@ const LINES := {
 	"lost": ["Lost him.", "Where'd he go?"],
 	"trespass": ["Get out of my store!", "You're not welcome here!"],
 	"refuse": ["I'm not serving you."],
+	"gossip": ["Did you hear what happened?", "You won't believe what I saw.", "Watch out for that one."],
 }
 
 var body: Humanoid
@@ -51,6 +56,8 @@ var crossings: Array = []
 var stroll_points: Array = []
 var state := State.ROUTINE
 var memory: Array = []
+## Personal regard for actors (by id), used by individual-minded factions.
+var opinions := {}
 
 var _cfg: Dictionary
 var _agent: NavigationAgent3D
@@ -168,11 +175,11 @@ func _on_crime(crime: Dictionary) -> void:
 	var actor: Node3D = crime["actor"]
 	if not can_see_actor(actor) and not can_see(crime["position"] + Vector3.UP * 0.5):
 		return
-	remember("saw_" + crime["type"], crime["actor_id"], crime["position"])
+	remember("saw_" + crime["type"], crime["actor_id"], crime["position"], crime["severity"])
 	Events.crime_witnessed.emit(body, crime)
 	var against_us: bool = crime["victim_faction"] == body.faction and body.faction != ""
-	if (against_us or crime["type"] in VIOLENT) and _new_grievance(crime):
-		Game.world.factions.adjust(body.faction, crime["actor_id"], -_cfg["standing_hit"])
+	if against_us or crime["type"] in VIOLENT:
+		_hold_against(crime["actor_id"], _grievance(crime))
 	_threat = actor
 	_threat_pos = actor.global_position
 	if role == "guard":
@@ -190,12 +197,16 @@ func _on_crime(crime: Dictionary) -> void:
 		_enter(State.REPORT)
 
 
-## One incident (a shot that wounds and kills) raises several crimes within
-## moments; a witness holds it against the actor once.
-func _new_grievance(crime: Dictionary) -> bool:
-	var last: float = _grievances.get(crime["actor_id"], -INF)
-	_grievances[crime["actor_id"]] = crime["time"]
-	return crime["time"] - last > GRIEVANCE_WINDOW
+## How much more to hold against the actor for this crime. One incident (a
+## shot that wounds and then kills) raises several crimes within moments; the
+## witness holds the worst of them, not their sum.
+func _grievance(crime: Dictionary) -> float:
+	var amount: float = _cfg["standing_hit"] * crime["severity"]
+	var g: Dictionary = _grievances.get(crime["actor_id"], {"time": -INF, "held": 0.0})
+	var held_before: float = g["held"] if crime["time"] - g["time"] <= GRIEVANCE_WINDOW else 0.0
+	var held := maxf(held_before, amount)
+	_grievances[crime["actor_id"]] = {"time": crime["time"], "held": held}
+	return held - held_before
 
 
 func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
@@ -224,7 +235,9 @@ func _perceive() -> void:
 				_enter(State.PURSUE)
 				_say("pursue")
 		return
-	var hostile: bool = Game.world.factions.is_hostile(body.faction, player.persist_id)
+	if role in ["resident", "pedestrian"] and state == State.ROUTINE:
+		_maybe_chat()
+	var hostile := hostile_to(player.persist_id)
 	if hostile and role == "shopkeeper" and not _in_home(player):
 		for door in get_tree().get_nodes_in_group("door"):
 			if door.owner_faction == body.faction:
@@ -257,8 +270,62 @@ func engaged() -> bool:
 	return state in [State.PURSUE, State.RESPOND, State.SEARCH]
 
 
-func remember(kind: String, subject: String, at: Vector3) -> void:
-	memory.append({"kind": kind, "subject": subject, "pos": SaveSystem.arr(at), "time": snappedf(Game.sim_time, 0.1)})
+## Organizations hold grudges collectively; individuals hold their own.
+func _hold_against(actor_id: String, amount: float) -> void:
+	if body.faction in Factions.INDIVIDUAL:
+		opinions[actor_id] = clampf(opinions.get(actor_id, 0.0) - amount, -100.0, 100.0)
+	else:
+		Game.world.factions.adjust(body.faction, actor_id, -amount)
+
+
+func hostile_to(actor_id: String) -> bool:
+	return opinions.get(actor_id, 0.0) <= Factions.HOSTILE or Game.world.factions.is_hostile(body.faction, actor_id)
+
+
+var _chat_cooldown := 0.0
+
+
+## Idle neighbors pass on what they know about people: each retelling carries
+## half the grievance, so a crime's reputation spreads and fades with distance.
+func _maybe_chat() -> void:
+	_chat_cooldown -= PERCEIVE_INTERVAL
+	if _chat_cooldown > 0.0 or memory.is_empty():
+		return
+	for other in get_tree().get_nodes_in_group("npc"):
+		if other == body or other.dead or other.inside or other.faction != body.faction:
+			continue
+		if other.global_position.distance_to(body.global_position) > CHAT_RANGE:
+			continue
+		var them: NpcBrain = other.get_node("Brain")
+		if them.state != State.ROUTINE:
+			continue
+		var told := false
+		for m in memory:
+			if them.hear(m, self):
+				told = true
+		_chat_cooldown = CHAT_COOLDOWN
+		if told:
+			_say("gossip")
+		return
+
+
+## Learns of an incident from someone else. Returns false if already known.
+func hear(m: Dictionary, teller: NpcBrain) -> bool:
+	var base: String = m["kind"].trim_prefix("saw_").trim_prefix("heard_")
+	if memory.any(func(x): return x["subject"] == m["subject"] and x["kind"].ends_with(base)):
+		return false
+	var strength: float = m.get("strength", 1.0) * RUMOR_DECAY
+	if strength < 0.2:
+		return false
+	memory.append({"kind": "heard_" + base, "subject": m["subject"], "pos": m["pos"], "time": snappedf(Game.sim_time, 0.1),
+		"strength": strength, "severity": m.get("severity", 1.0), "from": teller.body.persist_id})
+	if base in VIOLENT or base in ["theft", "looting"]:
+		_hold_against(m["subject"], _cfg["standing_hit"] * m.get("severity", 1.0) * strength)
+	return true
+
+
+func remember(kind: String, subject: String, at: Vector3, severity := 1.0) -> void:
+	memory.append({"kind": kind, "subject": subject, "pos": SaveSystem.arr(at), "time": snappedf(Game.sim_time, 0.1), "severity": severity})
 	if memory.size() > 32:
 		memory.pop_front()
 
@@ -624,11 +691,12 @@ func _say(kind: String) -> void:
 
 
 func save_state() -> Dictionary:
-	return {"state": state, "memory": memory.duplicate(true), "inside_place": _inside_place, "routine_i": _routine_i}
+	return {"state": state, "memory": memory.duplicate(true), "opinions": opinions.duplicate(), "inside_place": _inside_place, "routine_i": _routine_i}
 
 
 func load_state(d: Dictionary) -> void:
 	memory = d["memory"].duplicate(true)
+	opinions = d.get("opinions", {}).duplicate()
 	_inside_place = d.get("inside_place", "")
 	_routine_i = int(d["routine_i"]) % maxi(routine.size(), 1)
 	var s := int(d["state"])
