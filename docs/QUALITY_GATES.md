@@ -16,6 +16,7 @@ Gameplay gates, enforced by tests:
 
 - Responsiveness: on-foot run reaches ~3.9 m in the first second of input; the car reaches > 11 m/s in 2 s, brakes at >= 8 m/s², and does not roll at full lock (peak tilt < 0.25 rad).
 - Interaction: the milestone chain test (steal -> witness -> report -> pursuit -> escape -> save/load) passes headless and windowed.
+- Fairness: at 2+ stars the guard's first hit lands >= 0.8 s after it acquires the player, and one burst cannot kill a full-health player; a player who answers the first hit downs the guard (test_firefight).
 - Persistence: save -> load -> save is identical for every entity field except continuous transforms.
 - Readability: the player is never hidden by roofs, walls facing the camera, or backdrop buildings (test_showcase).
 

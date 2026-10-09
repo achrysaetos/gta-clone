@@ -10,7 +10,7 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 0.2 | Headless gameplay harness with input simulation | done | tools/test.sh green |
 | 0.3 | Blender -> GLB pipeline with validation and contact sheets | done | pipeline.sh, 31/31, byte-identical |
 | 0.4 | Windowed screenshot capture for visual review | done | --shots writes PNGs |
-| 0.5 | Session recovery proven by a fresh agent resuming from repo state | todo | a context-free agent lands a backlog item green |
+| 0.5 | Session recovery proven by a fresh agent resuming from repo state | done | context-free agent landed 1.8 green (commit d8ed765) |
 
 ## Phase 1. First deliverable (micro-neighborhood)
 
@@ -23,10 +23,11 @@ Status: `done`, `doing`, `todo`. Priority order within each phase. Each item nam
 | 1.5 | Theft -> witness -> report -> pursuit -> escape -> persistence | done | test_chain |
 | 1.6 | Combat: hitscan pistol, damage, props break, 2-star response | done | test_combat_feedback |
 | 1.7 | Save/load (F5/F9) | done | test_persistence |
-| 1.8 | Guard firefight fairness: guard shoots at 2+ stars, player can be WASTED and respawns; player can down the guard | todo | new test: both outcomes reachable, respawn restores control |
-| 1.9 | Use corner_shop.glb and door.glb art instead of code boxes for the shop | todo | showcase shots, test_chain still green |
+| 1.8 | Guard firefight fairness: guard shoots at 2+ stars, player can be WASTED and respawns; player can down the guard | done | new test: both outcomes reachable, respawn restores control |
+| 1.9 | Use corner_shop.glb and door.glb art instead of code boxes for the shop | done | commit 89be5e7, test_chain green |
 | 1.10 | Footsteps, ambient city bed, wanted stingers | done | test_audio |
 | 1.11 | Draw-call reduction: vertex-color palette for buildings and props in the Blender pipeline (surfaces = materials today, 8-12 per building) | todo, deferred | draw calls < 400 in test_perf; do after measuring 40 NPCs (2.2) |
+| 1.12 | Occluder hiding also reveals NPCs engaged with the player (the guard is hidden behind the south office block during firefights) | todo | test_showcase asserts a pursuing guard is visible; firefight shots show him |
 
 ## Phase 2. Living neighborhood
 

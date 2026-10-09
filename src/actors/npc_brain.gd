@@ -15,10 +15,14 @@ const VIOLENT := ["discharge", "assault", "murder", "assault_officer"]
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
 ## reports_on_own_faction: any crime against its own faction is reported.
+## Armed roles: reaction is the delay from acquiring a target to the first shot;
+## burst shots then a burst_rest pause. Two shots per burst cannot kill a
+## full-health player, so a player who is hit always has time to answer.
 const ROLES := {
 	"shopkeeper": {"reports": ["theft", "vandalism", "trespass"] + VIOLENT, "flees": VIOLENT, "cower": true, "report_time": 2.5, "standing_hit": 60.0},
 	"pedestrian": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
-	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0},
+	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0,
+		"reaction": 0.9, "burst": 2, "burst_rest": 1.0},
 }
 
 const LINES := {
@@ -47,6 +51,8 @@ var _threat: Node = null
 var _threat_pos := Vector3.ZERO
 var _pending_crime := {}
 var _arrest_t := 0.0
+var _fire_wait := 0.0
+var _burst_left := 0
 var _trespass_t := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -312,11 +318,19 @@ func _tick_pursue(delta: float) -> void:
 			_enter(State.SEARCH)
 		return
 	if lethal and body.armed and d < 18.0:
+		if not body.aiming:
+			_fire_wait = _cfg["reaction"]
+			_burst_left = _cfg["burst"]
 		body.aim_point = target_pos + Vector3.UP * 1.0
 		body.aiming = true
 		body.move_dir = Vector3.ZERO if d < 9.0 else (target_pos - body.global_position).normalized() * 0.6
-		if _state_time > 0.6:
+		_fire_wait -= delta
+		if _fire_wait <= 0.0 and body.can_fire():
 			body.fire_at(body.aim_point)
+			_burst_left -= 1
+			if _burst_left <= 0:
+				_burst_left = _cfg["burst"]
+				_fire_wait = _cfg["burst_rest"]
 		return
 	body.aiming = false
 	if d > ARREST_RANGE or suspect.vehicle:

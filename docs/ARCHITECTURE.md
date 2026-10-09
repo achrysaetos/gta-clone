@@ -17,7 +17,7 @@ World       scenes/main.tscn -> src/world/world.gd
 Pickup.interact(steal) -> Law.commit("theft")        -> Events.crime_committed
 NpcBrain._on_crime: can it see the actor? -> remember, Factions.adjust, REPORT state
 REPORT finishes -> Events.crime_reported -> Law: wanted = max(stars), dispatch security
-guard NpcBrain RESPOND/PURSUE; sees suspect -> Law.suspect_seen; arrest at 1 star, shoots at 2+
+guard NpcBrain RESPOND/PURSUE; sees suspect -> Law.suspect_seen; arrest at 1 star, shoots at 2+ (reaction delay, then bursts; ROLES row)
 suspect unseen for 9 s + 4 s/star -> wanted 0, guards stand down
 Car bumper hits Destructible -> smash -> Events.prop_broken (+ vandalism if owned) and noise
 Factions hostile -> shop door locks, vendor refuses, shopkeeper calls trespass, pedestrians flee
