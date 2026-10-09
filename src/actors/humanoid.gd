@@ -49,7 +49,6 @@ var inside := false
 var rig: HumanoidRig
 var _cooldown := 0.0
 var _reloading := 0.0
-var _prev_vel := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -84,11 +83,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if vehicle:
 		global_transform = vehicle.seat_transform()
-		rig.animate(delta, 0.0, Vector2.ZERO, false, false, true)
+		rig.animate(delta, 0.0, false, false, "driving")
 		return
 	if sitting:
 		velocity = Vector3.ZERO
-		rig.animate(delta, 0.0, Vector2.ZERO, false, false, true)
+		rig.animate(delta, 0.0, false, false, "seated")
 		return
 	if dead:
 		move_dir = Vector3.ZERO
@@ -113,10 +112,8 @@ func _physics_process(delta: float) -> void:
 	if face.length() > 0.01:
 		var want := atan2(-face.x, -face.z)
 		rotation.y = lerp_angle(rotation.y, want, clampf(TURN_RATE * delta, 0, 1))
-	var acc_world := (hv - _prev_vel) / maxf(delta, 0.001)
-	_prev_vel = hv
-	var local := global_basis.inverse() * acc_world
-	rig.animate(delta, hv.length(), Vector2(local.x, -local.z), aiming, armed and not dead, sitting)
+	var moved := get_real_velocity()
+	rig.animate(delta, Vector2(moved.x, moved.z).length(), aiming, armed and not dead)
 
 
 func _separation() -> Vector3:
@@ -301,7 +298,6 @@ func set_inside(v: bool) -> void:
 
 func enter_vehicle(car: Node) -> void:
 	vehicle = car
-	rig.visible = false
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector3.ZERO
@@ -311,7 +307,6 @@ func enter_vehicle(car: Node) -> void:
 func exit_vehicle() -> void:
 	var car := vehicle
 	vehicle = null
-	rig.visible = true
 	car.set_driver(null)
 	global_transform = Transform3D(Basis(Vector3.UP, car.global_rotation.y), car.exit_position())
 	collision_layer = Layers.ACTOR
