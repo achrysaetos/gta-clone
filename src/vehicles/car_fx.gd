@@ -1,5 +1,5 @@
 class_name CarFx
-## Vehicle effects built from code: flames, the explosion and the scorch mark.
+## Vehicle effects built from code: the explosion and the scorch mark. Flames are Fx.fire.
 
 static var _scorch_tex: GradientTexture2D
 
@@ -26,57 +26,6 @@ static func _fire_ramp() -> Gradient:
 	g.add_point(0.35, Color(0.85, 0.25, 0.04, 0.55))
 	g.set_color(2, Color(0.3, 0.05, 0.01, 0.0))
 	return g
-
-
-static func flames(scale: float) -> Node3D:
-	var root := Node3D.new()
-	var f := CPUParticles3D.new()
-	f.amount = int(70 * scale)
-	f.lifetime = 0.9
-	f.direction = Vector3.UP
-	f.spread = 18.0
-	f.initial_velocity_min = 1.2
-	f.initial_velocity_max = 2.8
-	f.gravity = Vector3(0, 1.8, 0)
-	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	f.emission_box_extents = Vector3(0.6, 0.1, 0.5) * scale
-	f.scale_amount_min = 1.2 * scale
-	f.scale_amount_max = 2.6 * scale
-	f.color_ramp = _fire_ramp()
-	f.mesh = _additive(f.color_ramp, 0.13)
-	root.add_child(f)
-	var smoke := CPUParticles3D.new()
-	smoke.amount = int(28 * scale)
-	smoke.lifetime = 3.5
-	smoke.direction = Vector3.UP
-	smoke.spread = 10.0
-	smoke.initial_velocity_min = 1.4
-	smoke.initial_velocity_max = 2.4
-	smoke.gravity = Vector3(0.4, 0.5, 0)
-	smoke.scale_amount_min = 2.0 * scale
-	smoke.scale_amount_max = 4.0 * scale
-	var sm := SphereMesh.new()
-	sm.radius = 0.25
-	sm.height = 0.5
-	sm.radial_segments = 8
-	sm.rings = 4
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.12, 0.11, 0.1, 0.4)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.material = smat
-	smoke.mesh = sm
-	smoke.position.y = 1.0
-	root.add_child(smoke)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.5, 0.18)
-	light.light_energy = 3.0
-	light.omni_range = 9.0 * scale
-	light.position.y = 1.2
-	root.add_child(light)
-	var tw := light.create_tween().set_loops()
-	tw.tween_property(light, "light_energy", 2.0, 0.12)
-	tw.tween_property(light, "light_energy", 3.4, 0.16)
-	return root
 
 
 static func explosion(at: Vector3) -> void:

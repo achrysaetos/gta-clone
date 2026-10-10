@@ -17,6 +17,14 @@ func _boot(h: GameHarness) -> void:
 	h.world.level = "nyc"
 	await h.world.rebuild(h.world.world_seed)
 	await h.step(30)
+	# The map merges new nav regions on a worker thread, which takes wall time,
+	# not frames: headless frames can outrun it and leave paths empty.
+	var map := h.world.get_world_3d().navigation_map
+	var tiles := h.world.find_children("*", "NavigationRegion3D", true, false).map(func(r): return r.get_rid())
+	for i in 600:
+		if NavigationServer3D.map_get_closest_point_owner(map, h.player.global_position) in tiles:
+			break
+		await h.step(1)
 	h.world.hud._help_t = 0.0
 	h.note("nyc build %d ms" % (Time.get_ticks_msec() - t0))
 

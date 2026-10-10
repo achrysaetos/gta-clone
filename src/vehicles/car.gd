@@ -26,6 +26,10 @@ const HEAVY_SMOKE_HEALTH := 30.0
 ## A hit with this speed change knocks off the bumper on that end.
 const BUMPER_DV := 10.0
 const BURNT := Color(0.07, 0.06, 0.055)
+## Body lean from weight transfer: radians per m/s^2 of acceleration (pitch
+## from braking and throttle, roll from cornering), capped, and how fast the
+## springs settle (1/s).
+const LEAN := {"pitch": 0.0045, "roll": 0.006, "max": 0.06, "rate": 7.0}
 
 @export var persist_id := ""
 @export var model := "sedan"
@@ -63,6 +67,8 @@ var _siren_mats: Array[StandardMaterial3D] = []
 var _siren_audio: AudioStreamPlayer3D
 var _look := []
 var _last_attacker: Node = null
+## Rear wheel -> ground point where its current skid mark started.
+var _mark_from := {}
 
 
 func _ready() -> void:
@@ -333,8 +339,35 @@ func _physics_process(delta: float) -> void:
 			_skid.play()
 		else:
 			_skid.stop()
+	_mark(sliding)
+	_lean(delta)
 	_prev_velocity = linear_velocity
 	_update_look()
+
+
+func _lean(delta: float) -> void:
+	var accel := (linear_velocity - _prev_velocity) / delta
+	var cap: float = LEAN["max"]
+	var want := Vector3(
+		clampf(-global_basis.z.dot(accel) * LEAN["pitch"], -cap, cap), 0.0,
+		clampf(global_basis.x.dot(accel) * LEAN["roll"], -cap, cap))
+	if disabled():
+		want = Vector3.ZERO
+	_visual.rotation = _visual.rotation.lerp(want, 1.0 - exp(-delta * LEAN["rate"]))
+
+
+func _mark(sliding: bool) -> void:
+	for key in ["rl", "rr"]:
+		var w: VehicleWheel3D = wheels[key]
+		if not sliding or not w.is_in_contact() or Game.world == null:
+			_mark_from.erase(key)
+			continue
+		var at := w.global_position + Vector3.DOWN * (WHEEL_RADIUS - 0.02)
+		if not _mark_from.has(key):
+			_mark_from[key] = at
+		elif at.distance_to(_mark_from[key]) >= SkidMarks.STEP:
+			SkidMarks.of(Game.world).lay(_mark_from[key], at)
+			_mark_from[key] = at
 
 
 ## Material and particle setters dirty GPU state even when the value is

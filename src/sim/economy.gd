@@ -11,6 +11,7 @@ const HOURS := {"diner": {"open": 7.0, "close": 22.0, "door": "door_diner"}}
 var persist_id := "economy"
 var accounts := {"shop": 80, "diner": 60, "fence": 400}
 var career: Career
+var life: Life
 
 
 func _ready() -> void:
@@ -18,6 +19,9 @@ func _ready() -> void:
 	career = Career.new()
 	career.name = "Career"
 	add_child(career)
+	life = Life.new()
+	life.name = "Life"
+	add_child(life)
 
 
 func balance(owner_id: String) -> int:
