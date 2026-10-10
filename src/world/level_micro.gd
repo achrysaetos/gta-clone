@@ -143,6 +143,8 @@ static func data() -> Dictionary:
 			{"kind": "bed", "pos": Vector3(-44.3, 0.1, -19.5), "rot": 0.0},
 			{"kind": "stash", "pos": Vector3(-38.85, 0.1, -17.4), "rot": PI / 2},
 			{"kind": "chair", "pos": Vector3(-16.9, 0.1, -12.5), "rot": 0.0},
+			# dailylife: a cash machine on the Arbor Court forecourt
+			{"kind": "atm", "pos": Vector3(-36.0, 0, -12.65), "rot": PI},
 		],
 		"decor": [
 			{"kind": "street_tree", "pos": Vector3(-10, CURB, 7.4)},

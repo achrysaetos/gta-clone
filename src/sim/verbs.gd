@@ -37,6 +37,8 @@ const ROWS := [
 		"crime": "trespass", "duration": 2.5, "noise": 3.0, "effect": "_unlock"},
 	{"id": "wear", "key": "", "label": "Wear {held}", "target": {"self": true}, "held": {"wear": true}, "duration": 1.0, "effect": "_wear"},
 	{"id": "sleep", "key": "interact", "label": "Sleep until morning", "target": {"sleepable": true}, "require": {"rented": "not your bed"}, "effect": "_sleep"},
+	{"id": "withdraw", "key": "interact", "label": "Withdraw ${atm_note} (bank ${bank})", "target": {"atm": true}, "require": {"bank_funds": "bank account empty"}, "duration": 0.6, "effect": "_withdraw"},
+	{"id": "deposit", "key": "interact_alt", "label": "Deposit ${cash} cash", "target": {"atm": true}, "require": {"cash_on_hand": "no cash on you"}, "duration": 0.6, "effect": "_deposit"},
 	{"id": "ride_up", "key": "interact", "label": "Ride {name} up to floor {up_to}", "target": {"elevator": true, "can_up": true}, "effect": "_ride_up"},
 	{"id": "ride_down", "key": "interact_alt", "label": "Ride {name} down to {down_to}", "target": {"elevator": true, "can_down": true}, "effect": "_ride_down"},
 ]
@@ -344,3 +346,17 @@ static func _ride_up(actor: Humanoid, lift: Elevator, _held: Variant) -> void:
 
 static func _ride_down(actor: Humanoid, lift: Elevator, _held: Variant) -> void:
 	lift.ride(actor, -1)
+
+
+static func _withdraw(actor: Humanoid, atm: Destructible, _held: Variant) -> void:
+	var got: int = Game.world.economy.withdraw(actor)
+	Sfx.play("cash", atm.global_position)
+	if actor == Game.player:
+		Events.toast.emit("Withdrew $%d" % got)
+
+
+static func _deposit(actor: Humanoid, atm: Destructible, _held: Variant) -> void:
+	var put: int = Game.world.economy.deposit_cash(actor)
+	Sfx.play("cash", atm.global_position)
+	if actor == Game.player:
+		Events.toast.emit("Deposited $%d" % put)

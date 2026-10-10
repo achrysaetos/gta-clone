@@ -27,6 +27,8 @@ const HELP := [
 	["Toggle rain", ["toggle_weather"]],
 	["Pause", ["pause"]],
 	["Show this card", ["help"]],
+	["Phone", ["phone"]],
+	["Phone: act", ["phone_select"]],
 ]
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_WHEEL_UP: "Wheel", MOUSE_BUTTON_WHEEL_DOWN: "Wheel"}
 ## The card shows once per launch as a tip; it fades this long after the
@@ -45,7 +47,9 @@ var minimap: Minimap
 var stars: WantedStars
 var pause: Node
 var journal: Journal
+var phone: PhoneUi
 var _money: Label
+var _bank: Label
 var _money_delta: Label
 var _money_shown := 0.0
 var _money_seen := -1
@@ -110,6 +114,9 @@ func _ready() -> void:
 	_money = UiTheme.label("$0", 46, UiTheme.ACCENT)
 	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_right.add_child(_money)
+	_bank = UiTheme.label("", 20, UiTheme.DIM, false, 6)
+	_bank.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top_right.add_child(_bank)
 	_money_delta = UiTheme.label("", 26, UiTheme.INK, true, 6)
 	_money_delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_money_delta.modulate.a = 0.0
@@ -194,6 +201,8 @@ func _ready() -> void:
 	add_child(pause)
 	journal = Journal.new()
 	add_child(journal)
+	phone = PhoneUi.new()
+	add_child(phone)
 
 	Events.toast.connect(notify)
 	Events.wanted_changed.connect(_on_wanted_changed)
@@ -359,6 +368,8 @@ func _process(delta: float) -> void:
 	if p == null:
 		return
 	_update_money(p.money, delta)
+	var unread: int = Game.world.economy.phone.unread()
+	_bank.text = "BANK $%d%s" % [Game.world.economy.balance(Economy.bank_of(p)), ("   %d new text%s (Tab)" % [unread, "" if unread == 1 else "s"]) if unread > 0 else ""]
 	_update_health(p.hp / p.max_hp, delta)
 	stars.set_level(Game.world.law.wanted)
 	var h: float = Game.world.hour()

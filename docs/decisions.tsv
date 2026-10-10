@@ -223,3 +223,11 @@ ts	phase	decision	why	evidence	result
 2026-10-10T08:11Z	life	storyteller errands only for free residents near the event (30 m, not at a meal, away from fire)	week test showed errands stuck at the locked diner, behind fires, or 70 m away	test_a_quiet_week_tells_stories 7 distinct, all done	done
 2026-10-10T08:11Z	life	storyteller sleeps under tests/run.gd	random events would break scripted suites	full suite 210 pass with it	done
 2026-10-10T08:11Z	life	goals-2: tills never for_sale	E paid out the till legally	test fails before fix (player +60, till 0), passes after	done
+2026-10-10T08:53Z	dailylife	start: worktree at f54a4df, baseline 163 pass, test_perf driving gate red at load 7	pass 5 track dailylife	dailylife_base.log	start
+2026-10-10T08:53Z	dailylife	scope cut per coordinator (world interpreter coming): drop hand-coded careers, cooking, shower, needs; keep bank, ATM, phone shell, property	activities will come from the generic effect language	coordinator message	careers.gd, work.gd, household.gd deleted before any commit
+2026-10-10T08:53Z	dailylife	bank is an Economy account bank:<persist id>, not a node	the ledger already saves; mugging and respawn only touch Humanoid.money so the bank is safe by construction	test_mugging_takes_cash_not_the_bank, test_death_costs_cash_not_the_bank	done
+2026-10-10T08:53Z	dailylife	phone posts through Events.phone_message	any system can text the player without a reference to Phone	test_phone_apps_through_input	done
+2026-10-10T08:53Z	dailylife	phone input: W/S/A/D + Enter while open, player held still with Humanoid.busy	PlayerController is outside scope; busy already blocks movement	mutation: removing busy fails the stand-still check	done
+2026-10-10T08:53Z	dailylife	property payout once per day by day index	idempotent across frames, clock jumps and loads	mutation >= for > fails 3 tests	done
+2026-10-10T09:40Z	dailylife	ATM moved from the shop front to the Arbor Court forecourt	shop-front ATM blocked the window (test_verbs) and shop footsteps (test_audio)	both pass after the move	done
+2026-10-10T09:40Z	dailylife	test_chain escape-damage check fails on the untouched base too at load ~7	stashed all changes and reran: same failure	props broken during escape: []	not this track
