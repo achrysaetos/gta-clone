@@ -5,7 +5,47 @@ extends SceneTree
 ## writes tests/results/latest.json and exits nonzero on any failure.
 
 
+## Collects every engine and script error. A runtime error aborts the test
+## function and the awaiting runner resumes as if it returned, so without this
+## a test that crashed halfway would report PASS.
+class ErrorTrap extends Logger:
+	var _mutex := Mutex.new()
+	var _errors: Array[String] = []
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			return
+		var where := "%s:%d (%s)" % [file, line, function]
+		for bt in script_backtraces:
+			if bt.get_frame_count() > 0:
+				where = "%s:%d (%s)" % [bt.get_frame_file(0), bt.get_frame_line(0), bt.get_frame_function(0)]
+				break
+		var kind := "SCRIPT ERROR" if error_type == ERROR_TYPE_SCRIPT else "ERROR"
+		var msg := "%s: %s at %s" % [kind, rationale if rationale != "" else code, where]
+		_mutex.lock()
+		_errors.append(msg)
+		_mutex.unlock()
+
+	## Returns the errors since the last call, repeats folded into a count.
+	func take() -> Array[String]:
+		_mutex.lock()
+		var errs := _errors
+		_errors = []
+		_mutex.unlock()
+		var counts := {}
+		for e in errs:
+			counts[e] = counts.get(e, 0) + 1
+		var out: Array[String] = []
+		for e in counts:
+			out.append(e if counts[e] == 1 else "%s (x%d)" % [e, counts[e]])
+		return out
+
+
+var _trap := ErrorTrap.new()
+
+
 func _initialize() -> void:
+	OS.add_logger(_trap)
 	_run.call_deferred()
 
 
@@ -47,6 +87,7 @@ func _run() -> void:
 			var frame_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 			var mem_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 			await h.teardown()
+			h.failures.append_array(h.unexpected(_trap.take()))
 			var ok: bool = h.failures.is_empty()
 			failed += 0 if ok else 1
 			var r := {"test": file + ":" + name_, "ok": ok, "failures": h.failures, "notes": h.notes,

@@ -11,6 +11,7 @@ var shots_dir := ""
 var _held := {}
 var _trace: Array[String] = []
 var _saves: Array[int] = []
+var _expected_errors: Array[String] = []
 
 
 func _init(p_tree: SceneTree) -> void:
@@ -173,6 +174,27 @@ func check(cond: bool, msg: String) -> bool:
 
 func check_eq(actual: Variant, expected: Variant, msg: String) -> bool:
 	return check(actual == expected, "%s: expected %s, got %s" % [msg, str(expected), str(actual)])
+
+
+## Declares that this test provokes an error containing `fragment`. The runner
+## fails a test on any other error, and on an expected one that never came.
+func expect_error(fragment: String) -> void:
+	_expected_errors.append(fragment)
+
+
+func unexpected(errors: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	var seen := {}
+	for e in errors:
+		var hit := _expected_errors.filter(func(f): return e.contains(f))
+		if hit.is_empty():
+			out.append(e)
+		for f in hit:
+			seen[f] = true
+	for f in _expected_errors:
+		if not seen.has(f):
+			out.append("expected an error containing \"%s\", none was logged" % f)
+	return out
 
 
 func note(msg: String) -> void:

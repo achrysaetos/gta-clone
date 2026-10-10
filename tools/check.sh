@@ -1,5 +1,5 @@
 #!/bin/sh
-# Parse-checks every script by running a headless import. Prints each script
+# Parse-checks every script: a headless import, then tools/parse_all.gd. Prints each script
 # error with its location; exits nonzero if any were found.
 cd "$(dirname "$0")/.." || exit 1
 # Single writer: only Interp applies deltas to a Store or Overlay.
@@ -10,6 +10,9 @@ if [ -n "$writers" ]; then
   exit 1
 fi
 out=$(godot --headless --path . --import 2>&1)
+# The import parses only what it imports; this compiles tests/ and tools/ too.
+out="$out
+$(godot --headless --path . -s tools/parse_all.gd 2>&1)"
 errs=$(printf '%s\n' "$out" | grep -A1 -E "SCRIPT ERROR|^ERROR" | grep -v "^--$")
 if [ -n "$errs" ]; then
   printf '%s\n' "$errs"

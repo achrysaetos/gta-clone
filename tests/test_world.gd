@@ -31,7 +31,9 @@ func _inside_of(door: Door) -> Vector3:
 
 
 func test_every_door_leads_into_an_interior_and_back_out(h: GameHarness) -> void:
-	var doors: Array = h.tree.get_nodes_in_group("door")
+	# An enterable building's doors are contents of the player's floor and are
+	# freed when the player walks away; the level's own doors persist.
+	var doors: Array = h.tree.get_nodes_in_group("door").filter(func(d): return d.persist_id != "")
 	h.check(doors.size() >= 4, "at least four doors in the level (%d)" % doors.size())
 	for door: Door in doors:
 		var bld := _building_behind(h, door)
