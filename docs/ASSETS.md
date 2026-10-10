@@ -44,10 +44,14 @@ Baked assets are the corner shop, the three backdrop buildings, all street props
 
 Godot side. Godot's glTF importer leaves `vertex_color_use_as_albedo` off, which would render baked assets white. `godot_import.py` fixes this in each baked GLB's `.import` file:
 
-- It maps `Palette` to the shared external material `assets/generated/palette_material.tres`, which has vertex color as albedo, roughness 0.8, back-face culling and sRGB vertex color off.
+- It maps `Palette` to the shared external material `assets/generated/palette_material.tres`. That material is a ShaderMaterial (`src/world/shaders/palette.gdshader`) generated from `Materials.build_palette()` by `tools/blender/palette_material.gd`, which `pipeline.sh` runs after the import. Rerun it after changing `Materials.DETAIL_CLASSES`. The shader takes base color from the vertex color, roughness from vertex alpha, and adds world-projected detail textures, night windows (from the `windows` grids in `asset_meta.json`) and foliage wind sway.
 - It sets `meshes/generate_lods=false`. Import-time LOD simplification of one merged surface erased detail that per-material surfaces kept, such as storefront canopy shading.
 
-Game code that loads the GLB as a `PackedScene` needs nothing else. Code that builds meshes from the GLB at runtime (GLTFDocument) must set `vertex_color_use_as_albedo = true` on any material named `Palette`. To use per-corner roughness, a shader reads `COLOR.a`. StandardMaterial3D ignores it and uses the material's 0.8.
+Game code that loads the GLB as a `PackedScene` needs nothing else. Code that builds meshes from the GLB at runtime (GLTFDocument) must use `Materials.palette()` for any surface named `Palette`.
+
+Textures live in `assets/third_party/ambientcg/` (CC0, listed in its `SOURCE.txt`), 1K JPG, VRAM-compressed with mipmaps. `NormalGL` maps import as normal maps, which Godot stores as two-channel BC5: shaders rebuild z from red and green (`src/world/shaders/projection.gdshaderinc`).
+
+Tree crowns (`foliage_crown` in `tools/blender/assets/props.py`) are smooth-shaded icospheres lumped by seeded noise, so they read as leaf clumps at game zoom. Their `Foliage` and `FoliageDark` colors select the foliage detail class and wind sway in the palette shader.
 
 | Asset | Surfaces before | After |
 | --- | --- | --- |
