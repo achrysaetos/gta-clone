@@ -9,6 +9,10 @@ const SLOTS := 5
 const PICKER_HOLD := 0.3
 ## A picker-only target (nothing on E or G) must be this much nearer to win focus.
 const PICKER_ONLY_PENALTY := 1.0
+## A running plan's card stays up this long.
+const CARD_SECONDS := 6.0
+## A run's body step is done once the player is this close to where it points.
+const REACH := 1.6
 
 var body: Humanoid
 var focus: Node = null
@@ -21,6 +25,12 @@ var aim_override: Variant = null
 var _cursor := Vector2.ZERO
 ## Seconds E has been held on foot; -1 when the press began elsewhere.
 var _e_held := -1.0
+## Enter opens the intent box; what the words became shows on the plan card.
+var intent_box: IntentBox = null
+var plan_card: PlanCard = null
+var _card_t := 0.0
+## The number key that picked from the card must not also switch weapons.
+var _key_taken := false
 
 
 func _input(event: InputEvent) -> void:
@@ -28,11 +38,95 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("intent") and can_type():
+		get_viewport().set_input_as_handled()
+		open_intent_box()
+
+
+## Free to type an intent: nothing else has the keyboard and the body is free.
+func can_type() -> bool:
+	return intent_box == null and (plan_card == null or not plan_card.outcome.needs_confirm) and Talk.box == null \
+			and body.busy <= 0.0 and not body.dead and not body.restrained and Interp.of() != null
+
+
+func open_intent_box() -> void:
+	_close_card()
+	intent_box = IntentBox.new()
+	intent_box.submitted.connect(_on_intent)
+	intent_box.closed.connect(_close_box)
+	Game.world.add_child(intent_box)
+
+
+func _close_box() -> void:
+	if is_instance_valid(intent_box):
+		intent_box.queue_free()
+	intent_box = null
+
+
+func _on_intent(text: String) -> void:
+	intent_box.set_waiting(true)
+	var it: Intent = Interp.of().intent
+	var out: IR.Outcome = await it.interpret(it.world().eid_of(body), text)
+	_close_box()
+	plan_card = PlanCard.new()
+	plan_card.outcome = out
+	for alt in out.alternatives:
+		plan_card.alt_labels.append("just do it" if String(alt.id).begins_with("deed_") else it.about(alt.id))
+	plan_card.chosen.connect(_on_chosen)
+	plan_card.dismissed.connect(func():
+		it.dismiss(out)
+		_close_card())
+	_card_t = CARD_SECONDS
+	Game.world.add_child(plan_card)
+
+
+func _on_chosen(pick: int) -> void:
+	_key_taken = true
+	var card := plan_card
+	await Interp.of().intent.confirm(card.outcome, pick)
+	_card_t = CARD_SECONDS
+	if is_instance_valid(card):
+		card.refresh()
+
+
+func _close_card() -> void:
+	if is_instance_valid(plan_card):
+		plan_card.queue_free()
+	plan_card = null
+
+
+## The plan card times out once nothing waits on it; the player's runs that
+## point their body somewhere advance when the body gets there.
+func _follow_plans(delta: float) -> void:
+	if plan_card != null and not plan_card.outcome.needs_confirm:
+		_card_t -= delta
+		if _card_t <= 0.0:
+			_close_card()
+	var interp := Interp.of()
+	if interp == null or interp.intent.runs.is_empty():
+		return
+	for id in interp.intent.runs.keys():
+		var bi: IR.BodyIntent = interp.intent.body_intent(id)
+		if bi == null or bi.kind == IR.BodyIntent.Kind.IDLE:
+			continue
+		var to := bi.pos - body.global_position
+		to.y = 0.0
+		if to.length() <= REACH:
+			interp.intent.report_ready(id)
+
+
 func _ready() -> void:
 	body = get_parent()
 
 
 func _physics_process(delta: float) -> void:
+	_follow_plans(delta)
+	if intent_box != null or plan_card != null and plan_card.outcome.needs_confirm:
+		body.move_dir = Vector3.ZERO
+		body.aiming = false
+		focus = null
+		return
 	if body.dead or body.restrained or body.vehicle:
 		focus = null
 		picker = []
@@ -58,8 +152,9 @@ func _physics_process(delta: float) -> void:
 		body.swing()
 	if Input.is_action_just_pressed("reload"):
 		body.reload()
-	if picker.is_empty():
+	if picker.is_empty() and not _key_taken:
 		_switch_weapon()
+	_key_taken = false
 	if Input.is_action_just_pressed("use_item"):
 		var item := body.best_heal_item()
 		for opt in Verbs.options(body, body):

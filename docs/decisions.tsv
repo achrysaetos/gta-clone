@@ -275,3 +275,8 @@ ts	phase	decision	why	evidence	result
 2026-10-10T18:30Z	dialogue2	scripted Openers table (grief, witness, friend, vendor) with global and per-NPC rate limits	D6; grounded by reading the backend context	4 opener tests, mutants caught	done
 2026-10-10T18:30Z	dialogue2	persist FOLLOW and riding	D4	test_a_follower_keeps_following_after_load, mutant caught	done
 2026-10-10T18:30Z	dialogue2	final live eval written to tests/fixtures/dialogue_live.json	33 scenes, typing 4 s	33/33 valid, 30/33 met, median 5.6 s, first word 3.0 s, load 6.8-8.5	done
+2026-10-10T19:14Z	interp-M	start: track M (Phases 1-2) at a9f22c5	brief interp_M.md	load 4.5	started
+2026-10-10T19:44Z	interp-M	fork: kernel calls behind one boundary in Intent (_instantiate/_dry_run/_submit/_explain/body_intent/report_ready); tests stage a subclass	K1/K2 land in parallel; every Store and Interp body is a stub at a9f22c5	test_intent_tiers/test_intent_card green with IntentKit.StagedIntent and FixtureStore	done
+2026-10-10T19:44Z	interp-M	fork: IntentBox lifts key bindings while open	Godot updates polled actions before the LineEdit takes the key (typing t opened a chat)	mutant without lifting fails test_typing_does_not_press_game_keys	done
+2026-10-10T19:44Z	interp-M	fork: tape key = job + system + player line, not the card	W replays M tapes in a differently staged world	mutant with an unstable key fails the replay test	done
+2026-10-10T19:44Z	interp-M	M1 tiers, M2 card and box, live S1/S3 tapes	brief interp_M	13/13 mutants caught (scratchpad interp-M/mutate.py); S1 route 6.7 s bind 7.7 s prose 5.3 s, S3 route 5.0 s bind 5.0 s at load ~4	done

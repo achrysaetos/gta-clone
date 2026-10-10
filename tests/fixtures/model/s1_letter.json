@@ -1,0 +1,36 @@
+{
+	"version": 1,
+	"entries": [
+		{
+			"key": "ROUTE|ce62bfbc7c23ecb58f15a2822ef3535e|PLAYER: write a love letter to Priya and slip it under her door",
+			"job": "ROUTE",
+			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@priya: person, Priya. Lives at @priya_home.\n@priya_door: object, Priya's door. (door, locked)\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@priya_home: place, Priya's apartment. Belongs to @priya. Its door is @priya_door.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@sal: person, Sal. Lives at @diner.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nOPTIONS:\ndeliver_note - write a letter or note to someone and leave it at their door\nspread_claim - tell someone a claim or rumor about a person or place\ndeed_perform - perform, play or show off in front of people\ndeed_craft - make, build, cook or create something\ndeed_give - give something to someone\ndeed_take - take or grab something\ndeed_hurt - hurt, hit or insult someone\ndeed_help - help, fix, clean or comfort\ndeed_ask - ask someone for something\ndeed_tell - say or tell someone something\ndeed_move - go somewhere or follow someone\ndeed_destroy - break, burn or wreck something\ndeed_use - use, open, read, wear or consume something\ndeed_wait - wait, rest or watch\nPLAYER: write a love letter to Priya and slip it under her door",
+			"answer": {
+				"pick": "deliver_note"
+			},
+			"ms": 6743
+		},
+		{
+			"key": "BIND|fdcc8e9b25fca8656188a85a81db69c8|PLAYER: write a love letter to Priya and slip it under her door",
+			"job": "BIND",
+			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@priya: person, Priya. Lives at @priya_home.\n@priya_door: object, Priya's door. (door, locked)\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@priya_home: place, Priya's apartment. Belongs to @priya. Its door is @priya_door.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@sal: person, Sal. Lives at @diner.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nPLAYER: write a love letter to Priya and slip it under her door",
+			"answer": {
+				"recipient": "@priya",
+				"door": "@priya_door",
+				"home": "@priya_home",
+				"tone": "romantic",
+				"feeling": "loves"
+			},
+			"ms": 7706
+		},
+		{
+			"key": "PROSE|be6bda1ae8503326027ce2d19b2cf689|PLAYER: write a love letter to Priya and slip it under her door",
+			"job": "PROSE",
+			"user": "PLAYER: write a love letter to Priya and slip it under her door",
+			"answer": {
+				"text": "Hey Priya, I just wanted to tell you how much you mean to me. You make my world brighter every single day. I hope you know how lucky you are to have me in your life."
+			},
+			"ms": 5271
+		}
+	]
+}

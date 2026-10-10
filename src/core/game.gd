@@ -35,6 +35,7 @@ const ACTIONS := {
 	"journal": [KEY_J],
 	"phone": [KEY_TAB],
 	"phone_select": [KEY_ENTER, KEY_KP_ENTER],
+	"intent": [KEY_ENTER, KEY_KP_ENTER],
 }
 
 var world: Node = null

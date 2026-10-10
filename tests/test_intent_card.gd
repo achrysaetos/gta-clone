@@ -1,0 +1,95 @@
+extends RefCounted
+## Typing what you do: Enter opens the intent box, the words become a plan on
+## a card, and a plan the model read waits for Enter while a lexicon hit runs
+## at once. Model answers are scripted; the kernel calls are recorded.
+
+const LETTER := "write a love letter to Priya and slip it under her door"
+
+
+func _pc(h: GameHarness) -> PlayerController:
+	return h.player.get_node("Controller")
+
+
+## Opens the box with Enter and types the line as real key presses.
+func _say(h: GameHarness, text: String) -> void:
+	await IntentKit.key(h, KEY_ENTER)
+	h.check(_pc(h).intent_box != null, "Enter opened the intent box")
+	await IntentKit.type_keys(h, text)
+
+
+func test_a_model_plan_waits_for_enter(h: GameHarness) -> void:
+	var it := IntentKit.stage(IntentKit.scripted())
+	await h.seconds(0.5)
+	var me := h.player.global_position
+	await _say(h, LETTER)
+	var pc := _pc(h)
+	h.check(await IntentKit.until(h, func(): return pc.plan_card != null), "a plan card came up")
+	if pc.plan_card == null:
+		return
+	var shown := "\n".join(pc.plan_card.lines())
+	h.note(shown.replace("\n", " | "))
+	h.check(shown.contains("Priya's door") and shown.contains("Enter: do it"), "the card reads the plan and asks for Enter")
+	await h.seconds(1.0)
+	h.check(it.submitted.is_empty(), "nothing runs before Enter")
+	h.check(h.player.global_position.distance_to(me) < 0.3, "typing did not walk the player")
+	h.shot("intent_card_waiting")
+	await IntentKit.key(h, KEY_ENTER)
+	h.check(await IntentKit.until(h, func(): return not it.submitted.is_empty()), "Enter ran it")
+	h.check_eq(it.submitted[0]["call"].id if not it.submitted.is_empty() else &"", &"deliver_note", "the plan it showed")
+	h.check(pc.plan_card != null and not "\n".join(pc.plan_card.lines()).contains("Enter: do it"), "the card stops asking")
+	h.check(pc.intent_box == null, "the box closed")
+
+
+func test_a_lexicon_hit_runs_at_once(h: GameHarness) -> void:
+	var it := IntentKit.stage(IntentKit.scripted())
+	await h.seconds(0.5)
+	await _say(h, "tell Marta that the diner is closing")
+	var pc := _pc(h)
+	h.check(await IntentKit.until(h, func(): return not it.submitted.is_empty()), "it ran without a confirm")
+	h.check(pc.plan_card != null and not pc.plan_card.outcome.needs_confirm, "the card shows what is happening")
+	if pc.plan_card != null:
+		h.note(" | ".join(pc.plan_card.lines()))
+	h.shot("intent_card_lexicon")
+	await h.seconds(PlayerController.CARD_SECONDS + 0.5)
+	h.check(pc.plan_card == null, "the card goes away by itself")
+
+
+func test_esc_drops_a_plan_and_a_number_picks_another(h: GameHarness) -> void:
+	var it := IntentKit.stage(IntentKit.scripted())
+	await h.seconds(0.5)
+	var pc := _pc(h)
+	await _say(h, LETTER)
+	await IntentKit.until(h, func(): return pc.plan_card != null)
+	await IntentKit.key(h, KEY_ESCAPE)
+	h.check(pc.plan_card == null and it.submitted.is_empty(), "Esc dropped the plan unrun")
+	h.check(not h.tree.paused, "Esc did not also pause the game")
+	await _say(h, "juggle oranges in the park")
+	await IntentKit.until(h, func(): return pc.plan_card != null)
+	if not h.check(pc.plan_card != null, "the deed has a card"):
+		return
+	var labels := pc.plan_card.alt_labels
+	h.note(" | ".join(pc.plan_card.lines()))
+	h.check(labels.size() >= 1, "the card offers other readings (%s)" % ", ".join(labels))
+	var held: Variant = h.player.weapon
+	await IntentKit.key(h, KEY_1)
+	h.check(await IntentKit.until(h, func(): return not it.submitted.is_empty()), "1 ran the first alternative")
+	h.check(not it.submitted.is_empty() and it.submitted[0]["call"].id == pc.plan_card.outcome.alternatives[0].id, "the one it named")
+	h.check_eq(h.player.weapon, held, "the number did not also switch weapons")
+
+
+func test_typing_does_not_press_game_keys(h: GameHarness) -> void:
+	IntentKit.stage(IntentKit.scripted())
+	await h.seconds(0.5)
+	var priya: Humanoid = Game.entity("npc_ped_2")
+	await DialogueScenes.stand_by(h, priya, 1.6)
+	await IntentKit.key(h, KEY_ENTER)
+	var pc := _pc(h)
+	for ch in "tell taylor ":
+		await IntentKit.type_keys(h, ch, false)
+	h.check(Talk.box == null, "typing t did not open a chat")
+	h.check(pc.intent_box != null and pc.intent_box.input.text == "tell taylor ", "the letters went into the box")
+	await IntentKit.key(h, KEY_ESCAPE)
+	h.check(pc.intent_box == null, "Esc closed the box")
+	await IntentKit.key(h, KEY_T)
+	h.check(Talk.box != null, "the T key talks again once the box is closed")
+	Talk.close()

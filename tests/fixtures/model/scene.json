@@ -1,0 +1,24 @@
+{
+	"about": "The staged scene for track M's tests, tapes and eval: the cast of the design scenarios (docs/design/interpreter.md section 7).",
+	"entities": [
+		{"key": "self", "kind": "person", "name": "You", "cash": 22},
+		{"key": "my_home", "kind": "place", "name": "your apartment", "owner": "self", "door": "my_door"},
+		{"key": "my_door", "kind": "object", "name": "your door", "tags": ["door"]},
+		{"key": "priya", "kind": "person", "name": "Priya", "aliases": ["priya"]},
+		{"key": "priya_home", "kind": "place", "name": "Priya's apartment", "owner": "priya", "door": "priya_door"},
+		{"key": "priya_door", "kind": "object", "name": "Priya's door", "tags": ["door", "locked"]},
+		{"key": "marta", "kind": "person", "name": "Marta", "aliases": ["marta"]},
+		{"key": "marta_home", "kind": "place", "name": "Marta's flat", "owner": "marta", "door": "marta_door"},
+		{"key": "marta_door", "kind": "object", "name": "Marta's door", "tags": ["door"]},
+		{"key": "corner_shop", "kind": "place", "name": "Corner Shop", "aliases": ["corner shop", "shop"], "cat": "business", "public": true},
+		{"key": "sal", "kind": "person", "name": "Sal", "aliases": ["sal"]},
+		{"key": "diner", "kind": "place", "name": "Sal's Diner", "aliases": ["diner"], "owner": "sal", "cat": "business", "public": true},
+		{"key": "jonah", "kind": "person", "name": "Jonah", "aliases": ["jonah"]},
+		{"key": "ray", "kind": "person", "name": "Ray", "aliases": ["ray"]},
+		{"key": "guard", "kind": "person", "name": "the guard", "aliases": ["guard", "security guard"]},
+		{"key": "park", "kind": "place", "name": "the park", "aliases": ["park"], "public": true},
+		{"key": "bar", "kind": "place", "name": "the bar", "aliases": ["bar"], "cat": "business", "public": true},
+		{"key": "pawn_shop", "kind": "place", "name": "the pawn shop", "aliases": ["pawn shop", "pawnshop"], "cat": "business", "public": true},
+		{"key": "watch", "kind": "object", "name": "your watch", "aliases": ["watch"], "owner": "self", "tags": ["valuable"]}
+	]
+}

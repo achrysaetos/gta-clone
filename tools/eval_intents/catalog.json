@@ -1,0 +1,29 @@
+{
+	"about": "Macros planned for Phases 3 and 4 (docs/design/interpreter.md sections 7 and 10, and the synthesis eval's practices), as route and bind rows. The eval adds the live seed rows (deliver_note, spread_claim) and the 12 deed rows of request M2. Steps are empty: the eval only routes and binds.",
+	"rows": {
+		"run_stand": {"about": "set up a stall or stand at a place and sell goods there", "params": {"venue": ["Place", {}], "goods": ["Cat", {}], "price": ["Int", {"lo": 1, "hi": 50}]}},
+		"buy_offer": {"about": "buy something from a shop or a seller", "params": {"seller": ["Place", {}], "what": ["Cat", {}]}},
+		"get_hired": {"about": "ask someone for a job and get hired to work shifts", "params": {"employer": ["Ent", {"kind": "person"}], "workplace": ["Place", {}]}},
+		"attend": {"about": "show up for a shift, a meeting or a date you agreed to", "params": {"place": ["Place", {}]}},
+		"bribe": {"about": "pay an official or guard to do something or look the other way", "params": {"official": ["Ent", {"kind": "person"}], "amount": ["Int", {"lo": 1, "hi": 500}]}},
+		"threaten": {"about": "intimidate someone into doing something", "params": {"victim": ["Ent", {"kind": "person"}]}},
+		"ask_out": {"about": "invite someone on a date or to an event", "params": {"who": ["Ent", {"kind": "person"}], "place": ["Place", {}]}},
+		"steal": {"about": "take something that is not yours from a place or a person", "params": {"from": ["Ent", {}], "what": ["Cat", {}]}},
+		"lend": {"about": "lend someone money to be paid back later", "params": {"borrower": ["Ent", {"kind": "person"}], "amount": ["Int", {"lo": 1, "hi": 500}]}},
+		"borrow": {"about": "ask someone to lend you money", "params": {"lender": ["Ent", {"kind": "person"}], "amount": ["Int", {"lo": 1, "hi": 500}]}},
+		"report_crime": {"about": "tell police or a guard that someone committed a crime", "params": {"accused": ["Ent", {"kind": "person"}], "listener": ["Ent", {"kind": "person"}], "crime": ["Enum", {"of": "Ontology.CLAIMS"}]}},
+		"pawn": {"about": "sell or pawn something you own for cash", "params": {"item": ["Ent", {}], "buyer": ["Place", {}]}},
+		"apologize": {"about": "say sorry to someone", "params": {"to": ["Ent", {"kind": "person"}]}},
+		"throw_party": {"about": "host a party or gathering and invite people", "params": {"venue": ["Place", {}]}},
+		"cook_for": {"about": "cook a meal for someone", "params": {"guest": ["Ent", {"kind": "person"}]}},
+		"tail": {"about": "follow someone secretly", "params": {"target": ["Ent", {"kind": "person"}]}},
+		"collect_debt": {"about": "make someone pay back what they owe you", "params": {"debtor": ["Ent", {"kind": "person"}]}},
+		"buy_round": {"about": "pay for food or drinks for everyone at a place", "params": {"venue": ["Place", {}]}},
+		"plant": {"about": "plant or tend flowers or a garden", "params": {"at": ["Place", {}]}},
+		"start_band": {"about": "start a band, club or crew with someone", "params": {"member": ["Ent", {"kind": "person"}], "kind": ["Cat", {}]}},
+		"gift": {"about": "give someone a present", "params": {"recipient": ["Ent", {"kind": "person"}], "what": ["Cat", {}]}},
+		"busk": {"about": "perform music or tricks in public for tips", "params": {"venue": ["Place", {}]}},
+		"paint_mural": {"about": "paint a mural or graffiti on a wall", "params": {"at": ["Place", {}]}},
+		"comfort": {"about": "comfort or console someone who is upset", "params": {"who": ["Ent", {"kind": "person"}]}}
+	}
+}

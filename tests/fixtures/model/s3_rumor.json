@@ -1,0 +1,25 @@
+{
+	"version": 1,
+	"entries": [
+		{
+			"key": "ROUTE|ce62bfbc7c23ecb58f15a2822ef3535e|PLAYER: start a rumor the diner is closing",
+			"job": "ROUTE",
+			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@sal: person, Sal. Lives at @diner.\n@priya: person, Priya. Lives at @priya_home.\n@priya_home: place, Priya's apartment. Belongs to @priya.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nOPTIONS:\nspread_claim - tell someone a claim or rumor about a person or place\ndeliver_note - write a letter or note to someone and leave it at their door\ndeed_perform - perform, play or show off in front of people\ndeed_craft - make, build, cook or create something\ndeed_give - give something to someone\ndeed_take - take or grab something\ndeed_hurt - hurt, hit or insult someone\ndeed_help - help, fix, clean or comfort\ndeed_ask - ask someone for something\ndeed_tell - say or tell someone something\ndeed_move - go somewhere or follow someone\ndeed_destroy - break, burn or wreck something\ndeed_use - use, open, read, wear or consume something\ndeed_wait - wait, rest or watch\nPLAYER: start a rumor the diner is closing",
+			"answer": {
+				"pick": "spread_claim"
+			},
+			"ms": 4999
+		},
+		{
+			"key": "BIND|0560c29c0bc6b4825abedf5317c8c3a4|PLAYER: start a rumor the diner is closing",
+			"job": "BIND",
+			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@sal: person, Sal. Lives at @diner.\n@priya: person, Priya. Lives at @priya_home.\n@priya_home: place, Priya's apartment. Belongs to @priya.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nPLAYER: start a rumor the diner is closing",
+			"answer": {
+				"subject": "@diner",
+				"predicate": "closing",
+				"listener": "@sal"
+			},
+			"ms": 5002
+		}
+	]
+}

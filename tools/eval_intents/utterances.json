@@ -1,0 +1,1456 @@
+{
+ "labeler": "claude-sonnet-5-5",
+ "notes": "Written from the catalog about-lines and the task brief only, without reading any implementation. Utterances vary between imperatives, first person, terse fragments, indirect phrasings and about ten typos. Slots are labeled only when the words settle them (named person, stated number, clear category); unnamed targets are left out. Routes follow the closest specific entry; also_ok lists a few genuinely overlapping readings (report_crime vs spread_claim, collect_debt vs threaten, deliver_note vs apologize). Out-of-catalog items are everyday actions chosen to avoid every specific entry, each with all plausible deed ids.",
+ "in_catalog": [
+  {
+   "text": "lemonade stand at the park",
+   "route": "run_stand",
+   "also_ok": [],
+   "slots": {
+    "venue": "@park",
+    "goods": "drink"
+   }
+  },
+  {
+   "text": "I want to sell homemade cookies outside the diner for 3 bucks each",
+   "route": "run_stand",
+   "also_ok": [],
+   "slots": {
+    "venue": "@diner",
+    "goods": "food",
+    "price": 3
+   }
+  },
+  {
+   "text": "set up a table in front of the corner shop and sell my old books",
+   "route": "run_stand",
+   "also_ok": [],
+   "slots": {
+    "venue": "@corner_shop"
+   }
+  },
+  {
+   "text": "start a flower stall at the park, 5 each",
+   "route": "run_stand",
+   "also_ok": [],
+   "slots": {
+    "venue": "@park",
+    "goods": "plant",
+    "price": 5
+   }
+  },
+  {
+   "text": "sellin used clothes by the bar",
+   "route": "run_stand",
+   "also_ok": [],
+   "slots": {
+    "venue": "@bar",
+    "goods": "clothing"
+   }
+  },
+  {
+   "text": "put up a little stand and hawk my handmade candles",
+   "route": "run_stand",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "buy a sandwich from the diner",
+   "route": "buy_offer",
+   "also_ok": [],
+   "slots": {
+    "seller": "@diner",
+    "what": "food"
+   }
+  },
+  {
+   "text": "grab a coffee at the corner shop",
+   "route": "buy_offer",
+   "also_ok": [],
+   "slots": {
+    "seller": "@corner_shop",
+    "what": "drink"
+   }
+  },
+  {
+   "text": "I need to pick up some groceries from Marta's shop",
+   "route": "buy_offer",
+   "also_ok": [],
+   "slots": {
+    "seller": "@corner_shop"
+   }
+  },
+  {
+   "text": "purchase a used guitar at the pawn shop",
+   "route": "buy_offer",
+   "also_ok": [],
+   "slots": {
+    "seller": "@pawn_shop"
+   }
+  },
+  {
+   "text": "get me a beer at the bar",
+   "route": "buy_offer",
+   "also_ok": [],
+   "slots": {
+    "seller": "@bar",
+    "what": "drink"
+   }
+  },
+  {
+   "text": "i wanna buy a houseplant",
+   "route": "buy_offer",
+   "also_ok": [],
+   "slots": {
+    "what": "plant"
+   }
+  },
+  {
+   "text": "ask Sal for a job at the diner",
+   "route": "get_hired",
+   "also_ok": [],
+   "slots": {
+    "employer": "@sal",
+    "workplace": "@diner"
+   }
+  },
+  {
+   "text": "I need work, see if Marta is hiring",
+   "route": "get_hired",
+   "also_ok": [],
+   "slots": {
+    "employer": "@marta"
+   }
+  },
+  {
+   "text": "get a job at the corner shop",
+   "route": "get_hired",
+   "also_ok": [],
+   "slots": {
+    "workplace": "@corner_shop"
+   }
+  },
+  {
+   "text": "can I wash dishes for Sal? I'm broke",
+   "route": "get_hired",
+   "also_ok": [],
+   "slots": {
+    "employer": "@sal"
+   }
+  },
+  {
+   "text": "apply for a bartending gig at the bar",
+   "route": "get_hired",
+   "also_ok": [],
+   "slots": {
+    "workplace": "@bar"
+   }
+  },
+  {
+   "text": "beg Marta for some shifts at her shop stockin shelves",
+   "route": "get_hired",
+   "also_ok": [],
+   "slots": {
+    "employer": "@marta",
+    "workplace": "@corner_shop"
+   }
+  },
+  {
+   "text": "go to my shift at the diner",
+   "route": "attend",
+   "also_ok": [],
+   "slots": {
+    "place": "@diner"
+   }
+  },
+  {
+   "text": "show up for work at the corner shop",
+   "route": "attend",
+   "also_ok": [],
+   "slots": {
+    "place": "@corner_shop"
+   }
+  },
+  {
+   "text": "I have a date with Priya tonight, head to the park",
+   "route": "attend",
+   "also_ok": [],
+   "slots": {
+    "place": "@park"
+   }
+  },
+  {
+   "text": "be at the bar for the meeting we set up",
+   "route": "attend",
+   "also_ok": [],
+   "slots": {
+    "place": "@bar"
+   }
+  },
+  {
+   "text": "head over to my shift",
+   "route": "attend",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "I promised to meet Priya at the park at noon, go there",
+   "route": "attend",
+   "also_ok": [],
+   "slots": {
+    "place": "@park"
+   }
+  },
+  {
+   "text": "bribe teh gaurd",
+   "route": "bribe",
+   "also_ok": [],
+   "slots": {
+    "official": "@guard"
+   }
+  },
+  {
+   "text": "slip the guard 50 bucks to look the other way",
+   "route": "bribe",
+   "also_ok": [],
+   "slots": {
+    "official": "@guard",
+    "amount": 50
+   }
+  },
+  {
+   "text": "pay off the security guard so he ignores me",
+   "route": "bribe",
+   "also_ok": [],
+   "slots": {
+    "official": "@guard"
+   }
+  },
+  {
+   "text": "offer the guard a hundred dollars to let me in",
+   "route": "bribe",
+   "also_ok": [],
+   "slots": {
+    "official": "@guard",
+    "amount": 100
+   }
+  },
+  {
+   "text": "grease his palm, 20 should do it",
+   "route": "bribe",
+   "also_ok": [],
+   "slots": {
+    "amount": 20
+   }
+  },
+  {
+   "text": "give the guard 200 to forget what he saw",
+   "route": "bribe",
+   "also_ok": [],
+   "slots": {
+    "official": "@guard",
+    "amount": 200
+   }
+  },
+  {
+   "text": "scare Ray into leaving me alone",
+   "route": "threaten",
+   "also_ok": [],
+   "slots": {
+    "victim": "@ray"
+   }
+  },
+  {
+   "text": "threatn Jonah",
+   "route": "threaten",
+   "also_ok": [],
+   "slots": {
+    "victim": "@jonah"
+   }
+  },
+  {
+   "text": "get in Sal's face and make him give me a discount, or else",
+   "route": "threaten",
+   "also_ok": [],
+   "slots": {
+    "victim": "@sal"
+   }
+  },
+  {
+   "text": "intimidate the guard until he opens up",
+   "route": "threaten",
+   "also_ok": [],
+   "slots": {
+    "victim": "@guard"
+   }
+  },
+  {
+   "text": "tell Marta she'll regret it if she doesnt cooperate",
+   "route": "threaten",
+   "also_ok": [],
+   "slots": {
+    "victim": "@marta"
+   }
+  },
+  {
+   "text": "make Ray afraid to talk about what he saw",
+   "route": "threaten",
+   "also_ok": [],
+   "slots": {
+    "victim": "@ray"
+   }
+  },
+  {
+   "text": "ask Priya out to dinner at the diner",
+   "route": "ask_out",
+   "also_ok": [],
+   "slots": {
+    "who": "@priya",
+    "place": "@diner"
+   }
+  },
+  {
+   "text": "invite Marta for a drink at the bar",
+   "route": "ask_out",
+   "also_ok": [],
+   "slots": {
+    "who": "@marta",
+    "place": "@bar"
+   }
+  },
+  {
+   "text": "take Priya on a date",
+   "route": "ask_out",
+   "also_ok": [],
+   "slots": {
+    "who": "@priya"
+   }
+  },
+  {
+   "text": "I want to ask Jonah to hang out in the park",
+   "route": "ask_out",
+   "also_ok": [],
+   "slots": {
+    "who": "@jonah",
+    "place": "@park"
+   }
+  },
+  {
+   "text": "aks Priya if she wants to go out sometime",
+   "route": "ask_out",
+   "also_ok": [],
+   "slots": {
+    "who": "@priya"
+   }
+  },
+  {
+   "text": "want to take Marta out for coffee at the corner shop?",
+   "route": "ask_out",
+   "also_ok": [],
+   "slots": {
+    "who": "@marta",
+    "place": "@corner_shop"
+   }
+  },
+  {
+   "text": "steal something from the corner shop",
+   "route": "steal",
+   "also_ok": [],
+   "slots": {
+    "from": "@corner_shop"
+   }
+  },
+  {
+   "text": "shoplift food from Marta's store",
+   "route": "steal",
+   "also_ok": [],
+   "slots": {
+    "from": "@corner_shop",
+    "what": "food"
+   }
+  },
+  {
+   "text": "pickpocket Ray",
+   "route": "steal",
+   "also_ok": [],
+   "slots": {
+    "from": "@ray"
+   }
+  },
+  {
+   "text": "swipe a bottle off the bar",
+   "route": "steal",
+   "also_ok": [],
+   "slots": {
+    "from": "@bar",
+    "what": "drink"
+   }
+  },
+  {
+   "text": "lift a guitar from the pawn shop when nobody's looking",
+   "route": "steal",
+   "also_ok": [],
+   "slots": {
+    "from": "@pawn_shop"
+   }
+  },
+  {
+   "text": "snatch Sal's wallet",
+   "route": "steal",
+   "also_ok": [],
+   "slots": {
+    "from": "@sal"
+   }
+  },
+  {
+   "text": "lend Ray 20 bucks",
+   "route": "lend",
+   "also_ok": [],
+   "slots": {
+    "borrower": "@ray",
+    "amount": 20
+   }
+  },
+  {
+   "text": "Jonah needs cash, spot him 15",
+   "route": "lend",
+   "also_ok": [],
+   "slots": {
+    "borrower": "@jonah",
+    "amount": 15
+   }
+  },
+  {
+   "text": "loan Priya some money",
+   "route": "lend",
+   "also_ok": [],
+   "slots": {
+    "borrower": "@priya"
+   }
+  },
+  {
+   "text": "let Ray borrow 50 until Friday",
+   "route": "lend",
+   "also_ok": [],
+   "slots": {
+    "borrower": "@ray",
+    "amount": 50
+   }
+  },
+  {
+   "text": "give Marta a loan of 100, she'll pay me back",
+   "route": "lend",
+   "also_ok": [],
+   "slots": {
+    "borrower": "@marta",
+    "amount": 100
+   }
+  },
+  {
+   "text": "Sal's short this week, front him 75",
+   "route": "lend",
+   "also_ok": [],
+   "slots": {
+    "borrower": "@sal",
+    "amount": 75
+   }
+  },
+  {
+   "text": "borrow 30 dollars from Sal",
+   "route": "borrow",
+   "also_ok": [],
+   "slots": {
+    "lender": "@sal",
+    "amount": 30
+   }
+  },
+  {
+   "text": "ask Marta to lend me some money",
+   "route": "borrow",
+   "also_ok": [],
+   "slots": {
+    "lender": "@marta"
+   }
+  },
+  {
+   "text": "I'm short on rent, hit up Priya for 200",
+   "route": "borrow",
+   "also_ok": [],
+   "slots": {
+    "lender": "@priya",
+    "amount": 200
+   }
+  },
+  {
+   "text": "can i get 10 bucks off jonah",
+   "route": "borrow",
+   "also_ok": [],
+   "slots": {
+    "lender": "@jonah",
+    "amount": 10
+   }
+  },
+  {
+   "text": "I need a loan",
+   "route": "borrow",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "hit Ray up for a fiver",
+   "route": "borrow",
+   "also_ok": [],
+   "slots": {
+    "lender": "@ray",
+    "amount": 5
+   }
+  },
+  {
+   "text": "tell the guard that Ray stole from the shop",
+   "route": "report_crime",
+   "also_ok": [],
+   "slots": {
+    "accused": "@ray",
+    "listener": "@guard",
+    "crime": "stole"
+   }
+  },
+  {
+   "text": "report Jonah to the guard",
+   "route": "report_crime",
+   "also_ok": [],
+   "slots": {
+    "accused": "@jonah",
+    "listener": "@guard"
+   }
+  },
+  {
+   "text": "snitch on Sal, he's up to something shady",
+   "route": "report_crime",
+   "also_ok": [],
+   "slots": {
+    "accused": "@sal"
+   }
+  },
+  {
+   "text": "report Ray for stealing",
+   "route": "report_crime",
+   "also_ok": [],
+   "slots": {
+    "accused": "@ray",
+    "crime": "stole"
+   }
+  },
+  {
+   "text": "call in a crime: Sal is cheating on his taxes",
+   "route": "report_crime",
+   "also_ok": [
+    "spread_claim"
+   ],
+   "slots": {
+    "accused": "@sal",
+    "crime": "cheating"
+   }
+  },
+  {
+   "text": "the guard should know Jonah has been stealing",
+   "route": "report_crime",
+   "also_ok": [
+    "spread_claim"
+   ],
+   "slots": {
+    "accused": "@jonah",
+    "listener": "@guard",
+    "crime": "stole"
+   }
+  },
+  {
+   "text": "pawn my watch",
+   "route": "pawn",
+   "also_ok": [],
+   "slots": {
+    "item": "@watch"
+   }
+  },
+  {
+   "text": "sell my watch at the pawn shop",
+   "route": "pawn",
+   "also_ok": [],
+   "slots": {
+    "item": "@watch",
+    "buyer": "@pawn_shop"
+   }
+  },
+  {
+   "text": "I need cash, hock something at the pawn shop",
+   "route": "pawn",
+   "also_ok": [],
+   "slots": {
+    "buyer": "@pawn_shop"
+   }
+  },
+  {
+   "text": "trade in my old stuff for money",
+   "route": "pawn",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "unload my watch for quick cash",
+   "route": "pawn",
+   "also_ok": [],
+   "slots": {
+    "item": "@watch"
+   }
+  },
+  {
+   "text": "pwan my watch at the pawn shop for 80",
+   "route": "pawn",
+   "also_ok": [],
+   "slots": {
+    "item": "@watch",
+    "buyer": "@pawn_shop"
+   }
+  },
+  {
+   "text": "say sorry to Priya",
+   "route": "apologize",
+   "also_ok": [],
+   "slots": {
+    "to": "@priya"
+   }
+  },
+  {
+   "text": "apologize to Marta for yesterday",
+   "route": "apologize",
+   "also_ok": [],
+   "slots": {
+    "to": "@marta"
+   }
+  },
+  {
+   "text": "I owe Ray an apology",
+   "route": "apologize",
+   "also_ok": [],
+   "slots": {
+    "to": "@ray"
+   }
+  },
+  {
+   "text": "tell Sal I'm sorry about the mess",
+   "route": "apologize",
+   "also_ok": [],
+   "slots": {
+    "to": "@sal"
+   }
+  },
+  {
+   "text": "make amends with Jonah",
+   "route": "apologize",
+   "also_ok": [],
+   "slots": {
+    "to": "@jonah"
+   }
+  },
+  {
+   "text": "sorry Marta, my bad about the other day",
+   "route": "apologize",
+   "also_ok": [],
+   "slots": {
+    "to": "@marta"
+   }
+  },
+  {
+   "text": "throw a party at the bar",
+   "route": "throw_party",
+   "also_ok": [],
+   "slots": {
+    "venue": "@bar"
+   }
+  },
+  {
+   "text": "host a birthday bash in the park and invite everyone",
+   "route": "throw_party",
+   "also_ok": [],
+   "slots": {
+    "venue": "@park"
+   }
+  },
+  {
+   "text": "I want a house party at my apartment",
+   "route": "throw_party",
+   "also_ok": [],
+   "slots": {
+    "venue": "@my_home"
+   }
+  },
+  {
+   "text": "organize a get-together at the diner",
+   "route": "throw_party",
+   "also_ok": [],
+   "slots": {
+    "venue": "@diner"
+   }
+  },
+  {
+   "text": "party time, invite the neighbors",
+   "route": "throw_party",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "cook dinner for Priya",
+   "route": "cook_for",
+   "also_ok": [],
+   "slots": {
+    "guest": "@priya"
+   }
+  },
+  {
+   "text": "make Sal a meal",
+   "route": "cook_for",
+   "also_ok": [],
+   "slots": {
+    "guest": "@sal"
+   }
+  },
+  {
+   "text": "whip up something for Jonah, he looks hungry",
+   "route": "cook_for",
+   "also_ok": [],
+   "slots": {
+    "guest": "@jonah"
+   }
+  },
+  {
+   "text": "I'll cook pasta for Marta",
+   "route": "cook_for",
+   "also_ok": [],
+   "slots": {
+    "guest": "@marta"
+   }
+  },
+  {
+   "text": "fix a home-cooked meal for Ray",
+   "route": "cook_for",
+   "also_ok": [],
+   "slots": {
+    "guest": "@ray"
+   }
+  },
+  {
+   "text": "follow Priya without her noticing",
+   "route": "tail",
+   "also_ok": [],
+   "slots": {
+    "target": "@priya"
+   }
+  },
+  {
+   "text": "tail Ray",
+   "route": "tail",
+   "also_ok": [],
+   "slots": {
+    "target": "@ray"
+   }
+  },
+  {
+   "text": "secretly trail the guard around town",
+   "route": "tail",
+   "also_ok": [],
+   "slots": {
+    "target": "@guard"
+   }
+  },
+  {
+   "text": "stalk Marta from a distance, see where she goes",
+   "route": "tail",
+   "also_ok": [],
+   "slots": {
+    "target": "@marta"
+   }
+  },
+  {
+   "text": "shadow Jonah",
+   "route": "tail",
+   "also_ok": [],
+   "slots": {
+    "target": "@jonah"
+   }
+  },
+  {
+   "text": "Ray still hasn't paid me back, go get my money",
+   "route": "collect_debt",
+   "also_ok": [],
+   "slots": {
+    "debtor": "@ray"
+   }
+  },
+  {
+   "text": "colelct what Jonah owes me",
+   "route": "collect_debt",
+   "also_ok": [],
+   "slots": {
+    "debtor": "@jonah"
+   }
+  },
+  {
+   "text": "make Sal pay up",
+   "route": "collect_debt",
+   "also_ok": [],
+   "slots": {
+    "debtor": "@sal"
+   }
+  },
+  {
+   "text": "demand my money back from Priya",
+   "route": "collect_debt",
+   "also_ok": [],
+   "slots": {
+    "debtor": "@priya"
+   }
+  },
+  {
+   "text": "go shake down Ray for the cash he owes",
+   "route": "collect_debt",
+   "also_ok": [
+    "threaten"
+   ],
+   "slots": {
+    "debtor": "@ray"
+   }
+  },
+  {
+   "text": "get the 40 bucks Marta owes me",
+   "route": "collect_debt",
+   "also_ok": [],
+   "slots": {
+    "debtor": "@marta"
+   }
+  },
+  {
+   "text": "buy everyone a drink at the bar",
+   "route": "buy_round",
+   "also_ok": [],
+   "slots": {
+    "venue": "@bar"
+   }
+  },
+  {
+   "text": "drinks on me at the diner",
+   "route": "buy_round",
+   "also_ok": [],
+   "slots": {
+    "venue": "@diner"
+   }
+  },
+  {
+   "text": "get a round for the whole place",
+   "route": "buy_round",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "treat everybody in the bar to beers",
+   "route": "buy_round",
+   "also_ok": [],
+   "slots": {
+    "venue": "@bar"
+   }
+  },
+  {
+   "text": "pay for everyone's food at the diner",
+   "route": "buy_round",
+   "also_ok": [],
+   "slots": {
+    "venue": "@diner"
+   }
+  },
+  {
+   "text": "plant some flowers in the park",
+   "route": "plant",
+   "also_ok": [],
+   "slots": {
+    "at": "@park"
+   }
+  },
+  {
+   "text": "tend the garden",
+   "route": "plant",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "water the flowerbeds at my apartment",
+   "route": "plant",
+   "also_ok": [],
+   "slots": {
+    "at": "@my_home"
+   }
+  },
+  {
+   "text": "grow tulips by the corner shop",
+   "route": "plant",
+   "also_ok": [],
+   "slots": {
+    "at": "@corner_shop"
+   }
+  },
+  {
+   "text": "start a veggie garden at the park",
+   "route": "plant",
+   "also_ok": [],
+   "slots": {
+    "at": "@park"
+   }
+  },
+  {
+   "text": "start a band with Jonah",
+   "route": "start_band",
+   "also_ok": [],
+   "slots": {
+    "member": "@jonah",
+    "kind": "band"
+   }
+  },
+  {
+   "text": "form a band, Jonah on guitar",
+   "route": "start_band",
+   "also_ok": [],
+   "slots": {
+    "member": "@jonah",
+    "kind": "band"
+   }
+  },
+  {
+   "text": "start a club with Priya",
+   "route": "start_band",
+   "also_ok": [],
+   "slots": {
+    "member": "@priya"
+   }
+  },
+  {
+   "text": "I want to start a crew with Ray",
+   "route": "start_band",
+   "also_ok": [],
+   "slots": {
+    "member": "@ray"
+   }
+  },
+  {
+   "text": "get a band together",
+   "route": "start_band",
+   "also_ok": [],
+   "slots": {
+    "kind": "band"
+   }
+  },
+  {
+   "text": "give Priya flowers",
+   "route": "gift",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@priya",
+    "what": "plant"
+   }
+  },
+  {
+   "text": "buy a present for Marta",
+   "route": "gift",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@marta"
+   }
+  },
+  {
+   "text": "get Sal a gift",
+   "route": "gift",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@sal"
+   }
+  },
+  {
+   "text": "surprise Jonah with a nice present",
+   "route": "gift",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@jonah"
+   }
+  },
+  {
+   "text": "give Ray a present, he's having a rough month",
+   "route": "gift",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@ray"
+   }
+  },
+  {
+   "text": "play guitar in the park for tips",
+   "route": "busk",
+   "also_ok": [],
+   "slots": {
+    "venue": "@park"
+   }
+  },
+  {
+   "text": "busk outside the bar",
+   "route": "busk",
+   "also_ok": [],
+   "slots": {
+    "venue": "@bar"
+   }
+  },
+  {
+   "text": "juggle on the street corner for change",
+   "route": "busk",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "perform for tips by the diner",
+   "route": "busk",
+   "also_ok": [],
+   "slots": {
+    "venue": "@diner"
+   }
+  },
+  {
+   "text": "sing for coins",
+   "route": "busk",
+   "also_ok": [],
+   "slots": {}
+  },
+  {
+   "text": "paint a mural on the wall by the park",
+   "route": "paint_mural",
+   "also_ok": [],
+   "slots": {
+    "at": "@park"
+   }
+  },
+  {
+   "text": "spray graffiti behind the bar",
+   "route": "paint_mural",
+   "also_ok": [],
+   "slots": {
+    "at": "@bar"
+   }
+  },
+  {
+   "text": "I want to decorate the side of the corner shop with a big painting",
+   "route": "paint_mural",
+   "also_ok": [],
+   "slots": {
+    "at": "@corner_shop"
+   }
+  },
+  {
+   "text": "tag the pawn shop wall",
+   "route": "paint_mural",
+   "also_ok": [],
+   "slots": {
+    "at": "@pawn_shop"
+   }
+  },
+  {
+   "text": "paint something big on my apartment wall",
+   "route": "paint_mural",
+   "also_ok": [],
+   "slots": {
+    "at": "@my_home"
+   }
+  },
+  {
+   "text": "comfort Priya, she looks upset",
+   "route": "comfort",
+   "also_ok": [],
+   "slots": {
+    "who": "@priya"
+   }
+  },
+  {
+   "text": "cheer up Ray",
+   "route": "comfort",
+   "also_ok": [],
+   "slots": {
+    "who": "@ray"
+   }
+  },
+  {
+   "text": "console Marta",
+   "route": "comfort",
+   "also_ok": [],
+   "slots": {
+    "who": "@marta"
+   }
+  },
+  {
+   "text": "Jonah is crying, go talk to him",
+   "route": "comfort",
+   "also_ok": [],
+   "slots": {
+    "who": "@jonah"
+   }
+  },
+  {
+   "text": "give Sal a shoulder to cry on",
+   "route": "comfort",
+   "also_ok": [],
+   "slots": {
+    "who": "@sal"
+   }
+  },
+  {
+   "text": "write a love letter to Priya and slip it under her door",
+   "route": "deliver_note",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@priya",
+    "door": "@priya_door",
+    "home": "@priya_home",
+    "tone": "romantic",
+    "feeling": "loves"
+   }
+  },
+  {
+   "text": "leave an angry note on Marta's door",
+   "route": "deliver_note",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@marta",
+    "door": "@marta_door",
+    "home": "@marta_home",
+    "tone": "angry"
+   }
+  },
+  {
+   "text": "send Priya a sweet note saying I like her",
+   "route": "deliver_note",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@priya",
+    "feeling": "likes"
+   }
+  },
+  {
+   "text": "put a threatening letter on Ray's door",
+   "route": "deliver_note",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@ray",
+    "tone": "threatening"
+   }
+  },
+  {
+   "text": "write Marta a polite note and leave it at her place",
+   "route": "deliver_note",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@marta",
+    "home": "@marta_home",
+    "tone": "polite"
+   }
+  },
+  {
+   "text": "slide a funny note under Priya's door",
+   "route": "deliver_note",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@priya",
+    "door": "@priya_door",
+    "tone": "funny"
+   }
+  },
+  {
+   "text": "leave a note at Marta's door telling her I'm sorry",
+   "route": "deliver_note",
+   "also_ok": [
+    "apologize"
+   ],
+   "slots": {
+    "recipient": "@marta",
+    "door": "@marta_door"
+   }
+  },
+  {
+   "text": "anonymous note to Jonah saying he's a hack",
+   "route": "deliver_note",
+   "also_ok": [],
+   "slots": {
+    "recipient": "@jonah",
+    "tone": "rude"
+   }
+  },
+  {
+   "text": "tell Sal the corner shop is closing",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@corner_shop",
+    "predicate": "closing",
+    "listener": "@sal"
+   }
+  },
+  {
+   "text": "spread a rumor that Ray stole from the pawn shop",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@ray",
+    "predicate": "stole"
+   }
+  },
+  {
+   "text": "tell Priya that Jonah is cheating",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@jonah",
+    "predicate": "cheating",
+    "listener": "@priya"
+   }
+  },
+  {
+   "text": "let everyone know the diner is haunted",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@diner",
+    "predicate": "haunted"
+   }
+  },
+  {
+   "text": "whisper to Marta that Sal is dirty",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@sal",
+    "predicate": "dirty",
+    "listener": "@marta"
+   }
+  },
+  {
+   "text": "tell the guard the bar is dangerous",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@bar",
+    "predicate": "dangerous",
+    "listener": "@guard"
+   }
+  },
+  {
+   "text": "gossip to Jonah that Priya is in love",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@priya",
+    "predicate": "loves",
+    "listener": "@jonah"
+   }
+  },
+  {
+   "text": "say Ray is broke to Sal",
+   "route": "spread_claim",
+   "also_ok": [],
+   "slots": {
+    "subject": "@ray",
+    "predicate": "broke",
+    "listener": "@sal"
+   }
+  }
+ ],
+ "out_of_catalog": [
+  {
+   "text": "dye my hair blue",
+   "ok": [
+    "deed_craft",
+    "deed_use"
+   ]
+  },
+  {
+   "text": "climb the water tower",
+   "ok": [
+    "deed_move"
+   ]
+  },
+  {
+   "text": "take a nap on the bench",
+   "ok": [
+    "deed_wait"
+   ]
+  },
+  {
+   "text": "write a poem in my notebook",
+   "ok": [
+    "deed_craft"
+   ]
+  },
+  {
+   "text": "juggle for nobody",
+   "ok": [
+    "deed_perform"
+   ]
+  },
+  {
+   "text": "kick a can down the street",
+   "ok": [
+    "deed_use",
+    "deed_move",
+    "deed_destroy"
+   ]
+  },
+  {
+   "text": "read the newspaper",
+   "ok": [
+    "deed_use"
+   ]
+  },
+  {
+   "text": "feed the pigeons",
+   "ok": [
+    "deed_give"
+   ]
+  },
+  {
+   "text": "whistle a tune to myself",
+   "ok": [
+    "deed_perform"
+   ]
+  },
+  {
+   "text": "do pushups in the park",
+   "ok": [
+    "deed_perform",
+    "deed_use"
+   ]
+  },
+  {
+   "text": "take a long shower",
+   "ok": [
+    "deed_use"
+   ]
+  },
+  {
+   "text": "clean my apartment",
+   "ok": [
+    "deed_help"
+   ]
+  },
+  {
+   "text": "fix the leaky faucet",
+   "ok": [
+    "deed_help"
+   ]
+  },
+  {
+   "text": "light a firecracker",
+   "ok": [
+    "deed_destroy",
+    "deed_use"
+   ]
+  },
+  {
+   "text": "smash a window",
+   "ok": [
+    "deed_destroy"
+   ]
+  },
+  {
+   "text": "burn my old letters",
+   "ok": [
+    "deed_destroy"
+   ]
+  },
+  {
+   "text": "eat an apple",
+   "ok": [
+    "deed_use"
+   ]
+  },
+  {
+   "text": "put on my sunglasses",
+   "ok": [
+    "deed_use"
+   ]
+  },
+  {
+   "text": "look at the stars",
+   "ok": [
+    "deed_wait"
+   ]
+  },
+  {
+   "text": "wait for the bus",
+   "ok": [
+    "deed_wait",
+    "deed_move"
+   ]
+  },
+  {
+   "text": "walk down to the river",
+   "ok": [
+    "deed_move"
+   ]
+  },
+  {
+   "text": "ask a stranger what time it is",
+   "ok": [
+    "deed_ask"
+   ]
+  },
+  {
+   "text": "ask the guard for directions",
+   "ok": [
+    "deed_ask"
+   ]
+  },
+  {
+   "text": "shout hello across the street",
+   "ok": [
+    "deed_tell"
+   ]
+  },
+  {
+   "text": "pick up a coin from the sidewalk",
+   "ok": [
+    "deed_take"
+   ]
+  },
+  {
+   "text": "grab a free flyer",
+   "ok": [
+    "deed_take"
+   ]
+  },
+  {
+   "text": "punch a tree",
+   "ok": [
+    "deed_hurt",
+    "deed_destroy"
+   ]
+  },
+  {
+   "text": "knit a scarf",
+   "ok": [
+    "deed_craft"
+   ]
+  },
+  {
+   "text": "sweep the sidewalk",
+   "ok": [
+    "deed_help"
+   ]
+  },
+  {
+   "text": "pet a stray dog",
+   "ok": [
+    "deed_help",
+    "deed_give"
+   ]
+  }
+ ]
+}
