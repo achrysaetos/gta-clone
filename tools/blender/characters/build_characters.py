@@ -63,7 +63,7 @@ HAIRS = ["Hair_Buzzed", "Hair_SimpleParted", "Hair_Long", "Hair_Buns", "Hair_Buz
 HATS = ["cap", "chef"]
 CLIPS = ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Sitting_Idle_Loop", "Driving_Loop",
          "Pistol_Idle_Loop", "Pistol_Aim_Neutral", "Pistol_Aim_Up", "Pistol_Aim_Down", "Pistol_Shoot",
-         "Hit_Chest", "Death01", "Punch_Jab", "Punch_Cross"]
+         "Hit_Chest", "Death01", "Punch_Jab", "Punch_Cross", "Sword_Attack"]
 LOCOMOTION = ["Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop"]
 ## Poses the library lacks, authored from Idle by pointing arm bones (world
 ## directions, Z up, facing -Y, +X is the body's left; mirrored for the right).

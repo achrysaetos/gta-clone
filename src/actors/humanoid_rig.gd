@@ -34,9 +34,22 @@ const XFADE := 0.25
 const UPPER_BODY_ROOT := "spine_02"
 ## Shoulder height the aim pitch is measured from.
 const SHOULDER_HEIGHT := 1.4
-## Punch clips alternate; both play sped up to fit Humanoid.FISTS interval.
+## Swing clips and their playback rate, sped up to fit each weapon's interval.
+## Fists alternate the two punches.
+const SWINGS := {"Punch_Jab": 1.8, "Punch_Cross": 1.8, "Sword_Attack": 2.2}
 const PUNCHES := ["Punch_Jab", "Punch_Cross"]
-const PUNCH_RATE := 1.8
+## What each weapon (Items.WEAPONS) looks like in hand. grip: where the right hand
+## closes, as a fraction of the mesh's length from its rear end (-1: the mesh origin
+## is the grip). carry: aim pitch blend (-1 down .. 1 up) the arms hold while not
+## aiming, a two-handed hold taken from the two-handed aim clips. swing: its melee clip.
+const HOLDS := {
+	"pistol": {"grip": -1.0},
+	"shotgun": {"grip": 0.32, "carry": -0.6},
+	"smg": {"grip": 0.45, "carry": -0.6},
+	"bat": {"grip": 0.1, "carry": 1.0, "swing": "Sword_Attack"},
+}
+## The weapon mesh relative to the hand bone: barrel (mesh -Z) along the fingers (bone +Y), top toward bone +Z.
+const HAND_GRIP := {"rotation": Vector3(90, 0, 0), "position": Vector3(0.02, 0.09, 0.03)}
 ## A blow tips the trunk toward where it travels: peak angle (rad), rise and total time (s).
 const LEAN := {"angle": 0.4, "rise": 0.07, "time": 0.45, "bone": "spine_01"}
 ## The tree advances only when the body ticks it, so people inside buildings cost
@@ -91,7 +104,10 @@ const ROLE_UNIFORM := {"guard": "police", "shopkeeper": "shopkeeper"}
 static var _materials := {}
 static var _tree: AnimationNodeBlendTree
 
+## Holder at the right hand; its child is the mesh of the weapon in hand.
 var gun: Node3D
+## The weapon id whose mesh the holder shows ("" for none).
+var held := ""
 var body := "male"
 var build_name := "regular"
 var mesh: MeshInstance3D
@@ -218,7 +234,6 @@ func build(palette: Dictionary) -> void:
 	tree.tree_root = _tree_root(skeleton)
 	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	tree.active = true
-	tree.set(&"parameters/punch_rate/scale", PUNCH_RATE)
 	# Spread the reduced-rate advances of a crowd over different ticks.
 	_tick = get_instance_id() % FAR_STRIDE
 
@@ -230,7 +245,10 @@ func build(palette: Dictionary) -> void:
 	var hand := BoneAttachment3D.new()
 	hand.bone_name = "hand_r"
 	skeleton.add_child(hand)
-	gun = _make_gun()
+	gun = Node3D.new()
+	gun.name = "Held"
+	gun.rotation_degrees = HAND_GRIP["rotation"]
+	gun.position = HAND_GRIP["position"]
 	hand.add_child(gun)
 	gun.visible = false
 
@@ -309,10 +327,12 @@ static func _tree_root(sk: Skeleton3D) -> AnimationNodeBlendTree:
 
 	var hand := AnimationNodeTransition.new()
 	bt.add_node("punch_hand", hand)
-	for p in PUNCHES.size():
-		hand.add_input(PUNCHES[p])
-		_clip(bt, PUNCHES[p], PUNCHES[p])
-		bt.connect_node("punch_hand", p, PUNCHES[p])
+	var p := 0
+	for swing in SWINGS:
+		hand.add_input(swing)
+		_clip(bt, swing, swing)
+		bt.connect_node("punch_hand", p, swing)
+		p += 1
 	bt.add_node("punch_rate", AnimationNodeTimeScale.new())
 	bt.connect_node("punch_rate", 0, "punch_hand")
 	_one_shot(bt, "punch", "state", "punch_rate", upper)
@@ -346,11 +366,21 @@ static func _filter(node: AnimationNode, paths: Array[NodePath]) -> void:
 		node.set_filter_path(p, true)
 
 
-func _make_gun() -> Node3D:
-	var g: Node3D = (load("res://assets/generated/pistol.glb") as PackedScene).instantiate()
-	g.rotation_degrees = Vector3(0, 180, -90)
-	g.position = Vector3(0.02, 0.09, 0.03)
-	return g
+## Puts the mesh of weapon `id` (a HOLDS key, or "" for none) in the hand.
+func _hold(id: String) -> void:
+	if id == held:
+		return
+	held = id
+	for c in gun.get_children():
+		c.free()
+	if id == "":
+		return
+	var m: Node3D = (load("res://assets/generated/%s.glb" % Items.def(id)["mesh"]) as PackedScene).instantiate()
+	var grip: float = HOLDS[id]["grip"]
+	if grip >= 0.0:
+		var box: AABB = (m.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()
+		m.position = -Vector3(box.get_center().x, box.get_center().y, box.end.z - grip * box.size.z)
+	gun.add_child(m)
 
 
 ## Gait weights for a body speed, slowest first; they sum to 1.
@@ -389,11 +419,17 @@ func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "mov
 		# Blend2 chains: layer i covers everything below it by w[i] / (w[0] + .. + w[i]).
 		below += w[i]
 		_set_param(MIX_PARAMS[i], snappedf(w[i] / below if below > 0.0 else 0.0, PARAM_STEP))
+	var weapon: String = get_parent().weapon
+	var in_hand := weapon if HOLDS.has(weapon) and pose == "move" and _state != "dead" else ""
+	_hold(in_hand)
+	gun.visible = in_hand != ""
 	var aimed := aiming and armed and pose == "move"
-	_set_param(&"parameters/aim/blend_amount", 1.0 if aimed else 0.0)
+	var carry: float = HOLDS[in_hand].get("carry", NAN) if in_hand != "" else NAN
+	_set_param(&"parameters/aim/blend_amount", 1.0 if aimed or not is_nan(carry) else 0.0)
 	if aimed:
 		_set_param(&"parameters/aim_pitch/blend_amount", snappedf(aim_blend(aim_point), PARAM_STEP))
-	gun.visible = armed
+	elif not is_nan(carry):
+		_set_param(&"parameters/aim_pitch/blend_amount", carry)
 	_sync_gaits(w)
 	_pending += delta
 	_tick += 1
@@ -518,12 +554,16 @@ func on_hurt(_amount: float, dir: Vector3, _kind: String) -> void:
 		tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 
 
-## Humanoid.attacked: a swing throws the other fist each time.
+## Humanoid.attacked: a melee weapon plays its swing; bare fists alternate.
 func on_attacked(kind: String) -> void:
 	if kind != "melee":
 		return
-	tree.set(&"parameters/punch_hand/transition_request", PUNCHES[_punch])
-	_punch = (_punch + 1) % PUNCHES.size()
+	var swing: String = HOLDS.get(get_parent().weapon, {}).get("swing", "")
+	if swing == "":
+		swing = PUNCHES[_punch]
+		_punch = (_punch + 1) % PUNCHES.size()
+	tree.set(&"parameters/punch_hand/transition_request", swing)
+	tree.set(&"parameters/punch_rate/scale", SWINGS[swing])
 	tree.set(&"parameters/punch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 

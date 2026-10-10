@@ -68,6 +68,9 @@
         "Surrender": {
           "length": 0.417
         },
+        "Sword_Attack": {
+          "length": 1.533
+        },
         "Walk": {
           "length": 1.333,
           "speed": 0.975
@@ -199,6 +202,9 @@
         },
         "Surrender": {
           "length": 0.417
+        },
+        "Sword_Attack": {
+          "length": 1.533
         },
         "Walk": {
           "length": 1.333,

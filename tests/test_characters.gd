@@ -305,6 +305,33 @@ func test_uniforms_and_builds(h: GameHarness) -> void:
 	h.check(outfits.size() >= 5, "residents wear at least five different outfits (%d)" % outfits.size())
 
 
+func test_weapon_in_hand(h: GameHarness) -> void:
+	await _start_on_open_road(h)
+	var rig := h.player.rig
+	var apart := {}
+	for id in ["pistol", "shotgun", "smg", "bat"]:
+		h.player.give_weapon(id)
+		await h.seconds(0.5)
+		h.check(rig.held == id and rig.gun.is_visible_in_tree() and rig.gun.get_child_count() == 1, "the %s is in hand" % id)
+		apart[id] = _bone(rig, "hand_l").distance_to(_bone(rig, "hand_r"))
+		var forearm := (_bone(rig, "hand_r") - _bone(rig, "lowerarm_r")).normalized()
+		var along := (-rig.gun.global_basis.z).normalized().dot(forearm)
+		h.check(along > 0.8, "the %s points along the forearm (cos %.2f)" % [id, along])
+		if HumanoidRig.HOLDS[id].has("carry"):
+			h.check(apart[id] < 0.2, "the %s is held in both hands (%.2f m apart)" % [id, apart[id]])
+	h.note("hands apart: %s" % [apart])
+	var swung := false
+	h.tap("melee")
+	for i in 20:
+		await h.step()
+		swung = swung or rig.tree.get("parameters/punch_hand/current_state") == "Sword_Attack" and rig.tree.get("parameters/punch/active")
+	h.check(swung, "the bat swings")
+	h.player.select_weapon("fists")
+	await h.seconds(0.6)
+	h.check(not rig.gun.is_visible_in_tree(), "nothing in hand with bare fists")
+	h.check(_bone(rig, "hand_l").distance_to(_bone(rig, "hand_r")) > 0.3, "and the hands come apart")
+
+
 func test_poses_close_up(h: GameHarness) -> void:
 	if not h.windowed():
 		h.note("windowed only: renders the poses and the crowd for review")
@@ -437,3 +464,11 @@ func test_outfits_and_combat_close_up(h: GameHarness) -> void:
 	h.note("player %s, suspect %s" % [h.player.rig.state(), ped.rig.state()])
 	await h.shot("characters2_cuffed_and_surrender_close")
 	h.player.restrained = false
+	ped.global_position += Vector3(0, 0, -30)
+	for id in ["shotgun", "smg", "pistol", "bat"]:
+		h.player.give_weapon(id)
+		await h.seconds(0.5)
+		await h.shot("characters2_hold_" + id)
+	h.tap("melee")
+	await h.seconds(0.25)
+	await h.shot("characters2_hold_bat_swing")
