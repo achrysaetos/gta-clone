@@ -10,7 +10,14 @@ enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURREN
 const SIGHT_RANGE := 24.0
 const FOV_DOT := -0.2
 const NEAR_SENSE := 4.0
+## One perception per Senses.SLICES physics frames (0.2 s at 60 Hz), each brain
+## on its own phase so the whole crowd never perceives on the same frame.
+## Frames count from the brain's spawn, not Engine.get_physics_frames(), so
+## when a brain perceives does not depend on how long the process has run.
 const PERCEIVE_INTERVAL := 0.2
+## Past this from the player an idle brain thinks every LOD_FRAMES frames.
+const LOD_RANGE := 40.0
+const LOD_FRAMES := 4
 const ARREST_RANGE := 1.7
 const ARREST_TIME := 1.2
 const GRIEVANCE_WINDOW := 2.0
@@ -22,7 +29,6 @@ const FOOD := ["chips", "soda"]
 const EAT := 45.0
 const SHELF_REACH := 1.4
 const CHAT_RANGE := 2.5
-const CHAT_COOLDOWN := 8.0
 ## How much of a grievance survives each retelling.
 const RUMOR_DECAY := 0.5
 const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson", "brawl"]
@@ -108,7 +114,11 @@ var _agent: NavigationAgent3D
 var _routine_i := 0
 var _wait := 0.0
 var _state_time := 0.0
-var _perceive_t := 0.0
+## Perceptions run by every brain so far; tests read it per frame.
+static var perceptions := 0
+var _phase := 0
+var _frames := 0
+var _lod_dt := 0.0
 var _threat: Node = null
 var _threat_pos := Vector3.ZERO
 var _pending_crimes: Array = []
@@ -143,6 +153,8 @@ func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array 
 
 func _ready() -> void:
 	body = get_parent()
+	# Spawn order within this world, so a rebuilt world gets the same phases.
+	_phase = get_tree().get_nodes_in_group("npc").size() % Senses.SLICES
 	_agent = NavigationAgent3D.new()
 	_agent.path_desired_distance = 0.3
 	_agent.target_desired_distance = 0.7
@@ -156,6 +168,7 @@ func _ready() -> void:
 	Events.crime_committed.connect(_on_crime)
 	Events.noise.connect(_on_noise)
 	Game.world.law.arrested.connect(_on_arrested)
+	Agency.ensure(Game.world)
 
 
 func _enter(s: State) -> void:
@@ -190,6 +203,7 @@ func _enter(s: State) -> void:
 
 func _physics_process(delta: float) -> void:
 	_state_time += delta
+	_frames += 1
 	if state == State.DEAD:
 		return
 	if _riding:
@@ -201,10 +215,17 @@ func _physics_process(delta: float) -> void:
 	if Game.sim_time < _knocked_until:
 		body.move_dir = Vector3.ZERO
 		return
-	_perceive_t -= delta
-	if _perceive_t <= 0.0:
-		_perceive_t = PERCEIVE_INTERVAL
+	if (_frames + _phase) % Senses.SLICES == 0:
+		perceptions += 1
 		_perceive()
+	if state == State.ROUTINE and story.is_empty() and Game.player \
+			and body.global_position.distance_squared_to(Game.player.global_position) > LOD_RANGE * LOD_RANGE:
+		_lod_dt += delta
+		if (_frames + _phase) % LOD_FRAMES == 0:
+			_tick_routine(_lod_dt)
+			_lod_dt = 0.0
+		return
+	_lod_dt = 0.0
 	match state:
 		State.ROUTINE: _tick_routine(delta)
 		State.REPORT: _tick_report()
@@ -332,8 +353,6 @@ func _perceive() -> void:
 	var player: Humanoid = Game.player
 	if player == null or player.dead:
 		return
-	if role in ["resident", "pedestrian"] and state == State.ROUTINE:
-		_maybe_chat()
 	var hostile := hostile_to(player.persist_id)
 	if hostile and role == "shopkeeper" and not _in_home(player):
 		for door in get_tree().get_nodes_in_group("door"):
@@ -411,34 +430,30 @@ func hostile_to(actor_id: String) -> bool:
 	return opinions.get(actor_id, 0.0) <= Factions.HOSTILE or Game.world.factions.is_hostile(body.faction, actor_id)
 
 
-var _chat_cooldown := 0.0
+## Idle and out on the street: the gossip process may pair this mind with a
+## neighbor (Processes.ROWS gossip).
+func free_to_chat() -> bool:
+	return role in ["resident", "pedestrian"] and free_to_listen()
 
 
-## Idle neighbors pass on what they know about people: each retelling carries
-## half the grievance, so a crime's reputation spreads and fades with distance.
-func _maybe_chat() -> void:
-	_chat_cooldown -= PERCEIVE_INTERVAL
-	if _chat_cooldown > 0.0 or memory.is_empty() and lonely < LONELY / 2.0:
-		return
-	var reach: float = CHAT_RANGE * trait_value("chat_range", 1.0)
-	for other in get_tree().get_nodes_in_group("npc"):
-		if other == body or other.dead or other.inside or other.faction != body.faction:
-			continue
-		if other.global_position.distance_to(body.global_position) > reach:
-			continue
-		var them: NpcBrain = other.get_node("Brain")
-		if them.state != State.ROUTINE or not memory.is_empty() and memory.all(func(m): return them.knows(m)):
-			continue
-		var told := false
+## Standing still for a word: anyone idle outdoors, whatever their job.
+func free_to_listen() -> bool:
+	return state == State.ROUTINE and _meet.is_empty() and not body.dead and not body.inside
+
+
+## A chat with a neighbor. With `kin` (same faction), each retold incident
+## carries half the grievance, so a crime's reputation spreads and fades with
+## distance, and both feel less lonely.
+func chat_with(them: NpcBrain, told_news: bool, kin: bool) -> void:
+	var told := told_news
+	if kin:
 		for m in memory:
 			if them.hear(m, self):
 				told = true
-		_chat_cooldown = CHAT_COOLDOWN * trait_value("chat_cooldown", 1.0)
 		lonely = maxf(lonely - CHAT_COMPANY, 0.0)
 		them.lonely = maxf(them.lonely - CHAT_COMPANY, 0.0)
-		if told:
-			_say("gossip")
-		return
+	if told:
+		_say("gossip")
 
 
 ## Learns of an incident from someone else. Returns false if already known.

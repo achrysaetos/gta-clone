@@ -113,8 +113,6 @@ func test_parse_refuses_out_of_scope_and_ill_typed_programs(h: GameHarness) -> v
 ## plan that succeeds, as dry-run plans do; random plans that mostly fail
 ## early (so each step also pays for ending its run) are reported alongside.
 func test_microbench_steps_and_preds(h: GameHarness) -> void:
-	var s := KitIR.fixture(7)
-	var interp := KitIR.detached(s)
 	var plan := {"steps": [
 		{"op": "make", "as": "note", "cat": "document", "name": "Note", "text": "hi", "tags": ["sincere"]},
 		{"op": "tag", "e": "#note", "tag": "romantic", "on": 1},
@@ -152,8 +150,13 @@ func test_microbench_steps_and_preds(h: GameHarness) -> void:
 		noisy._step(noisy._runs[noisy._runs.keys().min()])
 		walked += 1
 	var noisy_ms := (Time.get_ticks_usec() - t2) * 1000.0 / walked / 1000.0
-	var pred: Pred = Pred.parse({"all": [{"qty": [1, "cash", ">=", 5]}, {"any": [{"has": [1, 9]}, {"rel": [1, "regard", 2, ">", 10]}]},
-		{"not": {"knows": [2, 12]}}, {"tagged": [9, "readable"]}, {"cat_is": [9, "item"]}]}, {})
+	# K1 timed this on a store the step bench had drained, so the first leaf
+	# failed and all() stopped there: 3-4 ms that hid the full-tree cost. Every
+	# leaf now runs: all() holds and any() reaches its second branch.
+	var s := KitIR.fixture(7)
+	var pred: Pred = Pred.parse({"all": [{"qty": [1, "cash", ">=", 5]}, {"any": [{"has": [1, 9]}, {"rel": [1, "regard", 2, "<=", 10]}]},
+		{"not": {"knows": [2, 12]}}, {"tagged": [9, "drinkable"]}, {"cat_is": [9, "item"]}]}, {})
+	h.check(pred.eval(s, {}) and not Pred.parse({"has": [1, 9]}, {}).eval(s, {}), "the timed Pred evaluates every leaf")
 	var pred_ms := INF
 	for _rep in 5:
 		var t1 := Time.get_ticks_usec()
@@ -169,7 +172,9 @@ func test_microbench_steps_and_preds(h: GameHarness) -> void:
 		h.note("load %.1f: wall-clock gates reported, not asserted (user ruling 2026-10-09 for frame gates)" % load)
 		return
 	h.check(step_ms < 40.0, "1000 steps under 40 ms (%.2f ms; design target 20)" % step_ms)
-	h.check(pred_ms < 5.0, "1000 Pred evals under 5 ms (%.2f ms)" % pred_ms)
+	# R4 recalibrated 2026-10-10: full-tree evals measured 16-20 ms at load 3.3,
+	# so 35 ms catches a 2x regression, as the step bound does.
+	h.check(pred_ms < 35.0, "1000 Pred evals under 35 ms (%.2f ms; rework target 5)" % pred_ms)
 
 
 ## The one-minute load average, or 0 where sysctl is missing.
