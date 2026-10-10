@@ -39,6 +39,16 @@ uniform float wind_sway = 0.03;
 uniform float upper_share = 0.38;
 uniform float storefront_share = 0.8;
 uniform bool sign_emits = false;
+// Keeps the followed actor in view among imported towers (NycView).
+// slice_mode 0: within slice_center.w meters and on the camera's side of the
+// actor, nothing above slice_height draws. slice_mode 1: inside a cylinder of
+// radius slice_center.w around the ray from the actor to the camera, walls
+// fade to a dither that keeps a fifth of the pixels.
+uniform bool slice_on = false;
+uniform int slice_mode = 0;
+uniform vec4 slice_center = vec4(0.0);
+uniform vec3 slice_to_cam = vec3(0.0, 0.0, 1.0);
+uniform float slice_height = 3.0;
 
 // 0 disables window lighting (props, the shop).
 instance uniform int window_seed = 0;
@@ -86,6 +96,25 @@ void vertex() {
 }
 
 void fragment() {
+	if (slice_on) {
+		vec3 rel = wpos - slice_center.xyz;
+		if (slice_mode == 0) {
+			if (wpos.y > slice_height && length(rel.xz) < slice_center.w && dot(rel.xz, slice_to_cam.xz) > -2.0) {
+				discard;
+			}
+		} else {
+			float along = dot(rel, slice_to_cam);
+			float lateral = length(rel - slice_to_cam * along);
+			if (along > 1.0 && lateral < slice_center.w) {
+				const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+				ivec2 px = ivec2(FRAGCOORD.xy) % 4;
+				float keep = mix(0.2, 1.0, smoothstep(slice_center.w * 0.6, slice_center.w, lateral));
+				if ((BAYER[px.y * 4 + px.x] + 0.5) / 16.0 > keep) {
+					discard;
+				}
+			}
+		}
+	}
 	vec3 c = COLOR.rgb;
 	float rough = COLOR.a;
 	vec2 p = projected_uv(wpos, wnrm);

@@ -263,6 +263,8 @@ func _apply_grade(h: float, wet: float) -> void:
 
 
 var _hidden_occluders := {}
+## Off when the level keeps the player in view another way (NycView).
+var hide_occluders := true
 
 
 ## Hides backdrop buildings standing between the camera and anyone the player
@@ -270,6 +272,12 @@ var _hidden_occluders := {}
 ## keeps working.
 func _update_occluders() -> void:
 	if player == null:
+		return
+	if not hide_occluders:
+		for root in _hidden_occluders:
+			if is_instance_valid(root):
+				root.visible = true
+		_hidden_occluders = {}
 		return
 	var watched: Array[Node3D] = [player.vehicle if player.vehicle else player]
 	for n in get_tree().get_nodes_in_group("npc"):

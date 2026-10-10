@@ -24,17 +24,23 @@ const DASH_EVERY := 9.0
 const JUNCTION_CLEAR := 13.0
 
 var _seed := 0
+var _material: ShaderMaterial
 
 
 static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng: RandomNumberGenerator) -> void:
 	var b := NycBuilder.new()
 	b._seed = rng.seed
+	b._material = Materials.palette().duplicate()
 	b._ground(nav, data)
 	b._blocks(nav, data)
 	b._markings(nav, data)
 	for t in data["towers"]:
 		b.tower(nav, t)
 	WorldBuilder._decor_batched(nav, data["decor"])
+	var view := NycView.new()
+	view.name = "NycView"
+	view.material = b._material
+	world.add_child(view)
 	_populate(world, data, rng)
 
 
@@ -159,7 +165,7 @@ func tower(nav: Node3D, t: Dictionary) -> StaticBody3D:
 	body.set_meta("height", h)
 	var mi := MeshInstance3D.new()
 	mi.name = "Facade"
-	st.set_material(Materials.palette())
+	st.set_material(_material)
 	mi.mesh = st.commit()
 	body.add_child(mi)
 	var cs := CollisionShape3D.new()
