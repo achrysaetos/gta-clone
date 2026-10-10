@@ -124,6 +124,8 @@ func _ready() -> void:
 	add_child(rig)
 	rig.build(palette)
 	rig.footstep.connect(_on_footstep)
+	hurt.connect(rig.on_hurt)
+	attacked.connect(rig.on_attacked)
 	_rng.seed = hash(persist_id) ^ (Game.world.world_seed if Game.world else 0)
 	if persist_id != "":
 		Game.register(self)
@@ -172,7 +174,7 @@ func _physics_process(delta: float) -> void:
 		var want := atan2(-face.x, -face.z)
 		rotation.y = lerp_angle(rotation.y, want, clampf(TURN_RATE * delta, 0, 1))
 	var moved := get_real_velocity()
-	rig.animate(delta, Vector2(moved.x, moved.z).length(), aiming, armed and not dead)
+	rig.animate(delta, Vector2(moved.x, moved.z).length(), aiming, armed and not dead, HumanoidRig.pose_for(self), aim_point)
 
 
 func _separation() -> Vector3:
