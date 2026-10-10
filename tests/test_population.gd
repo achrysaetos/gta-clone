@@ -197,3 +197,33 @@ func test_residents_walk_at_a_natural_pace(h: GameHarness) -> void:
 	var median: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
 	h.note("walking speed median %.2f m/s over %d samples" % [median, speeds.size()])
 	h.check(median >= 1.3 and median <= 1.5, "median walking speed %.2f m/s is within 1.3-1.5" % median)
+
+
+## Backlog 4.4i: a walker waits at the curb while a car stands on the
+## crossing, rather than stepping out and walking round it on the road.
+func test_walker_waits_for_a_car_on_the_crossing(h: GameHarness) -> void:
+	var c: Dictionary = LevelMicro.data()["crossings"][1]
+	while not Crossings.walk(c):
+		await h.step()
+	var car: Car = Game.entity("car_civ_1")
+	car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(c["at"], 0.5, -LevelMicro.LANE))
+	car.linear_velocity = Vector3.ZERO
+	var ped: Humanoid = Game.entity("npc_ped_1")
+	ped.global_position = Vector3(c["at"], LevelMicro.CURB, -7.0)
+	ped.velocity = Vector3.ZERO
+	ped.get_node("Brain").routine = [{"pos": Vector3(c["at"], LevelMicro.CURB, 8.0), "wait_min": 5.0, "wait_max": 5.0}]
+	ped.get_node("Brain")._routine_i = 0
+	var stepped_out := false
+	for i in 3 * 60:
+		await h.step()
+		stepped_out = stepped_out or ped.global_position.z > LevelMicro.ROAD_Z.x + 0.3
+	h.check(not stepped_out, "the walker stays on the curb while the car is on the crossing (at %s)" % str(ped.global_position))
+	car.global_position = Vector3(-60, 0.5, 60)
+	var crossed_at := Vector3.INF
+	for i in 30 * 60:
+		await h.step()
+		if ped.global_position.z > 0.0:
+			crossed_at = ped.global_position
+			break
+	h.note("ped at %s state %d move %s vel %s" % [str(ped.global_position), ped.get_node("Brain").state, str(ped.move_dir), str(ped.velocity)])
+	h.check(crossed_at != Vector3.INF and absf(crossed_at.x - c["at"]) < Crossings.HALF_WIDTH, "and crosses on the band once the car has gone (at %s)" % str(crossed_at))

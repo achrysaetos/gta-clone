@@ -520,7 +520,7 @@ func _buy_food(place: String) -> bool:
 	body.money -= price
 	Game.world.economy.deposit(v.faction, price)
 	_eat()
-	Sfx.play_at("cash", body.global_position, -8.0)
+	Sfx.play("cash", body.global_position, -8.0)
 	return true
 
 
@@ -845,7 +845,7 @@ func _crossing_waypoint(target: Vector3) -> Vector3:
 		if best == null:
 			continue
 		var near_line := absf(me[across] - best["at"]) < 1.0
-		if near_line and my_side != 0 and not Crossings.walk(best):
+		if near_line and my_side != 0 and (not Crossings.walk(best) or _car_on_band(best)):
 			return me
 		var p := me
 		if my_side == 0 or near_line:
@@ -856,6 +856,17 @@ func _crossing_waypoint(target: Vector3) -> Vector3:
 			p[along] = (road.y + 1.0) if my_side > 0 else (road.x - 1.0)
 		return p
 	return target
+
+
+## A car stands on the crossing's band (nose, middle or tail).
+func _car_on_band(c: Dictionary) -> bool:
+	for car: Car in get_tree().get_nodes_in_group("car"):
+		if not car.visible:
+			continue
+		for end in [-2.0, 0.0, 2.0]:
+			if Crossings.in_band(c, car.global_position + car.global_basis.z * end):
+				return true
+	return false
 
 
 func _side(v: float, road: Vector2) -> int:

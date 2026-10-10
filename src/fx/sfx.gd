@@ -139,12 +139,6 @@ func attach(name: String, node: Node3D, volume_db := 0.0) -> AudioStreamPlayer3D
 	return p
 
 
-## Positional one-shot. Its last caller is npc_brain.gd, owned by the ai track;
-## delete this once that line calls play().
-func play_at(name: String, pos: Vector3, volume_db := 0.0, pitch := 1.0) -> void:
-	play(name, pos, volume_db, pitch)
-
-
 ## Ground material at a point: a collider's "surface" meta wins, then any
 ## building interior counts as wood, else concrete.
 func surface_at(pos: Vector3) -> String:
