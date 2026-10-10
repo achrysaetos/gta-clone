@@ -295,3 +295,4 @@ ts	phase	decision	why	evidence	result
 2026-10-10T20:58Z	interp-W	gossip process replaces and deletes NpcBrain._maybe_chat: polls each Senses slice, rests 12.8 game min (8 s) after a chat, carries store stories via inform to any idle listener and crime memories to the same faction	design W2 unit	test_rumors 3/3, test_life 10/10 unchanged except a test knob; rumor scenario believers 2 -> 5	done
 2026-10-10T20:58Z	interp-W	Senses place lookup reads cached place positions instead of Store.near + within	profiled busy world: senses 0.173 ms/frame, 0.153 of it the place lookup	agency 0.211 -> 0.061 ms/frame (load 5)	done
 2026-10-10T20:58Z	interp-W	no guess_author or last_visit rules in W2	timebox; neither is on an acceptance test path	none	deferred
+2026-10-10T21:10Z	interp-W	report written; test_perf at load 3: driving p95 1.96, crowd 2.77, busy world 2.67 ms headless; rendered 15.15 ms	timebox near its end	docs/tracks/interp-W.md	done
