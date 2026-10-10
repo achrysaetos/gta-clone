@@ -2,7 +2,8 @@ class_name Door
 extends Node3D
 ## Hinged door, hinge at the origin, leaf along +X, outside toward -Z (the
 ## asset convention). A faction-owned door refuses entry to actors that faction
-## is hostile to.
+## is hostile to. It can be locked from the inside (key_side), and it is
+## wedged while a blocking prop rests in the doorway (Verbs.wedge).
 
 const PATH := "res://assets/generated/door.glb"
 ## Positive yaw swings the leaf outward (toward -Z).
@@ -14,6 +15,7 @@ const OPEN_ANGLE := 1.75
 @export var height := 2.3
 
 var is_open := false
+var locked := false
 var interact_radius := 1.8
 var _leaf: AnimatableBody3D
 var _shape: CollisionShape3D
@@ -59,7 +61,7 @@ func _physics_process(delta: float) -> void:
 	_auto_close -= delta
 	for h in get_tree().get_nodes_in_group("npc"):
 		if not h.dead and h.global_position.distance_to(interact_position()) < 1.6:
-			if not is_open:
+			if not is_open and not wedged() and (not locked or h.faction == owner_faction):
 				set_open(true)
 				_auto_close = 2.5
 			elif _auto_close > 0.0:
@@ -93,18 +95,18 @@ func interact_position() -> Vector3:
 	return global_transform * Vector3(width / 2, 0, 0)
 
 
-func interact_options(actor: Humanoid) -> Array:
-	if locked_for(actor):
-		return [{"action": "interact", "label": "Locked", "enabled": false}]
-	return [{"action": "interact", "label": "Close door" if is_open else "Open door"}]
+func verb_props(actor: Humanoid) -> Dictionary:
+	var key_side := to_local(actor.global_position).z >= 0.0
+	return {"door": true, "name": "door", "open": is_open, "lockable": true, "locked": locked, "key_side": key_side,
+		"unlocked": not locked_for(actor) and not locked, "unwedged": not wedged()}
 
 
-func interact(actor: Humanoid, action: String) -> void:
-	if action != "interact" or locked_for(actor):
-		Sfx.play("click", global_position)
-		return
-	set_open(not is_open)
-	Sfx.play("door", global_position)
+## True while a blocking prop rests in the doorway, uncarried and whole.
+func wedged() -> bool:
+	for p in get_tree().get_nodes_in_group("door_block"):
+		if not p.broken and p.carrier == null and p.global_position.distance_to(interact_position()) < Verbs.WEDGE_REACH:
+			return true
+	return false
 
 
 func set_open(v: bool) -> void:
@@ -118,9 +120,10 @@ func lock_against(actor: Humanoid) -> void:
 
 
 func save_state() -> Dictionary:
-	return {"open": is_open}
+	return {"open": is_open, "locked": locked}
 
 
 func load_state(d: Dictionary) -> void:
 	is_open = d["open"]
+	locked = d.get("locked", false)
 	_angle = OPEN_ANGLE if is_open else 0.0

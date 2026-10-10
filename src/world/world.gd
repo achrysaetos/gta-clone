@@ -28,6 +28,9 @@ const SHOP_SPILL := 2.2
 const RAIN_LIGHT := {"sun": 0.18, "shadow": 0.3, "ambient": 1.6, "saturation": 0.8, "overcast": 0.9}
 
 @export var world_seed := 1337
+## Which level _build_content builds: "micro" (LevelMicro) or an imported
+## area named in NycLevel.AREAS.
+@export var level := "micro"
 
 var camera: IsoCamera
 var law: Law
@@ -102,16 +105,20 @@ func _build_content() -> void:
 	nm.agent_radius = 0.3
 	nm.agent_height = 1.8
 	nm.agent_max_climb = 0.3
-	var ext := LevelMicro.EXTENT
+	var data := NycLevel.data(level) if NycLevel.AREAS.has(level) else LevelMicro.data()
+	var ext: Rect2 = data.get("extent", LevelMicro.EXTENT)
 	nm.filter_baking_aabb = AABB(Vector3(ext.position.x, -2, ext.position.y), Vector3(ext.size.x, 8, ext.size.y))
 	nav.navigation_mesh = nm
 	nav.add_to_group("nav_source")
 	_content.add_child(nav)
-	var data := LevelMicro.data()
 	spawn_points = data["spawn_points"]
-	WorldBuilder.build(_content, nav, data, rng)
-	GroundDetail.scatter(_content, data, world_seed)
-	nav.bake_navigation_mesh(false)
+	if NycLevel.AREAS.has(level):
+		NycBuilder.build(_content, nav, data, rng)
+		NycBuilder.bake_tiles(nav, ext)
+	else:
+		WorldBuilder.build(_content, nav, data, rng)
+		GroundDetail.scatter(_content, data, world_seed)
+		nav.bake_navigation_mesh(false)
 	_spawn_player(data["player"])
 	camera.target = player
 	camera.snap()
@@ -258,6 +265,8 @@ func _apply_grade(h: float, wet: float) -> void:
 
 
 var _hidden_occluders := {}
+## Off when the level keeps the player in view another way (NycView).
+var hide_occluders := true
 
 
 ## Hides backdrop buildings standing between the camera and anyone the player
@@ -265,6 +274,12 @@ var _hidden_occluders := {}
 ## keeps working.
 func _update_occluders() -> void:
 	if player == null:
+		return
+	if not hide_occluders:
+		for root in _hidden_occluders:
+			if is_instance_valid(root):
+				root.visible = true
+		_hidden_occluders = {}
 		return
 	var watched: Array[Node3D] = [player.vehicle if player.vehicle else player]
 	for n in get_tree().get_nodes_in_group("npc"):

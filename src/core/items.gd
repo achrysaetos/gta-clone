@@ -1,11 +1,15 @@
 class_name Items
 ## Static item definitions. Pickups and inventories refer to items by id.
+## Row keys are the item's properties for Verbs: edible, drinkable and medical
+## items are consumed (heal restores hp, nutrition lowers hunger); ignites
+## lights fires; liquid_fuel is the fuel a prop gains when it is poured on.
 
 const DEFS := {
-	"soda": {"name": "Soda", "price": 3, "mesh": "soda_can", "color": Color("c2463a"), "heal": 5},
-	"chips": {"name": "Chips", "price": 4, "mesh": "chips_bag", "color": Color("e8b83a"), "heal": 5},
-	"medkit": {"name": "Medkit", "price": 25, "mesh": "medkit", "color": Color("eeeeee"), "heal": 50},
+	"soda": {"name": "Soda", "price": 3, "mesh": "soda_can", "color": Color("c2463a"), "heal": 5, "drinkable": true, "nutrition": 15.0},
+	"chips": {"name": "Chips", "price": 4, "mesh": "chips_bag", "color": Color("e8b83a"), "heal": 5, "edible": true, "nutrition": 45.0},
+	"medkit": {"name": "Medkit", "price": 25, "mesh": "medkit", "color": Color("eeeeee"), "heal": 50, "medical": true},
 	"lighter": {"name": "Lighter", "price": 2, "mesh": "lighter", "color": Color("d4483b"), "ignites": true},
+	"gas_can": {"name": "Gas Can", "price": 12, "mesh": "gas_can", "color": Color("c23a2e"), "liquid_fuel": 40.0},
 	"watch": {"name": "Gold Watch", "price": 120, "mesh": "watch_box", "color": Color("3f7f86")},
 	## Owned cash is the owner's till (Economy); unowned cash is a fixed sum.
 	"cash": {"name": "Cash", "price": 0, "mesh": "cash_bundle", "color": Color("6fa85a"), "money": 60, "till": true},

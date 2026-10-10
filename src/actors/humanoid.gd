@@ -55,6 +55,12 @@ var money := 0
 ## 0 = fed, 100 = starving. Rises with time; eating lowers it.
 var hunger := 20.0
 var inventory: Array[String] = []
+## One entry per stolen item in the inventory: evidence of theft.
+var stolen: Array[String] = []
+## A prop in the hands (Verbs lift); it follows the body.
+var carrying: Destructible = null
+## Seconds left committed to a verb; controllers do not move the body meanwhile.
+var busy := 0.0
 ## In hand (an Items.WEAPONS key), and everything carried in slot order.
 var weapon := "fists"
 var weapons: Array[String] = ["fists"]
@@ -133,6 +139,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	busy = maxf(busy - delta, 0.0)
 	if _reloading > 0.0:
 		_reloading -= delta
 		if _reloading <= 0.0:
@@ -155,6 +162,8 @@ func _physics_process(delta: float) -> void:
 	if _stagger > 0.0:
 		_stagger -= delta
 		target *= STAGGER_SPEED
+	if busy > 0.0:
+		target = Vector3.ZERO
 	var hv := Vector3(velocity.x, 0, velocity.z)
 	var rate := ACCEL if target.length() > hv.length() else DECEL
 	hv = hv.move_toward(target, rate * delta)
@@ -203,26 +212,24 @@ func interact_position() -> Vector3:
 	return global_position
 
 
-## Bodies can be searched. Nothing else about a living person is interactable yet.
-func interact_options(actor: Humanoid) -> Array:
-	if not dead or actor == self or (money == 0 and inventory.is_empty()):
-		return []
-	return [{"action": "interact", "label": "Search " + display_name, "crime": true}]
+## As a verb target: a person, or a body to search. Asked about itself, the
+## actor's own state.
+func verb_props(actor: Humanoid) -> Dictionary:
+	if actor == self:
+		return {"self": true, "carrying": carrying != null, "hidden": inside}
+	if inside or vehicle:
+		return {}
+	return {"name": display_name, "person": not dead, "searchable": dead and (money > 0 or not inventory.is_empty())}
 
 
-func interact(actor: Humanoid, action: String) -> void:
-	if interact_options(actor).is_empty() or action != "interact":
-		return
-	Game.world.law.commit(actor, "looting", global_position, faction)
-	actor.money += money
-	var found := "$%d" % money if money > 0 else ""
-	for id in inventory:
-		actor.add_item(id)
-		found += (", " if found != "" else "") + Items.display_name(id)
-	money = 0
-	inventory.clear()
-	Sfx.play("pickup", global_position)
-	Events.toast.emit("Found " + found)
+## Takes a prop into the hands, or (null) lets go of the one held. The prop
+## follows its carrier until it is set down.
+func carry(prop: Destructible) -> void:
+	if carrying:
+		carrying.carrier = null
+	carrying = prop
+	if prop:
+		prop.carrier = self
 
 
 func forward() -> Vector3:
@@ -465,6 +472,10 @@ func die(killer: Node, announce := true) -> void:
 	hp = 0.0
 	aiming = false
 	collision_layer = 0
+	if carrying:
+		var prop := carrying
+		carry(null)
+		prop.place(global_position + forward() * 0.6, rotation.y)
 	if vehicle:
 		vehicle.throttle = 0.0
 		vehicle.handbrake = true
@@ -474,9 +485,9 @@ func die(killer: Node, announce := true) -> void:
 		Events.died.emit(self, killer)
 
 
-## Consumes the most useful carried item: the smallest heal that is not
-## wasted, else the biggest. Returns the item used, or "" if none helped.
-func use_best_item() -> String:
+## The most useful carried item to heal with: the smallest heal that is not
+## wasted, else the biggest. "" when unhurt or nothing heals.
+func best_heal_item() -> String:
 	var missing := max_hp - hp
 	if missing < 1.0:
 		return ""
@@ -485,11 +496,7 @@ func use_best_item() -> String:
 		return ""
 	heals.sort_custom(func(a, b): return Items.def(a)["heal"] < Items.def(b)["heal"])
 	var enough := heals.filter(func(id): return Items.def(id)["heal"] >= missing)
-	var best: String = enough[0] if not enough.is_empty() else heals[-1]
-	inventory.erase(best)
-	heal(Items.def(best)["heal"])
-	Sfx.play("pickup", global_position, -4.0, 0.7)
-	return best
+	return enough[0] if not enough.is_empty() else heals[-1]
 
 
 func add_item(id: String) -> void:
@@ -532,7 +539,8 @@ func exit_vehicle() -> void:
 func save_state() -> Dictionary:
 	return {
 		"pos": SaveSystem.arr(global_position), "rot": rotation.y, "hp": hp, "dead": dead,
-		"money": money, "hunger": snappedf(hunger, 0.1), "inventory": inventory.duplicate(),
+		"money": money, "hunger": snappedf(hunger, 0.1), "inventory": inventory.duplicate(), "stolen": stolen.duplicate(),
+		"carrying": carrying.persist_id if carrying else "",
 		"weapon": weapon, "weapons": weapons.duplicate(), "rounds": rounds.duplicate(), "reserves": reserves.duplicate(),
 		"vehicle": vehicle.persist_id if vehicle else "",
 		"brain": get_node("Brain").save_state() if has_node("Brain") else {},
@@ -550,6 +558,10 @@ func load_state(d: Dictionary) -> void:
 	money = int(d["money"])
 	hunger = d.get("hunger", hunger)
 	inventory.assign(d["inventory"])
+	stolen.assign(d.get("stolen", []))
+	busy = 0.0
+	var held: String = d.get("carrying", "")
+	carry(Game.entity(held) if held != "" else null)
 	weapons.assign(d["weapons"])
 	weapon = d["weapon"]
 	rounds.clear()

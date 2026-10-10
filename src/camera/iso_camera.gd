@@ -14,6 +14,9 @@ const ZOOM_STEP := 2.0
 var target: Node3D
 var yaw := 45.0
 var zoom := 22.0
+## Degrees below the horizon; steeper looks down between tall buildings.
+var pitch := PITCH
+var _pitch_smooth := PITCH
 var _yaw_smooth := 45.0
 var _zoom_smooth := 22.0
 var _focus := Vector3.ZERO
@@ -61,6 +64,7 @@ func ground_axes() -> Array[Vector3]:
 func snap() -> void:
 	_yaw_smooth = yaw
 	_zoom_smooth = zoom
+	_pitch_smooth = pitch
 	if target:
 		_focus = _target_point()
 	_place()
@@ -79,6 +83,7 @@ func _target_point() -> Vector3:
 
 func _process(delta: float) -> void:
 	_yaw_smooth = lerpf(_yaw_smooth, yaw, clampf(delta * 8.0, 0, 1))
+	_pitch_smooth = lerpf(_pitch_smooth, pitch, clampf(delta * 4.0, 0, 1))
 	var speed_zoom := 0.0
 	if target and "linear_velocity" in target:
 		speed_zoom = clampf(target.linear_velocity.length() * 0.35, 0, 10)
@@ -91,7 +96,7 @@ func _process(delta: float) -> void:
 
 func _place() -> void:
 	size = _zoom_smooth
-	var basis := Basis.from_euler(Vector3(deg_to_rad(PITCH), deg_to_rad(_yaw_smooth), 0))
+	var basis := Basis.from_euler(Vector3(deg_to_rad(_pitch_smooth), deg_to_rad(_yaw_smooth), 0))
 	var shake_off := Vector3.ZERO
 	if _trauma > 0.0:
 		var t := _trauma * _trauma

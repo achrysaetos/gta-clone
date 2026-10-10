@@ -25,9 +25,9 @@ func test_robbing_the_register_takes_the_till(h: GameHarness) -> void:
 	h.world.economy.deposit("shop", 45)
 	var till := h.world.economy.balance("shop")
 	var cash: Pickup = Game.entity("pickup_cash_1")
-	h.check(cash.interact_options(h.player).any(func(o): return o["label"].contains("$%d" % till)), "prompt shows the till amount")
+	h.check(Verbs.options(h.player, cash).any(func(o): return o["label"].contains("$%d" % till)), "prompt shows the till amount")
 	var before := h.player.money
-	cash.interact(h.player, "interact_alt")
+	Verbs.perform(h.player, "steal", cash)
 	h.check_eq(h.player.money - before, till, "stole the whole till")
 	h.check_eq(h.world.economy.balance("shop"), 0, "till emptied")
 	SaveSystem.save("test_till")

@@ -36,7 +36,7 @@ func test_searching_a_body_is_looting(h: GameHarness) -> void:
 	await h.tap("interact")
 	h.check_eq(h.player.money, 25, "took the cash")
 	h.check("chips" in h.player.inventory, "took the chips")
-	h.check(victim.interact_options(h.player).is_empty(), "an emptied body offers nothing")
+	h.check(Verbs.options(h.player, victim).is_empty(), "an emptied body offers nothing")
 	h.check(witnessed.any(func(x): return x[0] == witness and x[1] == "looting"), "the bystander saw the looting")
 	SaveSystem.save("test_loot")
 	await SaveSystem.load_slot("test_loot")
