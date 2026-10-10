@@ -81,3 +81,54 @@ The new GLBs have 1036 to 1380 triangles each. The civilian cars have 7 surfaces
 | 4.3.5 | Vehicle contact sheet shows hatch, van and police | look (tools/render_assets.gd) | contact_sheet_vehicles has 4 models |
 | 4.3.6 | Police overtake a stalled, non-yielding car by using the oncoming lane | vehicles | a patrol car passes a car stalled in its lane |
 | 4.3.7 | The headless perf gate is unreliable on a shared machine: run it serially or against a load-normalized baseline | coordinator | the gate passes on an idle machine and fails on a real regression |
+
+## Integration (integrate-police)
+
+Milestone-1 at `8890b47` did not parse. The vehicles track's police were written against the old player-only Law, and the gameplay track had changed Law to one case per suspect. This section covers the port, plus two defects that only showed once both tracks ran together.
+
+### What landed
+
+- **Police on the per-suspect Law.** `PoliceDriver.case_id()` is the player's persist id. The driver reads `Law.has_case`, `stars`, `last_known` and `suspect_seen` for that id. It also passes the id to `NpcBrain.dispatch` and `stand_down`. `Dispatch` deploys toward the player's last known position. Patrol cars work only the player's case. NPC cases are not trivial to add, because `Dispatch` listens to `wanted_changed`, which Law emits only for the player, and a unit holds one case.
+- **Traffic waits at the stop line for a held junction** (`traffic_driver.gd`, `_advance`). A van that brakes late could creep within 0.05 m of the stop line. `_advance` then moved it onto the junction lane, where the claim is never checked again, so it drove through a junction another car held. This happened in the full-suite run of `test_traffic_drives_a_minute_on_its_lanes`, where the van hit `car_traffic_4` at (27.2, -1.8). Now a car does not advance onto a junction lane without that junction's claim, unless it is panicking. Both merged behaviors remain. Sirens still make traffic yield (`yielding()`), and only the head of a queue claims a junction (`obstacle >= remaining`).
+- **A patrol car backs out of a standoff** (`police_driver.gd`, `_unstick`). On its way back to the garage a unit crossed the junction while a turning car held it. Each car's probe saw the other, and both waited for 30 s or more (measured). Now a unit held at a standstill by a vehicle on its route for `BLOCKED_TIME` (3 s) backs straight out. The reverse steer is now held for the whole back-off. Before, the trigger frame's steer was overwritten in the same frame, so the documented opposite lock never applied. Pushing against a wall now really reverses with opposite lock.
+
+### Tests
+
+| Test | Shows |
+| --- | --- |
+| `test_traffic: test_car_at_the_stop_line_waits_for_a_held_junction` (new) | A van creeping at the stop line never enters a junction another car holds, then drives in once it is free. It fails without the fix (measured, "the van never enters..."). |
+| `test_police: test_returning_unit_backs_out_of_a_standoff` (new) | The logged standoff, staged from the measured positions. The unit parks and the turning car drives on. It fails on both asserts without the fix (measured). |
+| `test_police: test_patrol_car_answers_two_stars_and_chases` (staging changed) | The tree is paused around the `police_01_arrival` capture. In windowed runs the capture advanced sim time by seconds, measured as the patrol car arriving 29 m further on and its officer out and shooting. The player was then WASTED before the getaway. The capture now takes 0.00 s of sim time (measured). The assertions are unchanged. |
+| `test_chain` (route changed, outside this brief's write list) | One waypoint (25, -32.6) on the cone line. The escape used to hit a cone only because a traffic car slowed the player at x 13 to 20. With the stop-line fix that car waits, the player arrives faster and runs about 1.7 m wide of the cones (measured path). The assertion is unchanged, and cone 18 still breaks. |
+
+### Shots
+
+Windowed `test_police` passed 6/6. I looked at all four shots.
+
+- `docs/evidence/integrate-police_03_dismount.png` shows the cruiser pulled up behind the stopped player car. The light bar is lit and the officer is out ("Security! Freeze!").
+- `docs/evidence/integrate-police_04_ram.png` shows the 3-star unit ramming the player's car with its lights flashing.
+- `police_01_arrival` is captured at the 35 m mark, so the cruiser is outside the frame. `police_02_chase` shows the player at the east map edge without the cruiser, although the gap was 5.3 m just before the capture. The likely cause is the unit re-entering at an exit (`_at_exit` then `deploy_toward`) during the capture's frames. This is a guess and I did not verify it.
+
+### Measured numbers
+
+All runs used the same machine as above, at a load average of 2.6 to 5.6.
+
+- `tools/check.sh` reported no script errors.
+- `tools/test.sh` final runs were 94/94 twice, and 93/94 once (`test_car_fire` flake, below).
+- `test_perf` sim-only frame time was p50 1.37 to 1.56 ms and p95 2.52 to 2.73 ms, under the 4 ms gate.
+- `test_police` measured: arrival within 35 m in 6.0 s, a 5.3 m gap after a 134 m getaway, and wanted cleared 16.9 s after the player slipped away.
+
+### Deviations
+
+- `tests/test_chain.gd` is outside the brief's write list. It was changed under standing order 7, with the reason given above.
+- Police still ignore junction claims. The back-off recovers from the standoff but does not prevent the contact (follow-up 4.3.8).
+- `test_car_fire: test_shot_up_car_burns_explodes_and_ignites_a_bin` is flaky. It failed 3 of 8 runs both with and without the stop-line fix (measured), on "and throws them back". The likely source is `Humanoid.fire_at`, which draws weapon spread from the unseeded global `randf` (`humanoid.gd:224`). That makes gunfire differ from process to process, and the bystander's flee direction decides whether they end up farther from the car. This is inferred: I did not confirm the mechanism with a seeded run. It is not fixed here because `humanoid.gd` is outside this scope (follow-up 4.3.9).
+
+### Follow-up backlog rows
+
+| # | Item | Owner | Acceptance |
+| --- | --- | --- | --- |
+| 4.3.8 | Patrol cars without a siren take junction claims like traffic, and with a siren claim the junction so traffic waits | vehicles (police_driver.gd, traffic_driver.gd) | a returning unit never shares the junction with a car that holds it |
+| 4.3.9 | Weapon spread uses a seeded RNG (per shooter or per world), so headless runs are reproducible | gameplay (humanoid.gd) | `test_car_fire` gives the same result 10 runs out of 10 |
+| 4.3.10 | `GameHarness.shot` does not advance the simulation (pause around the capture), so windowed runs match headless | harness owner (tests/harness.gd) | sim time is unchanged across `h.shot` in a windowed run |
+| 4.3.11 | A blast push survives the flee brain for a few frames (the test now passes only when the bystander flees away) | gameplay/vehicles | a bystander 5 m from a blast moves away from it even when fleeing from a threat on the far side |
