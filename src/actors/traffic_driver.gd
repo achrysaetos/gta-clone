@@ -246,10 +246,18 @@ func _siren_holds(j: String) -> bool:
 	return false
 
 
-## Nobody but `asker` holds junction `j`: traffic and patrol cars alike.
+## Nobody but `asker` holds junction `j` (traffic and patrol cars alike),
+## and no patrol car has waited at its stop line longer. Traffic takes a free
+## junction first come; a siren-less unit queues, so cross traffic cannot
+## starve it. Equal waits go to the lower instance id.
 static func junction_free(tree: SceneTree, j: String, asker: Node) -> bool:
+	var mine: float = asker.waiting_since if asker is PoliceDriver and asker.waiting == j else INF
 	for d in tree.get_nodes_in_group("junction_user"):
-		if d != asker and d.claim == j and d.driving():
+		if d == asker or not d.driving():
+			continue
+		if d.claim == j:
+			return false
+		if d is PoliceDriver and d.waiting == j and (d.waiting_since < mine or d.waiting_since == mine and d.get_instance_id() < asker.get_instance_id()):
 			return false
 	return true
 

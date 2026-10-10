@@ -365,3 +365,46 @@ func test_two_stars_suspect_who_fires_draws_fire(h: GameHarness) -> void:
 		if not shots.is_empty():
 			break
 	h.check(not shots.is_empty(), "the officer shoots back")
+
+
+## Backlog 4.7b: claims queue in arrival order, so a returning unit at the
+## stop line of a busy junction is not starved by a stream of cross traffic.
+func test_returning_unit_gets_through_a_busy_junction(h: GameHarness) -> void:
+	h.player.global_position = Vector3(-40, LevelMicro.CURB, -30)
+	Game.entity("npc_guard").global_position = Vector3(140, 0.12, 140)
+	var stream := [[3, "north", 4.0], [4, "south", 16.0], [1, "north", 28.0], [2, "south", 36.0]]
+	for row in stream:
+		var d: TrafficDriver = Game.entity("npc_driver_%d" % row[0]).get_node("Driver")
+		d.edge = d.graph.edge_index("%s_entry>%s_in" % [row[1], row[1]])
+		d.next_edge = d.graph.edge_index("%s_in>%s_out" % [row[1], row[1]])
+		var s: float = d.graph.length(d.edge) - row[2]
+		var dir := d.graph.dir_at(d.edge, s)
+		d.car.global_transform = Transform3D(Basis.looking_at(dir), d.graph.point_at(d.edge, s) + Vector3.UP * 0.3)
+		d.car.linear_velocity = dir * TrafficDriver.CRUISE
+		d.claim = ""
+		d.obstacle = 0.0
+	var leader: TrafficDriver = Game.entity("npc_driver_3").get_node("Driver")
+	leader.claim = leader.graph.edges[leader.next_edge]["junction"]
+	var p1 := _unit(1)
+	p1._show(true)
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(LevelMicro.CROSS_X.x - 9.0, 0.5, LevelMicro.LANE))
+	p1.car.linear_velocity = Vector3.ZERO
+	p1._set_mode(PoliceDriver.Mode.RETURN)
+	var t0 := Game.sim_time
+	var entered := -1.0
+	var order := []
+	var was_in := {}
+	for i in 20 * 60:
+		await h.step()
+		for d in h.tree.get_nodes_in_group("traffic_driver"):
+			var inside := _in_box(d.car)
+			if inside and not was_in.get(d, false):
+				order.append("%s@%.1f" % [d.body.persist_id, Game.sim_time - t0])
+			was_in[d] = inside
+		if _in_box(p1.car):
+			entered = Game.sim_time - t0
+			break
+	h.note("unit entered at %.1f s; traffic before it: %s" % [entered, str(order)])
+	h.check(entered > 0.0, "the unit enters the busy junction")
+	h.check(order.size() <= 1, "only the car already at the line goes first; later arrivals queue behind the unit (%d went first)" % order.size())
+	h.check(entered < 10.0, "the unit is through within 10 s (%.1f s)" % entered)

@@ -43,6 +43,9 @@ const PASS_SLOWER_THAN := 4.0
 const SHIFT_SLOPE := 0.5
 ## Junctions within this distance along the route are claimed (TrafficDriver.CLAIM_RANGE).
 const CLAIM_RANGE := 20.0
+## A unit whose front bumper is this close to a junction it waits for joins
+## the junction's queue; a car ahead of it in the lane keeps it farther back.
+const STOP_LINE_QUEUE := 4.0
 ## The crew spots a suspect farther out than a guard on foot, over the roof
 ## of the car, and radios it in (Law.suspect_seen).
 const SPOT_RANGE := 45.0
@@ -84,6 +87,11 @@ var _shift := 0.0
 ## "junction_user" group: with the siren on the unit takes the junction, and
 ## without it waits until the junction is free, as traffic does.
 var claim := ""
+## The junction this unit waits for at its stop line without the siren, and
+## since when; TrafficDriver.junction_free serves it before later arrivals.
+var waiting := ""
+var waiting_since := 0.0
+var _waited := ""
 ## junction id -> Rect2 (x, z) its lanes cover.
 var _junctions := {}
 var _rng := RandomNumberGenerator.new()
@@ -196,6 +204,10 @@ func _show(v: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Re-asserted by _junction_limit on every tick the unit drives a route,
+	# so a unit doing anything else never holds traffic at a junction.
+	_waited = waiting
+	waiting = ""
 	if not driving():
 		claim = ""
 	if mode == Mode.PARKED or body.dead or car.disabled():
@@ -471,8 +483,14 @@ func _junction_limit(s: float) -> float:
 		claim = here
 	if ahead == "" or claim == ahead:
 		return INF
+	# Only the head of the lane queues: a car between the unit and the line
+	# would otherwise wait for the unit behind it.
+	if dist < STOP_LINE_QUEUE:
+		waiting_since = waiting_since if _waited == ahead else Game.sim_time
+		waiting = ahead
 	if car.siren or TrafficDriver.junction_free(get_tree(), ahead, self):
 		claim = ahead
+		waiting = ""
 		return INF
 	return sqrt(2.0 * TrafficDriver.DECEL * maxf(dist - 1.0, 0.0))
 
