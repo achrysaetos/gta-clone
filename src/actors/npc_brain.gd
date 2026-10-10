@@ -32,7 +32,7 @@ const DETAIN_TIME := 6.0
 const LETHAL_STARS := 3
 ## Walking pace, below Humanoid's WALK top speed so the walk clip plays near
 ## its authored cadence (backlog 4.2c).
-const WALK_SPEED := 1.9
+const WALK_SPEED := 1.4
 const SHOT_MEMORY := 30.0
 ## A blast this close knocks the body about: the brain lets go of it for
 ## KNOCK_TIME. Anyone who heard it runs from the blast, not from whoever set
@@ -122,7 +122,7 @@ func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array 
 func _ready() -> void:
 	body = get_parent()
 	_agent = NavigationAgent3D.new()
-	_agent.path_desired_distance = 0.6
+	_agent.path_desired_distance = 0.3
 	_agent.target_desired_distance = 0.7
 	_agent.radius = 0.35
 	# Re-path once pushed off the path (a detour around a car), not after 5 m.
@@ -593,7 +593,7 @@ func _tick_schedule(delta: float) -> void:
 	var place: Dictionary = places[entry["place"]]
 	if body.sitting:
 		return
-	if not _go_to(place["pos"], Humanoid.Gait.WALK):
+	if not _go_to(place["pos"], Humanoid.Gait.WALK) and not _at_door(place):
 		return
 	match entry["do"]:
 		"home", "work":
@@ -621,6 +621,16 @@ func _tick_schedule(delta: float) -> void:
 					_errand = ""
 				else:
 					_go_stroll_instead(entry)
+
+
+## Close enough to an indoor place's door to step in: the stoop and jambs can
+## hold a walker short of the exact door point.
+const DOOR_REACH := 1.3
+
+
+func _at_door(place: Dictionary) -> bool:
+	var to: Vector3 = place["pos"] - body.global_position
+	return place.get("inside", false) and Vector2(to.x, to.z).length() < DOOR_REACH
 
 
 func _seats_taken(place: Dictionary) -> int:
@@ -886,7 +896,17 @@ func _go_to(target: Vector3, gait: Humanoid.Gait) -> bool:
 	next = _around_cars(next, target)
 	var dir := next - body.global_position
 	dir.y = 0
-	body.move_dir = dir.normalized()
+	body.move_dir = dir.normalized() * (WALK_SPEED / Humanoid.SPEED[gait] if gait == Humanoid.Gait.WALK and not _on_road() else 1.0)
+	return false
+
+
+## Walkers hurry over the road at full walking speed, so a crossing clears
+## within its walk phase.
+func _on_road() -> bool:
+	for c in crossings:
+		var along: float = body.global_position.z if c["axis"] == "z" else body.global_position.x
+		if along > c["road"].x and along < c["road"].y:
+			return true
 	return false
 
 

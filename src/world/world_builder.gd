@@ -74,9 +74,6 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		_furnish(contents[f["in"]], f)
 	for b in data["buildings"]:
 		_backdrop(nav, b, rng)
-		var fp: Array = AssetMeta.get_asset(b["kind"]).get("footprint", [b["size"].x, b["size"].z])
-		_corner_posts(nav, b["pos"], Vector2(fp[0], fp[1]) / 2, b["rot"])
-	_corner_posts(nav, Vector3(LevelMicro.SHOP.get_center().x, 0, LevelMicro.SHOP.get_center().y), LevelMicro.SHOP.size / 2, 0.0)
 	var filled := _filler(nav, data["buildings"], claimed, rng)
 	_frontage(nav, data["buildings"], claimed + filled, rng.seed)
 	_surfaces(nav, marks + _lot_surfaces(data["lots"]))
@@ -348,15 +345,6 @@ static func _mount(nav: Node3D, buildings: Array, d: Dictionary) -> void:
 	var node := glb(d["kind"])
 	node.transform = parent.global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, d.get("rot", 0.0)), d["pos"])
 	parent.add_child(node)
-
-
-## Round posts on the outer corners of a footprint, so walkers rounding a
-## building slide off the corner instead of jamming on it.
-static func _corner_posts(nav: Node3D, center: Vector3, half: Vector2, rot: float) -> void:
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var corner := center + Basis(Vector3.UP, rot) * Vector3(sx * half.x, 0, sz * half.y)
-			Building.post(nav, corner + Vector3.UP * 2.0, 4.0, 0.2)
 
 
 static func _relative_to(root: Node3D, n: Node3D) -> Transform3D:

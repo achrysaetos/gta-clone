@@ -178,3 +178,22 @@ func test_no_resident_stays_stuck_outdoors(h: GameHarness) -> void:
 					stuck[n] = n.global_position
 		var where: Array = stuck.keys().map(func(n): return "%s@%s" % [n.display_name, str(Vector2(n.global_position.x, n.global_position.z).snapped(Vector2(0.1, 0.1)))])
 		h.check(stuck.is_empty(), "%.1f h: no resident stood still outdoors for 30 s: %s" % [hour, str(where)])
+
+
+## Backlog 4.2c: residents walk at 1.3-1.5 m/s, near the walk clip's cadence.
+func test_residents_walk_at_a_natural_pace(h: GameHarness) -> void:
+	await h.set_hour(15.0)
+	await h.seconds(2.0)
+	var speeds := []
+	for i in 180:
+		await h.step()
+		for n in _residents(h):
+			if n.inside or n.sitting or n.gait != Humanoid.Gait.WALK or n.move_dir.length() < 0.1:
+				continue
+			var v := Vector2(n.velocity.x, n.velocity.z).length()
+			if v > 0.5:
+				speeds.append(v)
+	speeds.sort()
+	var median: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
+	h.note("walking speed median %.2f m/s over %d samples" % [median, speeds.size()])
+	h.check(median >= 1.3 and median <= 1.5, "median walking speed %.2f m/s is within 1.3-1.5" % median)

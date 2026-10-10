@@ -6,13 +6,13 @@ func _res(h: GameHarness) -> Array:
 
 
 func test_lunch_rush_fills_the_till(h: GameHarness) -> void:
-	var till0 := h.world.economy.balance("shop")
+	var till0 := h.world.economy.balance("shop") + h.world.economy.balance("diner")
 	var cash0 := 0
 	for n in _res(h):
 		cash0 += n.money
 	await h.set_hour(11.8)
 	await h.seconds(0.9 / 24.0 * World.DAY_SECONDS)
-	var till1 := h.world.economy.balance("shop")
+	var till1 := h.world.economy.balance("shop") + h.world.economy.balance("diner")
 	var cash1 := 0
 	for n in _res(h):
 		cash1 += n.money
