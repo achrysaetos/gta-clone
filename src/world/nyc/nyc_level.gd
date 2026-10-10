@@ -70,9 +70,15 @@ static func data(level := "nyc") -> Dictionary:
 	for i in 4:
 		var pos := Vector3(-40.0 + 26.0 * i, CURB, 8.0)
 		places["bench_park_%d" % i] = {"pos": pos, "seat": pos + Vector3(0, 0, 0.6), "axis": Vector3.RIGHT, "inside": false, "face": pos + Vector3.BACK, "seats": 2}
-	var decor := []
+	var trees := []
 	for t in src["trees"]:
-		decor.append({"kind": "street_tree", "pos": v3(t["pos"], CURB), "rot": float(int(t["id"]) % 628) / 100.0})
+		trees.append({"pos": v3(t["pos"], CURB), "rot": float(int(t["id"]) % 628) / 100.0})
+	# Each building's door, from the importer's home or work place on the
+	# side facing its nearest street.
+	var doors := {}
+	for id: String in src["places"]:
+		if id.begins_with("home_") or id.begins_with("work_"):
+			doors[id.substr(5)] = v2(src["places"][id]["pos"])
 	var flatiron: Dictionary = towers.filter(func(t): return t["name"] == "Flatiron Building")[0]
 	var tip := Vector2(0, INF)
 	for p in flatiron["footprint"]:
@@ -89,7 +95,9 @@ static func data(level := "nyc") -> Dictionary:
 		"roads": src["roads"],
 		"junctions": src["junctions"],
 		"buildings": [], "interiors": [], "furnishings": [], "props": [], "pickups": [], "lots": [], "npcs": [],
-		"decor": decor,
+		"decor": [],
+		"street_trees": trees,
+		"doors": doors,
 		"lanes": lanes,
 		"crossings": crossings,
 		"places": places,

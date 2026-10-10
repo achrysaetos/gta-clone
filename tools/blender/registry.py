@@ -3,7 +3,7 @@ the validator must prove about the exported GLB."""
 from dataclasses import dataclass, field
 from typing import Callable
 
-from assets import buildings, character, furniture, ground, interior, props, vehicles, weapons
+from assets import buildings, character, furniture, ground, interior, nyc, props, vehicles, weapons
 
 
 @dataclass(frozen=True)
@@ -120,6 +120,24 @@ SPECS = [
               colliders=(1, 1), size=(4, 4, 0.17), size_tol=0.05, bake=True),
     AssetSpec("crosswalk_tile", ground.crosswalk_tile, tris=500, mats=2, nodes=("Crosswalk",),
               colliders=(1, 1), size=(8, 8, 0.03), size_tol=0.05, bake=True),
+    # nyclook track: Madison Square street furniture, park dressing, landmark crowns
+    AssetSpec("traffic_signal", nyc.traffic_signal, tris=1500, mats=8, nodes=("TrafficSignal",), center_xy=False,
+              notes="origin at pole base; mast arm toward -Z", bake=True),
+    AssetSpec("subway_entrance", nyc.subway_entrance, tris=3000, mats=6, nodes=("SubwayEntrance",), bake=True,
+              kept=("LampGlow",), notes="open end and globes toward -Z"),
+    AssetSpec("bus_shelter", nyc.bus_shelter, tris=1500, mats=6, nodes=("BusShelter",), center_xy=False, bake=True,
+              kept=("Glass",), notes="open side toward -Z"),
+    AssetSpec("bike_rack", nyc.bike_rack, tris=1500, mats=1, nodes=("BikeRack",), colliders=(0, 0), bake=True),
+    AssetSpec("newsstand", nyc.newsstand, tris=1500, mats=8, nodes=("Newsstand",), center_xy=False, bake=True),
+    AssetSpec("statue_standing", nyc.statue_standing, tris=1500, mats=2, nodes=("StatueStanding",), bake=True),
+    AssetSpec("statue_seated", nyc.statue_seated, tris=1500, mats=2, nodes=("StatueSeated",), bake=True),
+    AssetSpec("water_tower", nyc.water_tower, tris=1500, mats=3, nodes=("WaterTower",), colliders=(0, 0), bake=True),
+    AssetSpec("street_tree_lo", nyc.street_tree_lo, tris=400, mats=4, nodes=("StreetTreeLo",), colliders=(0, 0),
+              center_xy=False, bake=True, notes="LOD stand-in for street_tree"),
+    AssetSpec("metlife_crown", nyc.metlife_crown, tris=3000, mats=3, nodes=("MetlifeCrown",), colliders=(0, 0),
+              size=(25.2, 25.2, 30.5), bake=True, notes="base 24 m square; the level scales it to the footprint"),
+    AssetSpec("nylife_crown", nyc.nylife_crown, tris=3000, mats=3, nodes=("NylifeCrown",), colliders=(0, 0),
+              size=(25.0, 25.0, 28.8), bake=True, notes="base 24 m square; the level scales it to the footprint"),
 ]
 
 BY_NAME = {s.name: s for s in SPECS}
