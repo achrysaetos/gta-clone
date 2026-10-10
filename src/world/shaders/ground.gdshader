@@ -65,9 +65,9 @@ void fragment() {
 	if (wetness > 0.0) {
 		float puddle = up * puddles * smoothstep(0.56, 0.64, n_lo * 0.6 + texture(macro_noise, p * 0.04).r * 0.6);
 		float wet = wetness * porosity;
-		alb *= mix(1.0, 0.55, wet * (0.6 + 0.4 * up));
+		alb *= mix(1.0, 0.42, wet * (0.6 + 0.4 * up));
 		alb *= mix(1.0, 0.7, wetness * puddle);
-		rough = mix(rough, 0.12, wet * up);
+		rough = mix(rough, 0.2, wet * up);
 		rough = mix(rough, 0.02, wetness * puddle);
 		slope *= 1.0 - wetness * max(puddle, 0.35 * up);
 	}

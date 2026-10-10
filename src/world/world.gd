@@ -19,6 +19,11 @@ const GRADE := [
 ]
 ## Overcast grade blended in by weather wetness.
 const OVERCAST := {"top": Color("6a7380"), "horizon": Color("8c9096"), "fog": Color("7c8088")}
+const SATURATION := 1.08
+## What full rain does to the light: sun energy and shadow opacity scale, sky
+## ambient scale (the cloud light replaces the sun), grade saturation, and how
+## far the sky and fog move toward OVERCAST.
+const RAIN_LIGHT := {"sun": 0.18, "shadow": 0.3, "ambient": 1.6, "saturation": 0.8, "overcast": 0.9}
 
 @export var world_seed := 1337
 
@@ -173,7 +178,7 @@ func _build_environment() -> void:
 	env.fog_depth_end = 160.0
 	env.fog_density = 1.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.08
+	env.adjustment_saturation = SATURATION
 	env.adjustment_contrast = 1.05
 	we.environment = env
 	add_child(we)
@@ -204,7 +209,8 @@ func _process(_delta: float) -> void:
 	var moon := 1.0 - smoothstep(-0.05, 0.12, day)
 	sun.light_color = Color(1.0, 0.95, 0.88).lerp(Color(1.0, 0.58, 0.34), warm).lerp(Color(0.55, 0.65, 0.9), moon)
 	var wet := weather.wet if weather else 0.0
-	sun.light_energy = clampf(day * 1.8 + 0.12, 0.1, 1.4) * (1.0 - 0.55 * wet)
+	sun.light_energy = clampf(day * 1.8 + 0.12, 0.1, 1.4) * lerpf(1.0, RAIN_LIGHT["sun"], wet)
+	sun.shadow_opacity = lerpf(1.0, RAIN_LIGHT["shadow"], wet)
 	_apply_grade(h, wet)
 	var night := day < 0.18
 	night_glow = 1.0 - smoothstep(0.05, 0.3, day)
@@ -237,12 +243,13 @@ func _apply_grade(h: float, wet: float) -> void:
 	var dark := 1.0 - clampf(a["ambient"] + (b["ambient"] - a["ambient"]) * t, 0.0, 1.0) / 0.55
 	var mix_c := func(key: String) -> Color:
 		var c: Color = a[key].lerp(b[key], t)
-		return c.lerp(OVERCAST[key] * lerpf(1.0, 0.25, dark), wet * 0.75)
+		return c.lerp(OVERCAST[key] * lerpf(1.0, 0.25, dark), wet * RAIN_LIGHT["overcast"])
 	sky_material.sky_top_color = mix_c.call("top")
 	sky_material.sky_horizon_color = mix_c.call("horizon")
 	env.fog_light_color = mix_c.call("fog")
 	env.fog_depth_begin = lerpf(70.0, 40.0, wet)
-	env.ambient_light_energy = lerpf(a["ambient"], b["ambient"], t) * (1.0 + 0.2 * wet)
+	env.ambient_light_energy = lerpf(a["ambient"], b["ambient"], t) * lerpf(1.0, RAIN_LIGHT["ambient"], wet * (1.0 - dark))
+	env.adjustment_saturation = lerpf(SATURATION, RAIN_LIGHT["saturation"], wet)
 	env.ssr_enabled = wet > 0.05
 
 

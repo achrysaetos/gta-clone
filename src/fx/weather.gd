@@ -6,6 +6,7 @@ extends Node3D
 
 ## Seconds for the streets to soak through or dry out.
 const SOAK_SECONDS := 8.0
+const RAIN_SHADER := preload("res://src/world/shaders/rain.gdshader")
 
 var persist_id := "weather"
 var raining := false:
@@ -30,20 +31,17 @@ func _ready() -> void:
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(40, 1, 40)
-	pm.direction = Vector3(0.12, -1, 0.05)
-	pm.spread = 2.0
-	pm.initial_velocity_min = 26.0
-	pm.initial_velocity_max = 32.0
+	pm.direction = Vector3(0.22, -1, 0.08)
+	pm.spread = 5.0
+	pm.initial_velocity_min = 24.0
+	pm.initial_velocity_max = 34.0
 	pm.gravity = Vector3.ZERO
+	pm.particle_flag_align_y = true
 	_rain.process_material = pm
 	var streak := QuadMesh.new()
-	streak.size = Vector2(0.025, 0.7)
-	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_color = Color(0.78, 0.84, 0.92, 0.35)
-	sm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sm.billboard_keep_scale = true
+	streak.size = Vector2(0.025, 1.0)
+	var sm := ShaderMaterial.new()
+	sm.shader = RAIN_SHADER
 	streak.material = sm
 	_rain.draw_pass_1 = streak
 	_rain.emitting = raining

@@ -139,3 +139,17 @@ func test_sidewalk_reads_smooth_under_low_sun(h: GameHarness) -> void:
 	var grain := await _grain(h, Vector3(-4.8, 0.15, 10.1))
 	await h.shot("look_sidewalk_grain")
 	h.check(grain < 0.07, "sidewalk reads smooth, not crumpled (grain %.3f; 0.084 when the normal map lost its z)" % grain)
+
+
+func test_rain_overcasts_the_light(h: GameHarness) -> void:
+	await h.set_hour(12.5)
+	await h.step(2)
+	var dry_sun := h.world.sun.light_energy
+	var dry_saturation := h.world.env.adjustment_saturation
+	Game.entity("weather").raining = true
+	Game.entity("weather").wet = 1.0
+	await h.step(3)
+	h.check(h.world.sun.light_energy < dry_sun * 0.3, "rain hides the sun (%.2f, dry %.2f)" % [h.world.sun.light_energy, dry_sun])
+	h.check(h.world.sun.shadow_opacity < 0.5, "rain softens shadows (opacity %.2f)" % h.world.sun.shadow_opacity)
+	h.check(h.world.env.adjustment_saturation < dry_saturation, "rain greys the grade")
+	h.check(h.world.env.ambient_light_energy > 0.6, "cloud light keeps the street readable (%.2f)" % h.world.env.ambient_light_energy)
