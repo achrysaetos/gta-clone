@@ -84,6 +84,26 @@ func context(brain: NpcBrain, player: Humanoid) -> Dictionary:
 		"witnessed": brain.held_crimes().map(func(c): return {"id": c["id"], "crime": c["type"], "who_id": c["actor_id"]}),
 		"talks": brain.talks.map(func(t): return {"gist": t["gist"], "ago_s": roundi(Game.sim_time - t["time"])}),
 		"following": brain.following(),
+		"life": _life(brain),
+	}
+
+
+## Who this NPC is to its neighbors and how it feels: compact, for the model.
+func _life(brain: NpcBrain) -> Dictionary:
+	var life: Life = Game.world.economy.life
+	var m := brain.mood()
+	return {
+		"traits": brain.traits,
+		"mood": roundi(m),
+		"feeling": "grieving" if brain.mourning() else "miserable" if m < -40.0 else "low" if m < -10.0 else "good" if m > 10.0 else "ok",
+		"because": brain.mood_reasons().slice(0, 3).map(func(r): return r["why"]),
+		"tired": roundi(brain.sleep),
+		"lonely": roundi(brain.lonely),
+		"close_to": life.ties(brain.body.persist_id).slice(0, 4).map(func(t): return {"name": _name_of(t["id"]), "kind": t["kind"],
+			"strength": roundi(t["strength"]), "dead": Game.entity(t["id"]) is Humanoid and Game.entity(t["id"]).dead}),
+		"deaths": life.deaths.slice(-3).map(func(d): return {"who": d["name"], "killer": _name_of(d["killer"]) if d["killer"] != "" else "nobody (natural)",
+			"ago_h": roundi((Game.sim_time - d["time"]) / World.DAY_SECONDS * 24.0), "was_my": life.relation(brain.body.persist_id, d["who"]).get("kind", "")}),
+		"news": life.storyteller.headlines(3),
 	}
 
 
@@ -93,6 +113,8 @@ func _mood(brain: NpcBrain, regard: float) -> String:
 			return "alarmed"
 		NpcBrain.State.FLEE, NpcBrain.State.COWER:
 			return "scared"
+	if brain.mourning():
+		return "grieving"
 	if regard <= Factions.HOSTILE:
 		return "hostile"
 	if regard < 0.0:
