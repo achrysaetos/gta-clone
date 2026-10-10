@@ -31,6 +31,9 @@ const WHEELBASE := 2.7
 const PROBE_STEP := 2.0
 ## Pushing against something this long without moving makes the driver back off.
 const STUCK_TIME := 1.2
+## Held at a standstill this long by a vehicle on the route (often one waiting
+## for us to move) also makes the driver back off.
+const BLOCKED_TIME := 3.0
 const REVERSE_TIME := 1.4
 ## The crew spots a suspect farther out than a guard on foot, over the roof
 ## of the car, and radios it in (Law.suspect_seen).
@@ -61,6 +64,9 @@ var _probe_shape := BoxShape3D.new()
 var _garage := GARAGE
 var _stuck := 0.0
 var _reverse := 0.0
+var _reverse_steer := 0.0
+## Last frame's route probe stopped the car for a vehicle or wall.
+var _blocked := false
 var _spot_t := 0.0
 var _seen := false
 var _search_target := Vector3.INF
@@ -85,6 +91,16 @@ func _ready() -> void:
 
 func brain() -> NpcBrain:
 	return body.get_node("Brain")
+
+
+## Patrol cars work the player's case only; NPC suspects are left to
+## officers on foot.
+static func case_id() -> String:
+	return Game.player.persist_id if Game.player else ""
+
+
+static func _suspect(law: Law) -> Humanoid:
+	return Game.entity(case_id()) as Humanoid if law.has_case(case_id()) else null
 
 
 ## Sends the unit in at the free entry nearest `target` the player cannot see.
@@ -123,6 +139,7 @@ func _set_mode(m: Mode) -> void:
 	_seen = false
 	_route_goal = Vector3.INF
 	_replan = 0.0
+	_blocked = false
 	car.siren = m == Mode.RESPOND
 
 
@@ -159,7 +176,7 @@ func _physics_process(delta: float) -> void:
 	var law: Law = Game.world.law
 	match mode:
 		Mode.RESPOND:
-			if law.wanted == 0:
+			if not law.has_case(case_id()):
 				_set_mode(Mode.RETURN)
 				return
 			if body.vehicle != car:
@@ -167,7 +184,7 @@ func _physics_process(delta: float) -> void:
 				return
 			if _at_exit():
 				var speed := car.speed()
-				if deploy_toward(law.last_known):
+				if deploy_toward(law.last_known(case_id())):
 					car.linear_velocity = -car.global_basis.z * speed
 				return
 			_respond(law, delta)
@@ -178,35 +195,39 @@ func _physics_process(delta: float) -> void:
 
 
 ## Backs off with opposite lock after pushing against a wall or a car without
-## moving. Returns true while reversing.
+## moving, and straight back after waiting on a car that is waiting on us.
+## Returns true while reversing.
 func _unstick(delta: float) -> bool:
 	if _reverse > 0.0:
 		_reverse -= delta
 		car.throttle = -0.8
+		car.steer = _reverse_steer
 		car.handbrake = false
 		return true
-	if car.throttle > 0.3 and car.speed() < 0.4:
+	var pushing := car.throttle > 0.3
+	if (pushing or _blocked) and car.speed() < 0.4:
 		_stuck += delta
-		if _stuck > STUCK_TIME:
+		if _stuck > (STUCK_TIME if pushing else BLOCKED_TIME):
 			_stuck = 0.0
 			_reverse = REVERSE_TIME
-			car.steer = -car.steer
+			_reverse_steer = -car.steer if pushing else 0.0
 			_replan = 0.0
+			return true
 	else:
 		_stuck = 0.0
 	return false
 
 
 func _respond(law: Law, delta: float) -> void:
-	var suspect: Humanoid = law.suspect()
+	var suspect := _suspect(law)
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = SPOT_EVERY
 		_seen = suspect != null and _spot(suspect)
 		if _seen:
-			law.suspect_seen(suspect.global_position)
+			law.suspect_seen(case_id(), suspect.global_position)
 			_search_target = Vector3.INF
-	var target := law.last_known
+	var target := law.last_known(case_id())
 	var suspect_v := Vector3.ZERO
 	if _seen:
 		var s_body: Node3D = suspect.vehicle if suspect.vehicle else suspect
@@ -219,7 +240,7 @@ func _respond(law: Law, delta: float) -> void:
 		_dismount(target)
 		return
 	if _seen and d < DIRECT_RANGE and _line_clear(target):
-		var ram := law.wanted >= RAM_STARS
+		var ram := law.stars(case_id()) >= RAM_STARS
 		var aim := target + (suspect_v * clampf(d / 20.0, 0.0, 1.0) if not ram else Vector3.ZERO)
 		var want := suspect_v.length() + 6.0 if ram else sqrt(2.0 * 6.0 * maxf(d - STOP_GAP, 0.0)) + suspect_v.length() * 0.8
 		_drive_at(aim, minf(want, PURSUIT_SPEED), suspect)
@@ -259,28 +280,29 @@ func _dismount(target: Vector3) -> void:
 	_set_mode(Mode.ON_FOOT)
 	var b := brain()
 	b.routine = [{"pos": car.exit_position(), "wait_min": 0.5, "wait_max": 1.0}]
-	b.dispatch(target)
+	b.dispatch(target, case_id())
 
 
 func _on_foot(law: Law) -> void:
-	var suspect: Humanoid = law.suspect()
-	var got_away: bool = law.wanted == 0 or suspect == null or suspect.vehicle != null and suspect.vehicle.speed() > 4.0 and suspect.global_position.distance_to(car.global_position) > 18.0
+	var suspect := _suspect(law)
+	var wanted := law.has_case(case_id())
+	var got_away: bool = not wanted or suspect == null or suspect.vehicle != null and suspect.vehicle.speed() > 4.0 and suspect.global_position.distance_to(car.global_position) > 18.0
 	if body.vehicle == car:
-		_set_mode(Mode.RESPOND if law.wanted > 0 else Mode.RETURN)
+		_set_mode(Mode.RESPOND if wanted else Mode.RETURN)
 		return
 	if not got_away:
 		return
 	var b := brain()
-	if b.state in [NpcBrain.State.PURSUE, NpcBrain.State.RESPOND, NpcBrain.State.SEARCH] and law.wanted > 0 and suspect.global_position.distance_to(body.global_position) < 18.0:
+	if b.state in [NpcBrain.State.PURSUE, NpcBrain.State.RESPOND, NpcBrain.State.SEARCH] and wanted and suspect.global_position.distance_to(body.global_position) < 18.0:
 		return
 	b.routine = [{"pos": car.exit_position(), "wait_min": 0.5, "wait_max": 1.0}]
 	if b.state != NpcBrain.State.ROUTINE:
-		b.stand_down()
+		b.stand_down(case_id())
 	if body.global_position.distance_to(car.exit_position()) < REMOUNT_RANGE:
 		b.routine = []
 		body.move_dir = Vector3.ZERO
 		body.enter_vehicle(car)
-		_set_mode(Mode.RESPOND if law.wanted > 0 else Mode.RETURN)
+		_set_mode(Mode.RESPOND if wanted else Mode.RETURN)
 
 
 func _entry_for(target: Vector3) -> String:
@@ -373,13 +395,16 @@ func _follow_lanes(target: Vector3, delta: float, top: float, chase_speed := 0.0
 		want = lerpf(top, CORNER_SPEED, clampf(bend / 1.4, 0.0, 1.0))
 	var remaining := _cum[-1] - s
 	want = minf(want, sqrt(2.0 * 6.0 * maxf(remaining - STOP_GAP, 0.0)) + 4.0 + chase_speed)
+	var probe := _probe_limit(v, quarry)
+	_blocked = probe < 0.3 and want > 1.0
 	_steer_to(ahead, v)
-	_throttle(minf(want, _probe_limit(v, quarry)), v)
+	_throttle(minf(want, probe), v)
 
 
 ## Straight at a point off the lanes. Brakes for anyone in the way other
 ## than `quarry`.
 func _drive_at(target: Vector3, want: float, quarry: Node = null) -> void:
+	_blocked = false
 	var v := car.forward_speed()
 	want = minf(want, _people_limit(v, quarry))
 	_steer_to(target, v)

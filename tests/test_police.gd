@@ -52,7 +52,13 @@ func test_patrol_car_answers_two_stars_and_chases(h: GameHarness) -> void:
 	if arrived < 0.0:
 		return
 	h.world.camera.zoom = 26.0
+	# A windowed capture can stall long enough for physics to catch up by
+	# seconds; the officer would get out and shoot before the getaway starts.
+	var t0 := Game.sim_time
+	h.tree.paused = true
 	await h.shot("police_01_arrival")
+	h.tree.paused = false
+	h.note("arrival shot took %.2f s of sim time" % (Game.sim_time - t0))
 	var from := car.global_position
 	var ok := await h.drive_route([Vector3(60.0, 0, LevelMicro.LANE), Vector3(130.0, 0, LevelMicro.LANE)], 25.0, 6.0, 18.0)
 	h.check(ok, "the player drove off east")
@@ -152,3 +158,27 @@ func test_three_stars_brings_a_second_car_that_rams(h: GameHarness) -> void:
 	h.check(rammed, "a patrol car rams the suspect's car at 3 stars")
 	await h.step(20)
 	await h.shot("police_04_ram")
+
+
+## A returning unit that nosed into a turning car's path: each waits for the
+## other until the patrol car backs out.
+func test_returning_unit_backs_out_of_a_standoff(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	var turner: TrafficDriver = Game.entity("npc_driver_3").get_node("Driver")
+	var e := turner.graph.edge_index("north_in>west_out")
+	turner.edge = e
+	turner.next_edge = turner.graph.edge_index("west_out>west_exit")
+	turner.car.global_transform = Transform3D(Basis.looking_at(Vector3(0.95, 0, -0.3)), Vector3(34.13, 0.3, 2.82))
+	turner.car.linear_velocity = Vector3.ZERO
+	turner.claim = turner.graph.edges[e]["junction"]
+	await h.step()
+	p1._show(true)
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3(0.98, 0, -0.19)), Vector3(33.41, 0.3, 0.89))
+	p1.car.linear_velocity = Vector3.ZERO
+	p1._set_mode(PoliceDriver.Mode.RETURN)
+	for i in 30 * 60:
+		await h.step()
+		if p1.mode == PoliceDriver.Mode.PARKED:
+			break
+	h.check_eq(p1.mode, PoliceDriver.Mode.PARKED, "the unit gets out of the standoff and parks")
+	h.check(turner.car.global_position.distance_to(Vector3(34.13, 0, 2.82)) > 10.0, "and the turning car drives on")

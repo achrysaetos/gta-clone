@@ -105,6 +105,27 @@ func test_crossing_cars_take_turns_at_the_junction(h: GameHarness) -> void:
 	h.check(north.car.global_position.z < -15.0, "northbound car crossed (z %.1f)" % north.car.global_position.z)
 
 
+## A heavy van that brakes late creeps to the stop line; it must not roll
+## onto the junction lane while another car holds the junction.
+func test_car_at_the_stop_line_waits_for_a_held_junction(h: GameHarness) -> void:
+	var van := _driver(2)
+	var holder := _driver(4)
+	var j: String = van.graph.edges[van.graph.edge_index("west_in>west_out")]["junction"]
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	holder.claim = j
+	_place(van, "west_entry>west_in", 0.3, "west_in>west_out")
+	van.car.linear_velocity = van.car.linear_velocity.normalized() * 1.5
+	var trespass := false
+	for i in 180:
+		await h.step()
+		trespass = trespass or van.graph.edges[van.edge]["junction"] == j and van.claim != j
+	h.check(not trespass, "the van never enters the junction another car holds")
+	holder.claim = ""
+	for i in 240:
+		await h.step()
+	h.check(van.car.global_position.x < LevelMicro.CROSS_X.y - 4.0, "once it is free the van drives in (x %.1f)" % van.car.global_position.x)
+
+
 func test_traffic_stops_for_obstacle_and_resumes(h: GameHarness) -> void:
 	var d := _driver(1)
 	var car := d.car

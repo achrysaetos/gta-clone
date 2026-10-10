@@ -57,6 +57,6 @@ func _on_wanted(level: int) -> void:
 			u.stand_down()
 		elif level >= u.stars:
 			if u.mode == PoliceDriver.Mode.PARKED:
-				u.deploy_toward(Game.world.law.last_known)
+				u.deploy_toward(Game.world.law.last_known(PoliceDriver.case_id()))
 			elif u.mode == PoliceDriver.Mode.RETURN:
 				u.resume()

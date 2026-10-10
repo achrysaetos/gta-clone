@@ -132,6 +132,11 @@ func _advance() -> void:
 	if graph.nodes[graph.edges[edge]["to"]]["exit"]:
 		_portal()
 		return
+	# A car that crept to the stop line waits there until the junction is
+	# its own; once on the junction lane nothing would check the claim again.
+	var j: String = graph.edges[next_edge]["junction"]
+	if j != "" and claim != j and not panicking():
+		return
 	if graph.edges[edge]["junction"] != "":
 		claim = ""
 	edge = next_edge
