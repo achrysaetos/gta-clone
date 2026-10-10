@@ -43,7 +43,7 @@ uniform bool sign_emits = false;
 // slice_mode 0: within slice_center.w meters and on the camera's side of the
 // actor, nothing above slice_height draws. slice_mode 1: inside a cylinder of
 // radius slice_center.w around the ray from the actor to the camera, walls
-// fade to a dither that keeps a fifth of the pixels.
+// fade to a dither that keeps fade_floor of the pixels at the axis.
 uniform bool slice_on = false;
 uniform int slice_mode = 0;
 uniform vec4 slice_center = vec4(0.0);
@@ -54,6 +54,11 @@ uniform float slice_height = 3.0;
 // their own narrower cylinders.
 uniform float fade_spread = 0.0;
 uniform vec4 fade_extra[4];
+uniform float fade_floor = 0.12;
+// How much of the fade applies to this instance: NycView ramps it to 1 on
+// towers that stand between an actor and the camera, so a tower beside the
+// sight line never shows the cone's edge.
+instance uniform float fade_gate = 1.0;
 
 // 0 disables window lighting (props, the shop).
 instance uniform int window_seed = 0;
@@ -86,7 +91,7 @@ float fade_keep(vec3 rel, float r) {
 	if (along < 0.5) return 1.0;
 	float radius = r + along * fade_spread;
 	float lateral = length(rel - slice_to_cam * along);
-	return mix(0.12, 1.0, smoothstep(radius * 0.45, radius, lateral));
+	return mix(fade_floor, 1.0, smoothstep(radius * 0.45, radius, lateral));
 }
 
 bool in_class(vec3 c, vec3 refs[4]) {
@@ -125,6 +130,7 @@ void fragment() {
 					keep = min(keep, fade_keep(wpos - fade_extra[i].xyz, fade_extra[i].w));
 				}
 			}
+			keep = mix(1.0, keep, fade_gate);
 			const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 			ivec2 px = ivec2(FRAGCOORD.xy) % 4;
 			if (keep < 1.0 && (BAYER[px.y * 4 + px.x] + 0.5) / 16.0 > keep) {

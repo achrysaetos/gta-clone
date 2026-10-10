@@ -28,8 +28,12 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 	b._blocks(nav, data)
 	b._markings(nav, data)
 	var facade := NycFacade.new(data, b._material, b._seed)
+	var interiors := NycInteriors.new()
+	interiors.name = "NycInteriors"
 	for t in data["towers"]:
-		facade.build(nav, t, data["doors"].get(t["id"]))
+		var door: Variant = data["doors"].get(t["id"])
+		interiors.add(world, t, facade.build(nav, t, door), door)
+	world.add_child(interiors)
 	var street := NycStreet.new(data, facade)
 	street.build(nav, b._material)
 	var view := NycView.new()
@@ -39,7 +43,7 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 	view.decor = street.decor
 	view.signs = nav.find_children("*", "Label3D", true, false)
 	world.add_child(view)
-	_populate(world, data, rng)
+	WorldBuilder.populate(world, data, rng)
 
 
 ## Bakes the navmesh in NAV_TILE tiles from one parse of the static geometry.
@@ -82,7 +86,7 @@ func _blocks(nav: Node3D, data: Dictionary) -> void:
 	var faces := PackedVector3Array()
 	var centers: Array[Vector2] = []
 	for t in data["towers"]:
-		centers.append(_centroid(t["footprint"]))
+		centers.append(centroid(t["footprint"]))
 	var y := NycLevel.CURB
 	for blk in data["blocks"]:
 		var curb: PackedVector2Array = blk["curb"]
@@ -128,34 +132,6 @@ func _markings(nav: Node3D, data: Dictionary) -> void:
 			t += 1.6
 	var mi := _commit(nav, "RoadPaint", st, Materials.surface("road_paint"))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-static func _populate(world: Node3D, data: Dictionary, rng: RandomNumberGenerator) -> void:
-	for c in data["cars"]:
-		var car := Car.new()
-		car.persist_id = c["id"]
-		car.paint = c["paint"]
-		car.owner_faction = c["owner"]
-		car.position = c["pos"]
-		car.rotation.y = c["rot"]
-		world.add_child(car)
-	for n in Population.generate(rng, data["places"], data["residents"]):
-		var h := Humanoid.new()
-		h.persist_id = n["id"]
-		h.display_name = n["name"]
-		h.faction = n["faction"]
-		h.palette = n["palette"]
-		h.armed = n["armed"]
-		h.money = rng.randi_range(5, 40)
-		h.position = n["pos"]
-		h.add_to_group("npc")
-		var brain := NpcBrain.new()
-		brain.name = "Brain"
-		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed, n.get("schedule", []), data["places"], data["stroll"], data["crossings"])
-		h.add_child(brain)
-		world.add_child(h)
-		brain.settle_into_schedule()
-	Traffic.build(world, data, rng.seed)
 
 
 static func _st() -> SurfaceTool:
@@ -211,7 +187,7 @@ static func _inside(ring: PackedVector2Array, poly: PackedVector2Array) -> bool:
 	return true
 
 
-static func _centroid(ring: PackedVector2Array) -> Vector2:
+static func centroid(ring: PackedVector2Array) -> Vector2:
 	var c := Vector2.ZERO
 	for p in ring:
 		c += p

@@ -198,7 +198,7 @@ func tiers(t: Dictionary) -> Array:
 		out.append([r, y0, s[0]])
 		y0 = s[0]
 	if lm.has("tower") and y0 < h:
-		var c := NycBuilder._centroid(ring)
+		var c := NycBuilder.centroid(ring)
 		var half: float = lm["tower"] / 2.0
 		out.append([PackedVector2Array([c + Vector2(-half, -half), c + Vector2(half, -half), c + Vector2(half, half), c + Vector2(-half, half)]), y0, h])
 	elif y0 < h - 0.5:
@@ -211,12 +211,12 @@ static func _inset(ring: PackedVector2Array, by: float) -> PackedVector2Array:
 		return ring
 	var best := PackedVector2Array()
 	for p: PackedVector2Array in Geometry2D.offset_polygon(ring, -by, Geometry2D.JOIN_MITER):
-		if absf(_area(p)) > absf(_area(best)):
+		if absf(area(p)) > absf(area(best)):
 			best = p
-	return best if absf(_area(best)) > 60.0 else PackedVector2Array()
+	return best if absf(area(best)) > 60.0 else PackedVector2Array()
 
 
-static func _area(r: PackedVector2Array) -> float:
+static func area(r: PackedVector2Array) -> float:
 	var a := 0.0
 	for i in r.size():
 		a += r[i].cross(r[(i + 1) % r.size()])
@@ -299,10 +299,12 @@ func build(nav: Node3D, t: Dictionary, door: Variant) -> StaticBody3D:
 	mi.mesh = st.commit()
 	mi.set_instance_shader_parameter("window_seed", (pick % 9973) + 1)
 	mi.set_instance_shader_parameter("window_grid", Vector4(ground, floor_h, style["piers"] if style["piers"] > 0.0 else 2.6, -1.0))
+	mi.set_instance_shader_parameter("fade_gate", 0.0)
 	body.add_child(mi)
 	if lm.has("crown"):
 		_crown(body, lm, top[0], top[2])
 	var cs := CollisionShape3D.new()
+	cs.name = "Collision"
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	cs.shape = shape
@@ -498,7 +500,7 @@ func _fire_escape(st: SurfaceTool, mid: Vector2, d: Vector2, n: Vector2, ground:
 
 ## Elevator bulkhead and, on pre-war mid-rises, a water tower.
 func _roof_kit(st: SurfaceTool, t: Dictionary, ring: PackedVector2Array, y: float, floors: int, c: Dictionary) -> void:
-	var center := NycBuilder._centroid(ring)
+	var center := NycBuilder.centroid(ring)
 	var h := absi(hash(t["id"]))
 	if floors >= 6:
 		var at := center + Vector2((h % 5) - 2.0, ((h / 5) % 5) - 2.0)
@@ -567,4 +569,5 @@ func _crown(body: StaticBody3D, lm: Dictionary, ring: PackedVector2Array, y: flo
 	node.scale = Vector3(box.size.x / base, (lm["top"] - y) / height, box.size.y / base)
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = material
+		mi.set_instance_shader_parameter("fade_gate", 0.0)
 	body.add_child(node)

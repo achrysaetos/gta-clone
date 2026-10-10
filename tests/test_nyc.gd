@@ -413,8 +413,8 @@ func test_facades_follow_era_use_and_height(h: GameHarness) -> void:
 	h.check(not interwar.is_empty(), "the box has interwar towers to step back")
 	for t in interwar:
 		var tiers := facade.tiers(t)
-		var top_area := absf(NycFacade._area(tiers[-1][0]))
-		var base_area := absf(NycFacade._area(t["footprint"]))
+		var top_area := absf(NycFacade.area(tiers[-1][0]))
+		var base_area := absf(NycFacade.area(t["footprint"]))
 		h.check(tiers.size() >= 2 and top_area < base_area * 0.9, "%s (%d, %.0f m) steps back: %d tiers, top %.0f of %.0f m2" % [t["id"], t["year"], t["height"], tiers.size(), top_area, base_area])
 	var modern: Array = data["towers"].filter(func(t): return t["year"] >= 1960)
 	h.check(not modern.is_empty() and modern.all(func(t): return NycFacade.style_of(t).has("mullions")), "post-1960 buildings get curtain walls")
@@ -497,7 +497,7 @@ func test_park_lawns_and_paths_come_from_the_planimetrics(h: GameHarness) -> voi
 	var park: Dictionary = data["blocks"].reduce(func(best, b): return b if b["lots"].size() > best["lots"].size() else best)
 	var lawn_area := 0.0
 	for l in park["lots"]:
-		lawn_area += absf(NycFacade._area(l))
+		lawn_area += absf(NycFacade.area(l))
 	var mesh: Mesh = (h.world.find_child("Lawns", true, false) as MeshInstance3D).mesh
 	var faces := mesh.get_faces()
 	var drawn := 0.0
