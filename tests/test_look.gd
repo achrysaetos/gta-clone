@@ -108,3 +108,34 @@ func test_look_at_noon_dusk_night_and_rain(h: GameHarness) -> void:
 	Game.entity("weather").wet = 0.0
 	await h.seconds(0.3)
 	await h.shot("look_close")
+
+
+## Mean neighbour luminance step over a screen patch around a world point,
+## relative to the patch's mean luminance.
+func _grain(h: GameHarness, point: Vector3, half := 40) -> float:
+	await h.tree.process_frame
+	await RenderingServer.frame_post_draw
+	var img := h.tree.root.get_texture().get_image()
+	var c := Vector2i(h.world.camera.unproject_position(point))
+	var step_sum := 0.0
+	var lum_sum := 0.0
+	for y in range(c.y - half, c.y + half):
+		for x in range(c.x - half, c.x + half):
+			var l := img.get_pixel(x, y).get_luminance()
+			step_sum += absf(l - img.get_pixel(x + 1, y).get_luminance()) + absf(l - img.get_pixel(x, y + 1).get_luminance())
+			lum_sum += l
+	return step_sum / maxf(lum_sum, 0.001)
+
+
+func test_sidewalk_reads_smooth_under_low_sun(h: GameHarness) -> void:
+	if not h.windowed():
+		h.note("windowed only: measures rendered pixels")
+		return
+	h.world.camera.zoom = 12.0
+	h.player.global_position = Vector3(-4, 0.15, 7.5)
+	h.world.camera.snap()
+	await h.set_hour(17.8)
+	await h.seconds(0.5)
+	var grain := await _grain(h, Vector3(-4.8, 0.15, 10.1))
+	await h.shot("look_sidewalk_grain")
+	h.check(grain < 0.07, "sidewalk reads smooth, not crumpled (grain %.3f; 0.084 when the normal map lost its z)" % grain)

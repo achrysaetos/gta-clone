@@ -4,6 +4,8 @@ shader_type spatial;
 // rescaled sample blended by low-frequency noise hides tiling; wetness darkens
 // it, lowers roughness and pools water in noise-picked hollows.
 
+#include "res://src/world/shaders/projection.gdshaderinc"
+
 global uniform float wetness;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -22,6 +24,8 @@ uniform float joint_spacing = 0.0;
 uniform float porosity = 1.0;
 uniform float puddles = 0.0;
 
+const float B_ANGLE = 0.9;
+
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -35,29 +39,17 @@ vec2 rot(vec2 p, float a) {
 	return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
 }
 
-// Detail normal in the frame of the axis-aligned world projection, so meshes
-// need no tangents that match it.
-vec3 projected_normal(vec3 nm, vec3 wn, float strength) {
-	vec3 tn = nm * 2.0 - 1.0;
-	tn.xy *= strength;
-	vec3 an = abs(wn);
-	vec3 t = an.y > max(an.x, an.z) ? vec3(1.0, 0.0, 0.0) : (an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
-	vec3 b = an.y > max(an.x, an.z) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-	return normalize(t * tn.x + b * tn.y + wn * max(tn.z, 0.05));
-}
-
 void fragment() {
-	vec3 an = abs(wnrm);
-	vec2 p = an.y > max(an.x, an.z) ? wpos.xz : (an.x > an.z ? wpos.zy : wpos.xy);
+	vec2 p = projected_uv(wpos, wnrm);
 	vec2 uv_a = p / tile;
-	vec2 uv_b = rot(p / (tile * 1.37), 0.9) + vec2(0.31, 0.77);
+	vec2 uv_b = rot(p / (tile * 1.37), B_ANGLE) + vec2(0.31, 0.77);
 	float n_lo = texture(macro_noise, p * 0.013).r;
 	float n_hi = texture(macro_noise, p * 0.071 + 0.5).r;
 	float blend = smoothstep(0.35, 0.65, n_lo);
 	vec3 alb = mix(texture(albedo_tex, uv_a).rgb, texture(albedo_tex, uv_b).rgb, blend);
-	vec2 uv_n = blend < 0.5 ? uv_a : uv_b;
-	vec3 nm = texture(normal_tex, uv_n).rgb;
-	float rough = texture(rough_tex, uv_n).r;
+	// The second sample is rotated, so its slope is rotated back into p.
+	vec2 slope = mix(normal_slope(texture(normal_tex, uv_a).rgb), rot(normal_slope(texture(normal_tex, uv_b).rgb), -B_ANGLE), blend);
+	float rough = mix(texture(rough_tex, uv_a).r, texture(rough_tex, uv_b).r, blend);
 	alb *= tint.rgb * mix(0.82, 1.12, n_hi);
 	if (paint_color.a > 0.0) {
 		float keep = smoothstep(0.25, 0.45, texture(macro_noise, p * 0.9).r + n_hi * 0.3);
@@ -77,10 +69,10 @@ void fragment() {
 		alb *= mix(1.0, 0.7, wetness * puddle);
 		rough = mix(rough, 0.12, wet * up);
 		rough = mix(rough, 0.02, wetness * puddle);
-		nm = mix(nm, vec3(0.5, 0.5, 1.0), wetness * max(puddle, 0.35 * up));
+		slope *= 1.0 - wetness * max(puddle, 0.35 * up);
 	}
 	ALBEDO = alb;
 	ROUGHNESS = clamp(rough, 0.02, 1.0);
-	NORMAL = normalize((VIEW_MATRIX * vec4(projected_normal(nm, normalize(wnrm), normal_strength), 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(projected_normal(slope, normalize(wnrm), normal_strength), 0.0)).xyz);
 	SPECULAR = 0.5 + 0.3 * wetness * up;
 }
