@@ -64,9 +64,9 @@ static func options(actor: Humanoid, target: Node) -> Array:
 	for r in ROWS:
 		if not _match(tp, r["target"]) or not _match(ap, r.get("actor", {"hidden": false})):
 			continue
-		var helds: Array = [null] if not r.has("held") else _held_things(actor).filter(func(h): return _match(held_props(actor, h), r["held"]))
+		var helds: Array = [null] if not r.has("held") else _held_things(actor).filter(func(h): return _match(held_props(h), r["held"]))
 		for h in helds:
-			out.append(_option(r, actor, target, tp, h))
+			out.append(_option(r, target, tp, h))
 	return out
 
 
@@ -91,11 +91,10 @@ static func _held_things(actor: Humanoid) -> Array:
 	return out
 
 
-static func held_props(actor: Humanoid, held: Variant) -> Dictionary:
+static func held_props(held: Variant) -> Dictionary:
 	if held is String:
 		var p: Dictionary = Items.def(held).duplicate()
 		p["item"] = true
-		p["stolen"] = held in actor.stolen
 		return p
 	return held.held_props()
 
@@ -107,10 +106,10 @@ static func _match(props: Dictionary, want: Dictionary) -> bool:
 	return true
 
 
-static func _option(r: Dictionary, actor: Humanoid, target: Node, tp: Dictionary, held: Variant) -> Dictionary:
+static func _option(r: Dictionary, target: Node, tp: Dictionary, held: Variant) -> Dictionary:
 	var words := tp.duplicate()
 	if held != null:
-		words["held"] = held_props(actor, held)["name"]
+		words["held"] = held_props(held)["name"]
 	var reason := ""
 	for k in r.get("require", {}):
 		if not tp.get(k, false):
@@ -135,7 +134,8 @@ static func run(actor: Humanoid, opt: Dictionary) -> void:
 	var target: Node = opt["target"]
 	var at: Vector3 = target.global_position
 	if r.has("crime"):
-		Game.world.law.commit(actor, r["crime"], at, target.get("owner_faction") if target.get("owner_faction") != null else target.get("faction"))
+		var victim: String = target.owner_faction if "owner_faction" in target else target.faction
+		Game.world.law.commit(actor, r["crime"], at, victim)
 	Callable(Verbs, r["effect"]).call(actor, target, opt["held"])
 	actor.busy = maxf(actor.busy, r.get("duration", 0.0))
 	if r.get("noise", 0.0) > 0.0:

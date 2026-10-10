@@ -147,7 +147,7 @@ func verb_props(actor: Humanoid) -> Dictionary:
 ## As the thing in an actor's hands.
 func held_props() -> Dictionary:
 	var k: Dictionary = KINDS[kind]
-	return {"name": display_name(), "carried": true, "wedge": k.get("wedge", false), "mass": k.get("mass", 0.0)}
+	return {"name": display_name(), "carried": true, "wedge": k.get("wedge", false)}
 
 
 func ignite() -> void:

@@ -265,6 +265,36 @@ func test_giving_food_to_a_hungry_resident(h: GameHarness) -> void:
 	h.check(not brain.hostile_to("player"), "and is not hostile")
 
 
+func test_sitting_on_a_bench_and_getting_up(h: GameHarness) -> void:
+	var bench := _prop("bench", Vector3(0, 0, 7.6))
+	await _face(h, bench.global_position, bench.global_position - bench.global_basis.z * 2.0, 1.0)
+	h.check(h.focus() == bench, "the bench is the focus (got %s)" % str(h.focus()))
+	await h.tap("interact")
+	h.check(h.player.sitting, "sat down")
+	await h.seconds(0.5)
+	var seat := h.player.global_position
+	h.check(seat.distance_to(bench.global_position) < 0.3, "seated on the bench")
+	h.steer(-bench.global_basis.z)
+	await h.seconds(1.0)
+	h.release_all()
+	h.check(not h.player.sitting, "moving stands up")
+	h.check(h.player.global_position.distance_to(seat) > 2.0, "and walks away (%.1f m)" % h.player.global_position.distance_to(seat))
+
+
+func test_pushing_a_dumpster_slides_it_until_a_wall(h: GameHarness) -> void:
+	var dumpster := _prop("dumpster", Vector3(-9.6, 0, -20.85))
+	var start := dumpster.global_position
+	await _face(h, start, start + Vector3(0, 0, -2.0), 1.4)
+	await _pick(h, "Push")
+	var moved := dumpster.global_position - start
+	h.check(moved.z > 0.5 and absf(moved.x) < 0.2, "pushed away from the player (%s)" % str(moved))
+	for i in 8:
+		await _face(h, dumpster.global_position, dumpster.global_position + Vector3(0, 0, -2.0), 1.4)
+		await _pick(h, "Push")
+	h.note("dumpster stopped at z %.2f" % dumpster.global_position.z)
+	h.check(dumpster.global_position.z - start.z < 8.0 * Verbs.PUSH_STEP, "something stopped it short of nine full pushes (moved %.1f m)" % (dumpster.global_position.z - start.z))
+
+
 func test_a_door_locked_from_inside_stays_locked(h: GameHarness) -> void:
 	var door: Door = Game.entity("door_shop")
 	var inward := door.global_basis.z

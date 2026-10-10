@@ -419,8 +419,11 @@ func _update_prompt(p: Humanoid) -> void:
 			var opt: Variant = enabled[0] if not enabled.is_empty() else (keyed[0] if not keyed.is_empty() else null)
 			if opt != null:
 				opts.append(["E" if key == "interact" else "G", _option_text(opt), opt["enabled"]])
-		if (pc.focus or p.carrying) and all.size() > opts.size():
-			opts.append(["Hold E", "More", true])
+		var hidden := all.size() - opts.size()
+		if (pc.focus or p.carrying) and hidden > 0:
+			var rest := all.filter(func(o): return o["key"] == "")
+			var label: String = rest[0]["label"] if not rest.is_empty() else "More"
+			opts.append(["Hold E", label + ("  +%d" % (hidden - 1) if hidden > 1 else ""), true])
 	var sig := str(opts)
 	if sig == _prompt_sig:
 		return
