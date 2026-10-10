@@ -476,15 +476,20 @@ func test_outfits_and_combat_close_up(h: GameHarness) -> void:
 
 ## Walks `body` east for `secs` with its brain paused; returns how far it went and
 ## how far its left foot swung forward and back relative to the body.
-func _lead(h: GameHarness, body: Humanoid, secs: float) -> Dictionary:
+func _lead(h: GameHarness, body: Humanoid, secs: float, shot := "") -> Dictionary:
 	body.gait = Humanoid.Gait.WALK
 	body.move_dir = Vector3.RIGHT
+	h.world.camera.target = body
+	h.world.camera.zoom = 4.0
+	h.world.camera.snap()
 	await h.seconds(0.6)
 	var start := body.global_position
 	var swing := []
 	for i in int(secs * 60):
 		await h.step()
 		swing.append(_local(body, "ball_l").z)
+		if i == 20 and shot != "":
+			await h.shot(shot)
 	body.move_dir = Vector3.ZERO
 	return {"travel": body.global_position.distance_to(start), "swing": swing.max() - swing.min()}
 
@@ -493,9 +498,11 @@ func test_detained_bodies_walk(h: GameHarness) -> void:
 	var suspect: Humanoid = Game.entity("npc_ped_1")
 	var brain: NpcBrain = suspect.get_node("Brain")
 	_line_up(h, [suspect], Vector3(-34, 0.1, 0))
+	await h.set_hour(13.0)
+	h.world.hud._help_t = 0.0
 	await h.step(2)
 	suspect.restrained = true
-	var led: Dictionary = await _lead(h, suspect, 1.0)
+	var led: Dictionary = await _lead(h, suspect, 1.0, "polishA_cuffed_walk")
 	var hips := _local(suspect, "pelvis").z
 	h.note("cuffed: travelled %.2f m, left foot swing %.2f m" % [led["travel"], led["swing"]])
 	h.check_eq(suspect.rig.state(), "cuffed", "cuffed while led")
@@ -504,7 +511,7 @@ func test_detained_bodies_walk(h: GameHarness) -> void:
 	h.check(_local(suspect, "hand_l").z > hips and _local(suspect, "hand_r").z > hips, "hands stay behind the back while walking")
 	suspect.restrained = false
 	brain.state = NpcBrain.State.SURRENDER
-	led = await _lead(h, suspect, 1.0)
+	led = await _lead(h, suspect, 1.0, "polishA_surrender_walk")
 	var head := _local(suspect, "Head").y
 	h.note("surrendering: travelled %.2f m, left foot swing %.2f m" % [led["travel"], led["swing"]])
 	h.check_eq(suspect.rig.state(), "surrender", "surrendering while walking")
