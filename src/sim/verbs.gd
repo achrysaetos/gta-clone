@@ -33,6 +33,8 @@ const ROWS := [
 	{"id": "eat", "key": "", "label": "Eat {held}", "target": {"self": true}, "held": {"edible": true}, "effect": "_consume"},
 	{"id": "drink", "key": "", "label": "Drink {held}", "target": {"self": true}, "held": {"drinkable": true}, "effect": "_consume"},
 	{"id": "treat", "key": "", "label": "Use {held}", "target": {"self": true}, "held": {"medical": true}, "effect": "_consume"},
+	{"id": "ride_up", "key": "interact", "label": "Ride {name} up to floor {up_to}", "target": {"elevator": true, "can_up": true}, "effect": "_ride_up"},
+	{"id": "ride_down", "key": "interact_alt", "label": "Ride {name} down to {down_to}", "target": {"elevator": true, "can_down": true}, "effect": "_ride_down"},
 ]
 const CONSUME := ["eat", "drink", "treat"]
 ## A hungrier receiver eats a gift at once; giving raises their regard.
@@ -321,3 +323,11 @@ static func _pour(actor: Humanoid, prop: Destructible, id: String) -> void:
 	actor.stolen.erase(id)
 	prop.soak(Items.def(id)["liquid_fuel"])
 	Sfx.play("pickup", prop.global_position, -6.0, 0.5)
+
+
+static func _ride_up(actor: Humanoid, lift: Elevator, _held: Variant) -> void:
+	lift.ride(actor, 1)
+
+
+static func _ride_down(actor: Humanoid, lift: Elevator, _held: Variant) -> void:
+	lift.ride(actor, -1)
