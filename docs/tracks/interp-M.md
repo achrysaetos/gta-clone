@@ -75,6 +75,17 @@ Every new test was shown to fail with its fix reverted in place: 22 of 22 mutant
 
 The runner counts a test that hits a GDScript runtime error as passing (seen after the K merge, when `kit_intent.gd` stopped compiling and the intent tests still printed PASS). Every row above was read as a FAIL line with the named check, not as an exit code alone.
 
+## Suite and perf (measured)
+
+| Commit | Command | Result |
+|---|---|---|
+| b8cd0e4 (M1, M2) | pre-commit, `LIMIT=3000 tools/test.sh` | 294/294; `test_perf` p95 2.78 ms |
+| 04e83da (bind fixes) | same | 295/296; only `test_perf` at load 6, p95 4.57 ms (allowed) |
+| 06cb57c (merge K) | same | 307/308; only `test_perf` at load 4, p95 4.54 ms (allowed) |
+| f54b444 (merge W, head) | same | **325/325**, load 2.6 to 3.1 after; `test_perf` driving p95 1.87 ms, packed crowd p95 2.62 ms, busy world p95 2.45 ms |
+
+Two commit attempts between 06cb57c and 1963158 were refused by wall-clock gates outside `test_perf.gd` (see follow-ups); the same code passed on retry.
+
 ## Live eval
 
 Qwen3.5-4B Q4_K_M on llama-server at 127.0.0.1:8080, the game's own prompts and schemas, the staged scene in `tests/fixtures/model/scene.json`, catalog of 38 rows for v0 and v1 (2 seed, 24 planned, 12 deeds) and 39 for v2 and v3 (K added `buy_offer`); ROUTE sees every row because the catalog is under 40. Command: `godot --headless --path . -s tools/eval_intents/main.gd -- run [--every 2 --no-ooc] --out tools/eval_intents/results/<name>.json`.
