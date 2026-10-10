@@ -5,8 +5,9 @@ extends Node
 ##            from the player to the camera.
 ##   "slice": towers near the player on the camera's side are cut above
 ##            SLICE_HEIGHT (palette shader), nothing is hidden whole.
-##   "fade":  walls inside a cylinder around the ray from the player to the
-##            camera dither down to a fifth of their pixels; nothing hidden.
+##   "fade":  walls inside a cone around the ray from the player to the
+##            camera dither away toward its axis, and so do narrower ones
+##            for the nearest NPCs; nothing hidden.
 ##   "pitch": the camera steepens until rays from the player clear the towers;
 ##            World still hides whatever blocks at the steepest pitch.
 
@@ -15,10 +16,21 @@ const MODES := ["hide", "slice", "fade", "pitch"]
 const SHADER := {"slice": 0, "fade": 1}
 const SLICE_HEIGHT := 3.2
 const SLICE_RADIUS := 45.0
-const FADE_RADIUS := 9.0
+## The fade cone's radius at the actor and its growth per meter toward the
+## camera; NPCs within NPC_REACH get cones NPC_RADIUS wide.
+const FADE_RADIUS := 3.6
+const FADE_SPREAD := 0.05
+const NPC_RADIUS := 1.6
+const NPC_REACH := 22.0
+## Street trees within this distance of the player draw their full mesh.
+const TREE_NEAR := 70.0
+## Shop and lobby signs within this distance draw; each is a draw call.
+const SIGN_NEAR := 55.0
 const PITCHES := [-40.0, -50.0, -60.0, -70.0, -80.0]
 const RAY := 150.0
 const REPLAN_EVERY := 0.1
+const NEAR := -240.0
+const FAR := 320.0
 
 ## "fade" won the comparison in test_nyc; see docs/tracks/nyc.md.
 const DEFAULT := "fade"
@@ -26,7 +38,14 @@ const DEFAULT := "fade"
 var mode := DEFAULT
 ## The towers' copy of the palette material; slicing never touches props.
 var material: ShaderMaterial
+## NycStreet.tree_cells: near and far tree batches per cell.
+var trees := []
+## Street furniture rows as built (kind, pos, rot), for the radar and tests.
+var decor := []
+## The NPC fade cones sent to the shader this frame: (center, radius).
+var npc_cones := []
 var _replan := 0.0
+var _lod := 0.0
 
 
 func focus() -> Node3D:
@@ -39,6 +58,10 @@ func _process(delta: float) -> void:
 	if world == null or world.player == null:
 		return
 	var cam := world.camera
+	# The orthographic camera sits DISTANCE from the player, so tower tops
+	# closer than that were clipped; an orthographic view can reach behind it.
+	cam.near = NEAR
+	cam.far = FAR
 	var shader: int = SHADER.get(mode, -1)
 	world.hide_occluders = shader < 0
 	material.set_shader_parameter("slice_on", shader >= 0)
@@ -50,12 +73,54 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter("slice_center", Vector4(center.x, center.y, center.z, r))
 		material.set_shader_parameter("slice_height", SLICE_HEIGHT)
 		material.set_shader_parameter("slice_to_cam", cam.global_basis.z)
+		material.set_shader_parameter("fade_spread", FADE_SPREAD if mode == "fade" else 0.0)
+		npc_cones = _npc_cones(p) if mode == "fade" else [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+		material.set_shader_parameter("fade_extra", npc_cones)
+	_lod -= delta
+	if _lod <= 0.0:
+		_lod = 0.25
+		update_lod(p)
 	_replan -= delta
 	if mode == "pitch" and _replan <= 0.0:
 		_replan = REPLAN_EVERY
 		cam.pitch = clear_pitch(p, cam.yaw)
 	elif mode != "pitch":
 		cam.pitch = IsoCamera.PITCH
+
+
+## Fade cones for the four NPCs nearest the actor.
+func _npc_cones(p: Vector3) -> Array:
+	var near := []
+	for n: Node3D in get_tree().get_nodes_in_group("npc"):
+		var d := n.global_position.distance_to(p)
+		if d < NPC_REACH and n.is_visible_in_tree():
+			near.append([d, n.global_position])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	var out := []
+	for i in 4:
+		if i < near.size():
+			var q: Vector3 = near[i][1] + Vector3.UP
+			out.append(Vector4(q.x, q.y, q.z, NPC_RADIUS))
+		else:
+			out.append(Vector4.ZERO)
+	return out
+
+
+## Every Label3D under the towers (shop and lobby signs).
+var signs := []
+
+
+## Swaps tree batches and shows signs by distance from the player.
+func update_lod(p: Vector3) -> void:
+	var flat := Vector2(p.x, p.z)
+	for l: Label3D in signs:
+		l.visible = Vector2(l.global_position.x, l.global_position.z).distance_to(flat) < SIGN_NEAR
+	for cell in trees:
+		var near: bool = (cell["center"] as Vector2).distance_to(Vector2(p.x, p.z)) < TREE_NEAR
+		for n in cell["near"]:
+			n.visible = near
+		for n in cell["far"]:
+			n.visible = not near
 
 
 ## The shallowest pitch at which rays from the actor's feet and head reach
@@ -84,7 +149,25 @@ func sliced(at: Vector3) -> bool:
 		var flat := Vector2(rel.x, rel.z)
 		return at.y > SLICE_HEIGHT and flat.length() < SLICE_RADIUS and flat.dot(Vector2(to_cam.x, to_cam.z)) > -2.0
 	if mode == "fade":
-		rel -= Vector3.UP
-		var along := rel.dot(to_cam)
-		return along > 1.0 and (rel - to_cam * along).length() < FADE_RADIUS
+		return keep(at) < 1.0
 	return false
+
+
+## Share of a tower's pixels the fade keeps at a world point: the palette
+## shader's fade_keep over the player's cone and the NPC cones.
+func keep(at: Vector3) -> float:
+	var to_cam: Vector3 = Game.world.camera.global_basis.z
+	var k := _keep(at - focus().global_position - Vector3.UP, FADE_RADIUS, to_cam)
+	for c: Vector4 in npc_cones:
+		if c.w > 0.0:
+			k = minf(k, _keep(at - Vector3(c.x, c.y, c.z), c.w, to_cam))
+	return k
+
+
+static func _keep(rel: Vector3, r: float, to_cam: Vector3) -> float:
+	var along := rel.dot(to_cam)
+	if along < 0.5:
+		return 1.0
+	var radius := r + along * FADE_SPREAD
+	var lateral := (rel - to_cam * along).length()
+	return lerpf(0.12, 1.0, smoothstep(radius * 0.45, radius, lateral))

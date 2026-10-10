@@ -1,23 +1,10 @@
 class_name NycBuilder
 ## Builds the imported NYC box (NycLevel.data()) into nodes: ground and road
-## paint, raised blocks from the curb rings, extruded towers with generated
-## facades, trees, then the same cars, residents and traffic WorldBuilder
+## paint, raised blocks from the curb rings, buildings (NycFacade), street
+## furniture and the park (NycStreet), then the same cars, residents and traffic WorldBuilder
 ## makes for the default level. Meshes are built at load from the level data,
 ## so the JSON stays the single source.
 
-## Facade looks by era: wall palette colors (each a Materials detail class, so
-## the palette shader adds brick, stone or concrete), and the window band as a
-## share of the floor height. "piers": vertical piers every N m read as punched
-## windows; 0 leaves ribbon glazing.
-const ERAS := [
-	{"until": 1899, "walls": ["9a5a46", "7a4638"], "window": 0.5, "piers": 2.4, "cornice": true},
-	{"until": 1939, "walls": ["d6cdbd", "c9b79a", "9a5a46"], "window": 0.52, "piers": 2.8, "cornice": true},
-	{"until": 1979, "walls": ["b8b0a2", "9a948a"], "window": 0.45, "piers": 3.2, "cornice": false},
-	{"until": 9999, "walls": ["8f897e"], "window": 0.78, "piers": 0.0, "cornice": false},
-]
-const ROOF := "6e6c69"
-const BASE := "4a4540"
-const GROUND_FLOOR := 4.4
 const DASH := Vector2(3.0, 0.15)
 const DASH_EVERY := 9.0
 ## Markings stay this far from a junction center.
@@ -26,6 +13,8 @@ const JUNCTION_CLEAR := 13.0
 ## 0.15 m cells) crashes Recast; tiles of this size bake and join.
 const NAV_TILE := 128.0
 const NAV_MARGIN := 1.2
+## Lawns and lots sit this far above the sidewalk.
+const LOT_LIFT := 0.004
 
 var _seed := 0
 var _material: ShaderMaterial
@@ -38,12 +27,17 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 	b._ground(nav, data)
 	b._blocks(nav, data)
 	b._markings(nav, data)
+	var facade := NycFacade.new(data, b._material, b._seed)
 	for t in data["towers"]:
-		b.tower(nav, t)
-	WorldBuilder._decor_batched(nav, data["decor"])
+		facade.build(nav, t, data["doors"].get(t["id"]))
+	var street := NycStreet.new(data, facade)
+	street.build(nav, b._material)
 	var view := NycView.new()
 	view.name = "NycView"
 	view.material = b._material
+	view.trees = street.tree_cells
+	view.decor = street.decor
+	view.signs = nav.find_children("*", "Label3D", true, false)
 	world.add_child(view)
 	_populate(world, data, rng)
 
@@ -95,8 +89,12 @@ func _blocks(nav: Node3D, data: Dictionary) -> void:
 		faces.append_array(_polygon(top, curb, y, Color.WHITE))
 		faces.append_array(_walls(sides, curb, 0.0, y, Color.WHITE))
 		for lot: PackedVector2Array in blk["lots"]:
+			# The sidewalk ring around the park has the whole park as its
+			# lot; the park block draws that ground itself.
+			if data["blocks"].any(func(o): return o != blk and _inside(o["curb"], lot)):
+				continue
 			var built := centers.any(func(c): return Geometry2D.is_point_in_polygon(c, lot))
-			_polygon(paving if built else lawn, lot, y + 0.004, Color.WHITE)
+			_polygon(paving if built else lawn, lot, y + LOT_LIFT, Color.WHITE)
 	_commit(nav, "Sidewalks", top, Materials.surface("sidewalk"))
 	_commit(nav, "Curbs", sides, Materials.surface("curb"))
 	_commit(nav, "Lawns", lawn, Materials.surface("grass"))
@@ -130,81 +128,6 @@ func _markings(nav: Node3D, data: Dictionary) -> void:
 			t += 1.6
 	var mi := _commit(nav, "RoadPaint", st, Materials.surface("road_paint"))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## One imported building: a static body in the "occluder" group holding a
-## single facade mesh and a trimesh collider of its extruded footprint.
-func tower(nav: Node3D, t: Dictionary) -> StaticBody3D:
-	var ring: PackedVector2Array = t["footprint"]
-	var h: float = t["height"]
-	var era: Dictionary = ERAS.filter(func(e): return t["year"] <= e["until"])[0] if t["year"] > 0 else ERAS[1]
-	var pick := absi(hash(t["id"]) ^ _seed)
-	var wall := _lin(era["walls"][pick % era["walls"].size()], 0.85)
-	var glass := _lin(Materials.WINDOW_COLOR, 0.12)
-	var base := _lin(BASE, 0.9)
-	var floors: int = t["floors"] if t["floors"] > 0 else maxi(1, roundi(h / 3.8))
-	var ground := minf(GROUND_FLOOR, h)
-	var floor_h := (h - ground) / maxi(floors - 1, 1)
-	var st := _st()
-	var faces := PackedVector3Array()
-	var sign := _winding(ring)
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var edge := b - a
-		var n := Vector2(edge.y, -edge.x).normalized() * sign
-		var len_ := edge.length()
-		# Ground floor: plinth, shopfront glass, fascia.
-		if h > 3.6:
-			_quad(st, a, b, 0.0, 0.6, n, base)
-			_quad(st, a, b, 0.6, minf(3.4, ground - 0.2), n, glass if len_ > 2.0 else wall)
-			_quad(st, a, b, minf(3.4, ground - 0.2), ground, n, wall)
-		else:
-			_quad(st, a, b, 0.0, h, n, wall)
-		# Wall between one floor's window head and the next one's sill is a
-		# single quad; a short edge (a rounded corner) is one quad top to bottom.
-		var y := ground
-		var wall_from := ground
-		while y < h - 0.05:
-			var top := minf(y + floor_h, h)
-			if len_ > 1.2 and top - y > 2.0:
-				var sill: float = y + (top - y) * (1.0 - era["window"]) * 0.5
-				var head: float = top - (top - y) * (1.0 - era["window"]) * 0.5
-				_quad(st, a, b, wall_from, sill, n, wall)
-				_quad(st, a, b, sill, head, n, glass)
-				wall_from = head
-			y = top
-		_quad(st, a, b, wall_from, h, n, wall)
-		# Piers proud of the glazing turn ribbon windows into punched ones.
-		if era["piers"] > 0.0 and h > ground + 1.0 and len_ > era["piers"]:
-			var bays := int(len_ / era["piers"])
-			for k in range(1, bays):
-				var c := a + edge * (float(k) / bays)
-				var w := edge.normalized() * 0.45
-				_quad(st, c - w + n * 0.12, c + w + n * 0.12, ground, h - 0.2, n, wall)
-		if era["cornice"] and h > 8.0:
-			_quad(st, a + n * 0.35, b + n * 0.35, h - 0.9, h - 0.2, n, wall)
-		faces.append_array(_wall_faces(a, b, 0.0, h, n))
-	var roof := _lin(ROOF, 0.9)
-	faces.append_array(_polygon(st, ring, h, roof))
-	var body := StaticBody3D.new()
-	body.name = t["id"]
-	body.collision_layer = Layers.WORLD
-	body.collision_mask = 0
-	body.add_to_group("occluder")
-	body.set_meta("height", h)
-	var mi := MeshInstance3D.new()
-	mi.name = "Facade"
-	st.set_material(_material)
-	mi.mesh = st.commit()
-	body.add_child(mi)
-	var cs := CollisionShape3D.new()
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
-	cs.shape = shape
-	body.add_child(cs)
-	nav.add_child(body)
-	return body
 
 
 static func _populate(world: Node3D, data: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -280,6 +203,14 @@ static func _winding(ring: PackedVector2Array) -> float:
 	return 1.0 if a > 0.0 else -1.0
 
 
+## True if every point of ring lies in poly.
+static func _inside(ring: PackedVector2Array, poly: PackedVector2Array) -> bool:
+	for p in ring:
+		if not Geometry2D.is_point_in_polygon(p, poly):
+			return false
+	return true
+
+
 static func _centroid(ring: PackedVector2Array) -> Vector2:
 	var c := Vector2.ZERO
 	for p in ring:
@@ -287,27 +218,60 @@ static func _centroid(ring: PackedVector2Array) -> Vector2:
 	return c / ring.size()
 
 
+## UV of geometry outside any window cell; the palette shader reads UV as
+## (meters along the facade, floor) only on window-colored faces.
+const NO_CELL := Vector2(0.0, -2.0)
+
+
 ## Emits a triangle facing `n`, whatever order the points come in.
-static func _tri(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, n: Vector3, col: Color) -> void:
+static func _tri(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, n: Vector3, col: Color, uv0 := NO_CELL, uv1 := NO_CELL, uv2 := NO_CELL) -> void:
 	if (p2 - p0).cross(p1 - p0).dot(n) < 0.0:
 		var t := p1
 		p1 = p2
 		p2 = t
+		var tu := uv1
+		uv1 = uv2
+		uv2 = tu
 	st.set_color(col)
 	st.set_normal(n)
+	st.set_uv(uv0)
 	st.add_vertex(p0)
+	st.set_uv(uv1)
 	st.add_vertex(p1)
+	st.set_uv(uv2)
 	st.add_vertex(p2)
 
 
 ## Vertical quad over edge a-b from y0 to y1 facing n (x/z plane normal).
-static func _quad(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, n: Vector2, col: Color) -> void:
+## uv_a and uv_b are the window cells at a and b.
+static func _quad(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, n: Vector2, col: Color, uv_a := NO_CELL, uv_b := NO_CELL) -> void:
 	if y1 - y0 < 0.01:
 		return
 	var nn := Vector3(n.x, 0, n.y)
 	var p := [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]
-	_tri(st, p[0], p[1], p[2], nn, col)
-	_tri(st, p[0], p[2], p[3], nn, col)
+	_tri(st, p[0], p[1], p[2], nn, col, uv_a, uv_b, uv_b)
+	_tri(st, p[0], p[2], p[3], nn, col, uv_a, uv_b, uv_a)
+
+
+## Any planar quad p0..p3 facing n.
+static func _flat(st: SurfaceTool, p: Array, n: Vector3, col: Color) -> void:
+	_tri(st, p[0], p[1], p[2], n, col)
+	_tri(st, p[0], p[2], p[3], n, col)
+
+
+## Box standing on base (its bottom center): four walls and a top.
+static func _box(st: SurfaceTool, base: Vector3, size: Vector3, wall: Color, top: Color) -> void:
+	var hx := size.x / 2
+	var hz := size.z / 2
+	var c := [Vector2(base.x - hx, base.z - hz), Vector2(base.x + hx, base.z - hz), Vector2(base.x + hx, base.z + hz), Vector2(base.x - hx, base.z + hz)]
+	for i in 4:
+		var a: Vector2 = c[i]
+		var b: Vector2 = c[(i + 1) % 4]
+		var mid := (a + b) / 2
+		var n := (mid - Vector2(base.x, base.z)).normalized()
+		_quad(st, a, b, base.y, base.y + size.y, n, wall)
+	var y := base.y + size.y
+	_flat(st, c.map(func(p): return Vector3(p.x, y, p.y)), Vector3.UP, top)
 
 
 static func _wall_faces(a: Vector2, b: Vector2, y0: float, y1: float, n: Vector2) -> PackedVector3Array:

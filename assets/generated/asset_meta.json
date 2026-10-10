@@ -59,9 +59,13 @@
   "bench": {
     "front": "-Z (Godot)"
   },
+  "bike_rack": {},
   "booth": {
     "seat_height": 0.46,
     "front": "-Z (Godot)"
+  },
+  "bus_shelter": {
+    "open_side": "-Z (Godot)"
   },
   "car_hatch": {
     "wheel_radius": 0.36,
@@ -675,8 +679,19 @@
   "medkit": {
     "real_scale": 1.3
   },
+  "metlife_crown": {
+    "base": 24.0,
+    "height": 30.5
+  },
   "newspaper_box": {
     "front": "-Z (Godot)"
+  },
+  "newsstand": {
+    "front": "-Z (Godot)"
+  },
+  "nylife_crown": {
+    "base": 24.0,
+    "height": 28.8
   },
   "office_c": {
     "footprint": [
@@ -745,13 +760,34 @@
     "real_scale": 1.3
   },
   "sofa": {},
+  "statue_seated": {
+    "front": "-Z (Godot)"
+  },
+  "statue_standing": {
+    "front": "-Z (Godot)"
+  },
   "stool": {},
   "street_tree": {},
+  "street_tree_lo": {},
+  "subway_entrance": {
+    "open_end": "-Z (Godot)",
+    "size": [
+      1.9,
+      5.2
+    ]
+  },
   "traffic_cone": {},
+  "traffic_signal": {
+    "arm_toward": "-Z (Godot)",
+    "arm_length": 4.2
+  },
   "trash_bin": {},
   "washer": {},
   "watch_box": {
     "real_scale": 1.3
+  },
+  "water_tower": {
+    "height": 8.3
   },
   "wheel": {
     "radius": 0.36,

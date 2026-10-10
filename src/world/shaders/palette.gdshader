@@ -49,10 +49,17 @@ uniform int slice_mode = 0;
 uniform vec4 slice_center = vec4(0.0);
 uniform vec3 slice_to_cam = vec3(0.0, 0.0, 1.0);
 uniform float slice_height = 3.0;
+// Fade mode: the cylinder widens by fade_spread meters per meter toward the
+// camera, and up to four more actors (xyz, radius; radius 0 = unused) get
+// their own narrower cylinders.
+uniform float fade_spread = 0.0;
+uniform vec4 fade_extra[4];
 
 // 0 disables window lighting (props, the shop).
 instance uniform int window_seed = 0;
-// ground_h, floor_h, pier, floors
+// ground_h, floor_h, pier, floors. floors < 0: generated facades (NYC) whose
+// window faces carry their cell in UV (meters along the facade, floor; -1 is
+// the storefront).
 instance uniform vec4 window_grid = vec4(0.0);
 // width (x), depth (z), bays across x faces, bays across z faces
 instance uniform vec4 window_bays = vec4(0.0);
@@ -71,6 +78,15 @@ uint pcg(uint v) {
 bool near(vec3 c, vec3 ref) {
 	vec3 d = c - ref;
 	return dot(d, d) < 0.00004;
+}
+
+// Share of pixels kept at rel from an actor inside its fade cylinder.
+float fade_keep(vec3 rel, float r) {
+	float along = dot(rel, slice_to_cam);
+	if (along < 0.5) return 1.0;
+	float radius = r + along * fade_spread;
+	float lateral = length(rel - slice_to_cam * along);
+	return mix(0.12, 1.0, smoothstep(radius * 0.45, radius, lateral));
 }
 
 bool in_class(vec3 c, vec3 refs[4]) {
@@ -103,15 +119,16 @@ void fragment() {
 				discard;
 			}
 		} else {
-			float along = dot(rel, slice_to_cam);
-			float lateral = length(rel - slice_to_cam * along);
-			if (along > 1.0 && lateral < slice_center.w) {
-				const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-				ivec2 px = ivec2(FRAGCOORD.xy) % 4;
-				float keep = mix(0.2, 1.0, smoothstep(slice_center.w * 0.6, slice_center.w, lateral));
-				if ((BAYER[px.y * 4 + px.x] + 0.5) / 16.0 > keep) {
-					discard;
+			float keep = fade_keep(rel, slice_center.w);
+			for (int i = 0; i < 4; i++) {
+				if (fade_extra[i].w > 0.0) {
+					keep = min(keep, fade_keep(wpos - fade_extra[i].xyz, fade_extra[i].w));
 				}
+			}
+			const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+			ivec2 px = ivec2(FRAGCOORD.xy) % 4;
+			if (keep < 1.0 && (BAYER[px.y * 4 + px.x] + 0.5) / 16.0 > keep) {
+				discard;
 			}
 		}
 	}
@@ -143,7 +160,20 @@ void fragment() {
 	}
 	vec3 emit = vec3(0.0);
 	bool window = near(c, window_color);
-	if (window && window_seed != 0) {
+	if (window && window_seed != 0 && window_grid.w < 0.0) {
+		float fl = UV.y;
+		if (fl > -1.5) {
+			float bay = floor(UV.x / window_grid.z);
+			uint h = pcg(uint(window_seed) ^ pcg(uint(bay) * 131u + 64u * uint(fl + 1.0)));
+			float share = fl < 0.0 ? storefront_share : upper_share;
+			if (float(h & 65535u) / 65535.0 < share) {
+				float tone = float((h >> 16u) & 255u) / 255.0;
+				vec3 warm = mix(vec3(1.0, 0.45, 0.16), vec3(1.0, 0.7, 0.4), tone);
+				vec3 col = tone > 0.85 ? vec3(0.45, 0.62, 1.0) : warm;
+				emit = col * (fl < 0.0 ? 0.8 : 0.5) * night_glow;
+			}
+		}
+	} else if (window && window_seed != 0) {
 		vec3 n = abs(lnrm);
 		bool x_face = n.z > n.x;  // faces whose normal is +-z run along x
 		uint face = x_face ? (lnrm.z > 0.0 ? 0u : 1u) : (lnrm.x > 0.0 ? 2u : 3u);

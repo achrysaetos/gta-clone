@@ -17,6 +17,14 @@ const BLIPS := {
 
 var _roads: Array = []
 var _blocks: Array = []
+## Sidewalk blocks (curb rings) of imported levels, drawn under the buildings.
+var _curbs: Array = []
+## The level the radar shows; it follows World.level across rebuilds.
+var _level := "micro"
+var _mesh: ArrayMesh
+const ROAD_COLOR := Color(0.62, 0.6, 0.55, 0.9)
+const CURB_COLOR := Color(0.2, 0.21, 0.22, 0.95)
+const BLOCK_COLOR := Color(0.32, 0.33, 0.35, 0.95)
 var _places: Array = []
 var _cars: Array = []
 var _cars_t := -100000
@@ -44,6 +52,11 @@ func load_level(data: Dictionary) -> void:
 	for e in data["lanes"]["edges"]:
 		_roads.append([nodes[e["from"]]["pos"], nodes[e["to"]]["pos"]])
 	_blocks.clear()
+	_curbs.clear()
+	for blk in data.get("blocks", []):
+		_curbs.append(blk["curb"])
+	for t in data.get("towers", []):
+		_blocks.append(Array(t["footprint"]).map(func(p): return Vector3(p.x, 0, p.y)))
 	for b in data["buildings"]:
 		var half := Vector2(b["size"].x, b["size"].z) / 2.0
 		var corners := []
@@ -51,19 +64,26 @@ func load_level(data: Dictionary) -> void:
 			corners.append(b["pos"] + Vector3(c.x * half.x, 0, c.y * half.y).rotated(Vector3.UP, b["rot"]))
 		_blocks.append(corners)
 	var shop := LevelMicro.SHOP
-	_blocks.append([Vector3(shop.position.x, 0, shop.position.y), Vector3(shop.end.x, 0, shop.position.y),
-		Vector3(shop.end.x, 0, shop.end.y), Vector3(shop.position.x, 0, shop.end.y)])
+	if not data.has("towers"):
+		_blocks.append([Vector3(shop.position.x, 0, shop.position.y), Vector3(shop.end.x, 0, shop.position.y),
+			Vector3(shop.end.x, 0, shop.end.y), Vector3(shop.position.x, 0, shop.end.y)])
 	_places.clear()
 	for id in data["places"]:
 		var p: Dictionary = data["places"][id]
 		if id == "shop":
 			_places.append({"kind": "shop", "pos": p["pos"]})
-		elif p.get("inside", false):
+		# Imported levels mark a door on every building for residents; they
+		# are not interiors the player can enter.
+		elif p.get("inside", false) and not data.has("towers"):
 			_places.append({"kind": "interior", "pos": p["pos"]})
+	_build_mesh()
 	_static.queue_redraw()
 
 
 func _process(delta: float) -> void:
+	if Game.world and Game.world.level != _level:
+		_level = Game.world.level
+		load_level(NycLevel.data(_level) if NycLevel.AREAS.has(_level) else LevelMicro.data())
 	_redraw_t -= delta
 	if _redraw_t > 0.0:
 		return
@@ -118,10 +138,47 @@ func _draw() -> void:
 
 
 func _draw_static() -> void:
+	if _mesh:
+		_static.draw_mesh(_mesh, null)
+
+
+## Roads, sidewalk blocks and buildings as one mesh in world meters, so the
+## static layer is one draw call however many streets a level has.
+func _build_mesh() -> void:
+	var verts := PackedVector2Array()
+	var colors := PackedColorArray()
+	var add_poly := func(poly: PackedVector2Array, col: Color) -> void:
+		var idx := Geometry2D.triangulate_polygon(poly)
+		for i in idx:
+			verts.append(poly[i])
+			colors.append(col)
+	var add_roads := func() -> void:
+		for seg in _roads:
+			var a := Vector2(seg[0].x, seg[0].z)
+			var b := Vector2(seg[1].x, seg[1].z)
+			var side := (b - a).orthogonal().normalized() * ROAD_WIDTH / 2.0
+			for p in [a - side, b - side, b + side, a - side, b + side, a + side]:
+				verts.append(p)
+				colors.append(ROAD_COLOR)
+	# Imported levels draw roads under the sidewalk blocks, so curbs and the
+	# park read; the default level draws them over its building blocks.
+	if not _curbs.is_empty():
+		add_roads.call()
+	for c in _curbs:
+		add_poly.call(c, CURB_COLOR)
 	for b in _blocks:
-		_static.draw_colored_polygon(PackedVector2Array(b.map(func(c): return Vector2(c.x, c.z))), Color(0.32, 0.33, 0.35, 0.95))
-	for seg in _roads:
-		_static.draw_line(Vector2(seg[0].x, seg[0].z), Vector2(seg[1].x, seg[1].z), Color(0.62, 0.6, 0.55, 0.9), ROAD_WIDTH)
+		add_poly.call(PackedVector2Array(b.map(func(c): return Vector2(c.x, c.z))), BLOCK_COLOR)
+	if _curbs.is_empty():
+		add_roads.call()
+	_mesh = null
+	if verts.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = colors
+	_mesh = ArrayMesh.new()
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
 func _draw_live() -> void:

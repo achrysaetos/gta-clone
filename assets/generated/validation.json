@@ -1478,5 +1478,304 @@
       0.03
     ],
     "notes": ""
+  },
+  "traffic_signal": {
+    "ok": true,
+    "errors": [],
+    "tris": 472,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -0.3,
+      -0.22,
+      0.0
+    ],
+    "bbox_max": [
+      0.44,
+      4.2,
+      5.85
+    ],
+    "size": [
+      0.74,
+      4.42,
+      5.85
+    ],
+    "notes": "origin at pole base; mast arm toward -Z"
+  },
+  "subway_entrance": {
+    "ok": true,
+    "errors": [],
+    "tris": 820,
+    "tri_budget": 3000,
+    "materials": [
+      "LampGlow",
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 2,
+    "bbox_min": [
+      -1.179,
+      -2.65,
+      0.0
+    ],
+    "bbox_max": [
+      1.179,
+      2.77,
+      2.75
+    ],
+    "size": [
+      2.358,
+      5.42,
+      2.75
+    ],
+    "notes": "open end and globes toward -Z"
+  },
+  "bus_shelter": {
+    "ok": true,
+    "errors": [],
+    "tris": 196,
+    "tri_budget": 1500,
+    "materials": [
+      "Glass",
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 2,
+    "bbox_min": [
+      -2.15,
+      -0.8,
+      0.0
+    ],
+    "bbox_max": [
+      2.18,
+      0.95,
+      3.2
+    ],
+    "size": [
+      4.33,
+      1.75,
+      3.2
+    ],
+    "notes": "open side toward -Z"
+  },
+  "bike_rack": {
+    "ok": true,
+    "errors": [],
+    "tris": 300,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.626,
+      -0.38,
+      0.0
+    ],
+    "bbox_max": [
+      1.626,
+      0.38,
+      0.85
+    ],
+    "size": [
+      3.252,
+      0.76,
+      0.85
+    ],
+    "notes": ""
+  },
+  "newsstand": {
+    "ok": true,
+    "errors": [],
+    "tris": 184,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.6,
+      -0.85,
+      0.0
+    ],
+    "bbox_max": [
+      1.6,
+      1.55,
+      2.5
+    ],
+    "size": [
+      3.2,
+      2.4,
+      2.5
+    ],
+    "notes": ""
+  },
+  "statue_standing": {
+    "ok": true,
+    "errors": [],
+    "tris": 356,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.0,
+      -1.0,
+      0.0
+    ],
+    "bbox_max": [
+      1.0,
+      1.0,
+      4.83
+    ],
+    "size": [
+      2.0,
+      2.0,
+      4.83
+    ],
+    "notes": ""
+  },
+  "statue_seated": {
+    "ok": true,
+    "errors": [],
+    "tris": 372,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 1,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.1,
+      -1.1,
+      0.0
+    ],
+    "bbox_max": [
+      1.1,
+      1.1,
+      4.38
+    ],
+    "size": [
+      2.2,
+      2.2,
+      4.38
+    ],
+    "notes": ""
+  },
+  "water_tower": {
+    "ok": true,
+    "errors": [],
+    "tris": 320,
+    "tri_budget": 1500,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -2.067,
+      -2.12,
+      0.0
+    ],
+    "bbox_max": [
+      2.067,
+      2.12,
+      8.3
+    ],
+    "size": [
+      4.134,
+      4.24,
+      8.3
+    ],
+    "notes": ""
+  },
+  "street_tree_lo": {
+    "ok": true,
+    "errors": [],
+    "tris": 108,
+    "tri_budget": 400,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -1.829,
+      -1.478,
+      0.0
+    ],
+    "bbox_max": [
+      1.884,
+      1.451,
+      5.35
+    ],
+    "size": [
+      3.712,
+      2.929,
+      5.35
+    ],
+    "notes": "LOD stand-in for street_tree"
+  },
+  "metlife_crown": {
+    "ok": true,
+    "errors": [],
+    "tris": 1468,
+    "tri_budget": 3000,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -12.6,
+      -12.6,
+      0.0
+    ],
+    "bbox_max": [
+      12.6,
+      12.6,
+      30.5
+    ],
+    "size": [
+      25.2,
+      25.2,
+      30.5
+    ],
+    "notes": "base 24 m square; the level scales it to the footprint"
+  },
+  "nylife_crown": {
+    "ok": true,
+    "errors": [],
+    "tris": 492,
+    "tri_budget": 3000,
+    "materials": [
+      "Palette"
+    ],
+    "colliders": 0,
+    "surfaces": 1,
+    "bbox_min": [
+      -12.5,
+      -12.5,
+      0.0
+    ],
+    "bbox_max": [
+      12.5,
+      12.5,
+      28.8
+    ],
+    "size": [
+      25.0,
+      25.0,
+      28.8
+    ],
+    "notes": "base 24 m square; the level scales it to the footprint"
   }
 }

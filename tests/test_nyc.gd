@@ -198,6 +198,13 @@ func test_full_default_area_builds_and_drives(h: GameHarness) -> void:
 	h.note("full area: %d towers from %d source footprints, %d lane nodes, %d crossings, build %d ms" % [
 		built, data["source_counts"][SOURCE_KEY], data["lanes"]["nodes"].size(), data["crossings"].size(), Time.get_ticks_msec() - t0])
 	h.check(built == data["towers"].size(), "every imported footprint is built (%d of %d)" % [built, data["towers"].size()])
+	var nylife := _tower(NYLIFE_BIN)
+	h.check(nylife != null and nylife.has_node("Crown") and absf(_crown_top(NYLIFE_BIN) - NYLIFE_TOP) < 1.5,
+		"New York Life's gold pyramid tops out at its published %.1f m" % NYLIFE_TOP)
+	var park_ave := _junction(data, "23 ST", "PARK AVE S")
+	h.check(_decor("subway_entrance").filter(func(p): return Vector2(p.x, p.z).distance_to(Vector2(park_ave.x, park_ave.z)) < 30.0).size() == 2,
+		"two subway stairs at 23rd St and Park Ave S")
+	h.check(nylife != null and NycFacade.new(data, null, 0).tiers(data["towers"].filter(func(t): return t["id"] == NYLIFE_BIN)[0]).size() >= 3, "New York Life steps back to its tower")
 	h.check(h.player.is_on_floor(), "player stands at %s" % str(h.player.global_position))
 	var car: Car = Game.entity("car_player")
 	await h.walk_to(car.exit_position(), 15.0, 0.8)
@@ -318,3 +325,252 @@ func test_camera_keeps_the_player_in_view_among_towers(h: GameHarness) -> void:
 	for mode in NycView.MODES:
 		if score[mode].all(func(v): return v["visible"] >= 0.9):
 			h.check(cost.call(chosen) <= cost.call(mode), "%s keeps more of the towers in view than %s" % [chosen, mode])
+
+
+
+
+## Real businesses around Madison Square Park; generated signs never use them.
+const REAL_NEARBY := ["SHAKE SHACK", "EATALY", "ELEVEN MADISON PARK", "OLD TOWN BAR", "BOQUERIA", "CITY BAKERY"]
+const METLIFE_BIN := "bin1016741"
+const NYLIFE_BIN := "bin1016880"
+## Published heights to the tip: Met Life Tower 700 ft, New York Life 615 ft.
+const METLIFE_TOP := 213.4
+const NYLIFE_TOP := 187.5
+
+
+func _decor(kind: String) -> Array:
+	var view: NycView = Game.world.find_child("NycView", true, false)
+	return view.decor.filter(func(d): return d["kind"] == kind).map(func(d): return d["pos"])
+
+
+func _view(h: GameHarness, at: Vector3, yaw: float, zoom: float, hour: float) -> void:
+	h.player.global_position = at
+	h.world.camera.yaw = yaw
+	h.world.camera.zoom = zoom
+	await h.set_hour(hour)
+	h.world.camera.snap()
+	await h.seconds(0.6)
+
+
+func test_storefronts_and_lobbies_front_the_street(h: GameHarness) -> void:
+	await _boot(h)
+	var data := NycLevel.data()
+	var facade := NycFacade.new(data, null, 0)
+	var signs := []
+	for t in h.tree.get_nodes_in_group("occluder"):
+		if NycFacade.LANDMARKS.has(String(t.name)):
+			continue
+		for l in t.get_children():
+			if l is Label3D and l.has_meta("shop"):
+				signs.append(l)
+	var shop_use: Array = data["towers"].filter(func(t): return t["landuse"] in [4, 5])
+	var with_shops := shop_use.filter(func(t): return _tower(t["id"]).get_meta("shops", 0) > 0)
+	h.note("%d shop signs; shops on %d of %d mixed-use and commercial buildings" % [signs.size(), with_shops.size(), shop_use.size()])
+	h.check(with_shops.size() >= shop_use.size() * 0.85, "most mixed-use and commercial buildings have shops (%d of %d)" % [with_shops.size(), shop_use.size()])
+	var off_street := signs.filter(func(l):
+		var n := Vector2(sin(l.rotation.y), cos(l.rotation.y))
+		return not facade.fronts_street(Vector2(l.global_position.x, l.global_position.z) - n * 0.1, n))
+	h.check(off_street.is_empty(), "every shop sign faces a sidewalk (%d do not: %s)" % [off_street.size(), str(off_street.map(func(l): return "%s at %s" % [l.text, str(l.global_position)]))])
+	var unknown := signs.filter(func(l): return not NycFacade.OWNERS.any(func(o): return l.get_meta("shop").begins_with(o + " ")))
+	h.check(unknown.is_empty(), "every shop name is generated from the name tables")
+	var trades := {}
+	for l in signs:
+		trades[l.get_meta("shop").get_slice(" ", l.get_meta("shop").get_slice_count(" ") - 1)] = true
+	h.check(trades.size() >= 10, "shops ply %d different trades" % trades.size())
+	var real := signs.filter(func(l): return l.text in REAL_NEARBY)
+	h.check(real.is_empty(), "no sign names a real nearby business")
+	var lobbies := {}
+	var missing := []
+	for t in data["towers"]:
+		var kind: String = NycFacade.USES.get(t["landuse"], {"lobby": ""})["lobby"]
+		var got: String = _tower(t["id"]).get_meta("lobby", "")
+		lobbies[got] = lobbies.get(got, 0) + 1
+		if kind != "" and data["doors"].has(t["id"]) and got != kind:
+			missing.append(t["id"])
+	h.note("lobbies by kind: %s" % str(lobbies))
+	h.check(lobbies.get("home", 0) >= 10 and lobbies.get("office", 0) >= 10, "residential and office lobbies both stand on the streets")
+	h.check(missing.size() <= data["towers"].size() / 20, "lobbies sit at the importer's doors (%d buildings without: %s)" % [missing.size(), str(missing)])
+
+
+func _top_ring(facade: NycFacade, t: Dictionary) -> PackedVector2Array:
+	return facade.tiers(t)[-1][0]
+
+
+func test_facades_follow_era_use_and_height(h: GameHarness) -> void:
+	await _boot(h)
+	var data := NycLevel.data()
+	var facade := NycFacade.new(data, null, 0)
+	var walkups: Array = data["towers"].filter(func(t): return NycFacade.walkup(t))
+	var escapes := walkups.filter(func(t): return _tower(t["id"]).get_meta("fire_escapes", 0) > 0)
+	h.note("%d walk-ups, %d with fire escapes on their street faces" % [walkups.size(), escapes.size()])
+	h.check(walkups.size() >= 5 and escapes.size() >= walkups.size() * 0.7, "pre-war walk-ups carry fire escapes")
+	var tanks := _decor("water_tower")
+	var stray := tanks.filter(func(p):
+		return not data["towers"].any(func(t): return t["year"] < 1940 and absf(p.y - t["height"]) < 0.2 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), _top_ring(facade, t))))
+	h.note("%d rooftop water towers" % tanks.size())
+	h.check(tanks.size() >= 5 and stray.is_empty(), "water towers stand on pre-war roofs only (%d elsewhere)" % stray.size())
+	var interwar: Array = data["towers"].filter(func(t): return t["year"] >= 1916 and t["year"] <= 1939 and t["height"] > NycFacade.SETBACK_MIN_HEIGHT and not NycFacade.LANDMARKS.has(t["id"]))
+	h.check(not interwar.is_empty(), "the box has interwar towers to step back")
+	for t in interwar:
+		var tiers := facade.tiers(t)
+		var top_area := absf(NycFacade._area(tiers[-1][0]))
+		var base_area := absf(NycFacade._area(t["footprint"]))
+		h.check(tiers.size() >= 2 and top_area < base_area * 0.9, "%s (%d, %.0f m) steps back: %d tiers, top %.0f of %.0f m2" % [t["id"], t["year"], t["height"], tiers.size(), top_area, base_area])
+	var modern: Array = data["towers"].filter(func(t): return t["year"] >= 1960)
+	h.check(not modern.is_empty() and modern.all(func(t): return NycFacade.style_of(t).has("mullions")), "post-1960 buildings get curtain walls")
+	h.check(NycFacade.style_of({"year": 1903})["cornice"] > 0.0 and NycFacade.style_of({"year": 1985})["cornice"] == 0.0, "masonry eras carry cornices, curtain walls do not")
+
+
+func _crown_top(id: String) -> float:
+	var crown: Node3D = _tower(id).get_node("Crown")
+	var top := -INF
+	for mi: MeshInstance3D in crown.find_children("*", "MeshInstance3D", true, false):
+		top = maxf(top, (mi.global_transform * mi.get_aabb()).end.y)
+	return top
+
+
+func test_met_life_tower_has_its_clock_and_crown(h: GameHarness) -> void:
+	await _boot(h)
+	var body := _tower(METLIFE_BIN)
+	h.check_eq(body.get_meta("clocks", 0), 4, "clock faces on the Met Life Tower")
+	var top := _crown_top(METLIFE_BIN)
+	h.check(absf(top - METLIFE_TOP) < 1.5, "crown tip at %.1f m, published %.1f m" % [top, METLIFE_TOP])
+	var fl := _tower(FLATIRON_BIN)
+	h.check(not fl.has_node("Crown") and (fl.get_node("Facade") as MeshInstance3D).get_aabb().end.y <= FLATIRON_HEIGHT_M + 0.5, "the Flatiron ends at its cornice")
+
+
+func test_street_furniture_follows_the_streets(h: GameHarness) -> void:
+	await _boot(h)
+	var data := NycLevel.data()
+	var facade := NycFacade.new(data, null, 0)
+	var counts := {}
+	for kind in ["lamp_post", "traffic_signal", "hydrant", "trash_bin", "bus_shelter", "newsstand", "bike_rack", "subway_entrance"]:
+		counts[kind] = _decor(kind).size()
+	h.note("furniture: %s" % str(counts))
+	var lamps := _decor("lamp_post")
+	h.check(lamps.size() >= 80 and lamps.all(func(p): return facade.on_sidewalk(Vector2(p.x, p.z))), "lamps line the sidewalks")
+	h.check(counts["traffic_signal"] >= data["junctions"].size(), "a signal for every junction (%d for %d)" % [counts["traffic_signal"], data["junctions"].size()])
+	h.check(counts["hydrant"] >= 20 and counts["bike_rack"] >= 3 and counts["newsstand"] >= 1 and counts["trash_bin"] >= 10, "hydrants, bike racks, newsstands and bins are placed")
+	var broadway := _junction(data, "23 ST", "BROADWAY")
+	var stairs := _decor("subway_entrance")
+	h.check(stairs.size() == 2 and stairs.all(func(p): return Vector2(p.x, p.z).distance_to(Vector2(broadway.x, broadway.z)) < 30.0),
+		"two subway stairs at 23rd St and Broadway (%s)" % str(stairs))
+	var bus_segments := []
+	for road in data["roads"]:
+		if NycStreet.street(road["name"]) in NycStreet.BUS_ROUTES:
+			bus_segments.append_array(road["segments"])
+	var shelters := _decor("bus_shelter")
+	var off_route := shelters.filter(func(p): return not bus_segments.any(func(sg):
+		return Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), NycLevel.v2(sg["a"]), NycLevel.v2(sg["b"])).distance_to(Vector2(p.x, p.z)) < sg["width"] / 2.0 + 4.0))
+	h.check(not shelters.is_empty() and off_route.is_empty(), "bus shelters stand on bus-route curbs only")
+	h.check_eq(h.tree.get_nodes_in_group("street_light").size(), lamps.size(), "a street light under every lamp")
+	await h.set_hour(22.0)
+	var lit := h.tree.get_nodes_in_group("street_light").filter(func(l): return l.get_node("Light").light_energy > 0.0)
+	h.check_eq(lit.size(), lamps.size(), "street lights are on at night")
+
+
+func test_street_trees_swap_to_low_detail_away_from_the_player(h: GameHarness) -> void:
+	await _boot(h)
+	var view: NycView = h.world.find_child("NycView", true, false)
+	h.check(view.trees.size() >= 4, "trees are batched in %d cells" % view.trees.size())
+	var p := Vector2(h.player.global_position.x, h.player.global_position.z)
+	var near_cells := 0
+	for cell in view.trees:
+		var near: bool = cell["center"].distance_to(p) < NycView.TREE_NEAR
+		near_cells += 1 if near else 0
+		h.check(cell["near"].all(func(n): return n.visible == near) and cell["far"].all(func(n): return n.visible != near),
+			"cell at %s draws its %s trees" % [str(cell["center"]), "full" if near else "low-detail"])
+	h.check(near_cells > 0 and near_cells < view.trees.size(), "some cells near, some far (%d of %d near)" % [near_cells, view.trees.size()])
+	var hi_node := WorldBuilder.glb("street_tree")
+	var lo_node := WorldBuilder.glb("street_tree_lo")
+	var hi: int = (hi_node.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.get_faces().size() / 3
+	var lo: int = (lo_node.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.get_faces().size() / 3
+	hi_node.free()
+	lo_node.free()
+	h.note("street tree %d triangles, low-detail %d" % [hi, lo])
+	h.check(lo * 5 < hi, "the low-detail tree is under a fifth of the full one")
+
+
+func test_park_lawns_and_paths_come_from_the_planimetrics(h: GameHarness) -> void:
+	await _boot(h)
+	var data := NycLevel.data()
+	var park: Dictionary = data["blocks"].reduce(func(best, b): return b if b["lots"].size() > best["lots"].size() else best)
+	var lawn_area := 0.0
+	for l in park["lots"]:
+		lawn_area += absf(NycFacade._area(l))
+	var mesh: Mesh = (h.world.find_child("Lawns", true, false) as MeshInstance3D).mesh
+	var faces := mesh.get_faces()
+	var drawn := 0.0
+	for i in range(0, faces.size(), 3):
+		drawn += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() / 2.0
+	h.note("park lawns %.0f m2 in the data, %.0f m2 of lawn drawn" % [lawn_area, drawn])
+	h.check(drawn < lawn_area * 1.05, "lawns are drawn once and leave the park paths paved")
+	var lots := (h.world.find_child("Lots", true, false) as MeshInstance3D).mesh.get_faces()
+	var on_lawn := 0.0
+	for i in range(0, lots.size(), 3):
+		var c := (lots[i] + lots[i + 1] + lots[i + 2]) / 3.0
+		for j in range(0, faces.size(), 3):
+			if Geometry2D.point_is_inside_triangle(Vector2(c.x, c.z), Vector2(faces[j].x, faces[j].z), Vector2(faces[j + 1].x, faces[j + 1].z), Vector2(faces[j + 2].x, faces[j + 2].z)):
+				on_lawn += (lots[i + 1] - lots[i]).cross(lots[i + 2] - lots[i]).length() / 2.0
+				break
+	h.check(on_lawn < 1.0, "no lot paving lies on a lawn (%.0f m2 would z-fight it)" % on_lawn)
+	var monuments := _decor("statue_standing").size() + _decor("statue_seated").size()
+	h.check(monuments == 4 and _decor("fountain").size() == 1, "the fountain and four monuments stand in the park")
+	h.check(h.world.find_child("DogRun", true, false) != null, "the dog run is fenced")
+	var kiosk_signs := _tower("bin1016740").get_children().filter(func(l): return l is Label3D and l.text == "PARKSIDE GRIDDLE")
+	h.check(not kiosk_signs.is_empty(), "the park's food kiosk serves under an invented name")
+
+
+func test_fade_keeps_the_player_and_nearby_npcs_readable(h: GameHarness) -> void:
+	await _boot(h)
+	h.player.global_position = SPOTS["metlife"]
+	var npc: Humanoid = h.tree.get_nodes_in_group("npc").filter(func(n): return n is Humanoid and n.vehicle == null and n.visible)[0]
+	npc.global_position = SPOTS["metlife"] + Vector3(6, 0, -4)
+	h.world.camera.snap()
+	await h.step(3)
+	var view: NycView = h.world.find_child("NycView", true, false)
+	var to_cam: Vector3 = h.world.camera.global_basis.z
+	for who: Vector3 in [h.player.global_position, npc.global_position]:
+		var q: Vector3 = who + Vector3.UP + to_cam * 12.0
+		h.check(view.keep(q) < 0.5, "a wall 12 m toward the camera from %s is faded (keeps %.2f)" % [str(who), view.keep(q)])
+	var side: Vector3 = h.player.global_position + Vector3.UP + to_cam * 12.0 + to_cam.cross(Vector3.UP).normalized() * 9.0
+	h.check(view.keep(side) == 1.0, "a wall 9 m off the player's sight line stays solid (keeps %.2f)" % view.keep(side))
+
+
+func test_minimap_draws_the_imported_streets(h: GameHarness) -> void:
+	await _boot(h)
+	await h.step(2)
+	var data := NycLevel.data()
+	var map: Minimap = null
+	for n in h.tree.root.find_children("*", "Control", true, false):
+		if n is Minimap:
+			map = n
+	h.check(map != null, "the HUD has a minimap")
+	if map == null:
+		return
+	h.check_eq(map._curbs.size(), data["blocks"].size(), "minimap blocks")
+	h.check_eq(map._blocks.size(), data["towers"].size(), "minimap building footprints")
+	h.check_eq(map._roads.size(), data["lanes"]["edges"].size(), "minimap roads")
+
+
+func test_nyc_showcase_shots(h: GameHarness) -> void:
+	await _boot(h)
+	if not h.windowed():
+		h.note("windowed only: renders the NYC showcase shots")
+		return
+	# Overviews pull the camera past the player's zoom range; depth fog would
+	# wash them out.
+	h.world.env.fog_enabled = false
+	await _view(h, Vector3(-86, NycLevel.CURB, 185), 180.0, 115.0, 10.5)
+	await h.shot("nyc_flatiron_from_park")
+	await _view(h, Vector3(150, NycLevel.CURB, 30), 270.0, 250.0, 18.7)
+	await h.shot("nyc_metlife_dusk")
+	h.world.env.fog_enabled = true
+	await _view(h, Vector3(10, NycLevel.CURB, 137), 200.0, 40.0, 22.5)
+	await h.shot("nyc_23rd_night")
+	await _view(h, Vector3(-165, NycLevel.CURB, 141), 200.0, 15.0, 13.0)
+	await h.shot("nyc_storefront")
+	await _view(h, Vector3(-5, NycLevel.CURB, 20), 315.0, 80.0, 11.0)
+	await h.shot("nyc_park")
+
+
