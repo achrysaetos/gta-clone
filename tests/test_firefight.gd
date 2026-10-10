@@ -90,3 +90,28 @@ func test_guard_pulls_a_stopped_driver_out(h: GameHarness) -> void:
 	h.make_wanted(1)
 	await h.seconds(5.0)
 	h.check(not busted.is_empty(), "a guard reaching a stopped car arrests its driver")
+
+
+## Shots into the shop's side wall from point blank, where nobody walks between.
+func _volley(h: GameHarness) -> Array:
+	h.player.global_position = Vector3(-14.0, 0.15, -7.6)
+	await h.step(5)
+	var hits := []
+	for i in 6:
+		while not h.player.can_fire():
+			await h.step()
+		var hit: Dictionary = h.player.fire_at(Vector3(-14.0, 1.4, -10.0))
+		hits.append(hit.get("position"))
+	return hits
+
+
+func test_the_same_shots_land_in_the_same_places(h: GameHarness) -> void:
+	var first := await _volley(h)
+	h.check(first.all(func(p): return p != null), "every shot hits the shop wall")
+	await h.world.rebuild(h.world.world_seed)
+	for i in 7:
+		randf()
+	var second := await _volley(h)
+	h.note("first shot at %s" % first[0])
+	h.check(first.any(func(p): return p != first[0]), "the shots spread")
+	h.check(first == second, "a rebuilt world fires the same spread whatever else drew random numbers")

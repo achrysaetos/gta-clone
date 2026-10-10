@@ -71,6 +71,9 @@ var rig: HumanoidRig
 var _cooldown := 0.0
 var _reloading := 0.0
 var _stagger := 0.0
+## Weapon spread draws from this, seeded from the world seed and the body's id,
+## so the same inputs fire the same shots on every run.
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -91,6 +94,7 @@ func _ready() -> void:
 	add_child(rig)
 	rig.build(palette)
 	rig.footstep.connect(_on_footstep)
+	_rng.seed = hash(persist_id) ^ (Game.world.world_seed if Game.world else 0)
 	if persist_id != "":
 		Game.register(self)
 
@@ -221,7 +225,7 @@ func fire_at(point: Vector3) -> Dictionary:
 	dir.y = clampf(dir.y, -dir.length() * 0.3, dir.length() * 0.3)
 	dir = dir.normalized()
 	var spread := 0.015 + Vector3(velocity.x, 0, velocity.z).length() * 0.008
-	dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread) * 0.3, randf_range(-spread, spread))).normalized()
+	dir = (dir + Vector3(_rng.randf_range(-spread, spread), _rng.randf_range(-spread, spread) * 0.3, _rng.randf_range(-spread, spread))).normalized()
 	var to := from + dir * GUN["range"]
 	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SHOT_MASK, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
