@@ -348,7 +348,12 @@ func _entry_for(target: Vector3) -> String:
 	return best
 
 
+## Free of vehicles. Other units are checked by position too: two units
+## deployed in the same frame do not see each other through the physics query.
 func _clear_at(p: Vector3) -> bool:
+	for u in get_tree().get_nodes_in_group("junction_user"):
+		if u != self and u is PoliceDriver and u.mode != Mode.PARKED and _flat(u.car.global_position - p).length() < ENTRY_CLEARANCE:
+			return false
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = ENTRY_CLEARANCE

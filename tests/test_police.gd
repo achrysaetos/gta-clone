@@ -147,6 +147,8 @@ func test_three_stars_brings_a_second_car_that_rams(h: GameHarness) -> void:
 	h.make_wanted(3)
 	await h.step(2)
 	h.check(_unit(1).mode == PoliceDriver.Mode.RESPOND and _unit(2).mode == PoliceDriver.Mode.RESPOND, "3 stars sends both units")
+	h.note("units entered at %s and %s" % [str(_unit(1).car.global_position), str(_unit(2).car.global_position)])
+	h.check(_unit(1).car.global_position.distance_to(_unit(2).car.global_position) > PoliceDriver.ENTRY_CLEARANCE, "at different entries")
 	var rammed := false
 	for i in 40 * 60:
 		await h.step()
@@ -155,7 +157,11 @@ func test_three_stars_brings_a_second_car_that_rams(h: GameHarness) -> void:
 				rammed = true
 		if rammed:
 			break
-	h.check(rammed, "a patrol car rams the suspect's car at 3 stars")
+	if not h.check(rammed, "a patrol car rams the suspect's car at 3 stars"):
+		for k in [1, 2]:
+			var u := _unit(k)
+			h.note("unit %d mode %d at %s v%.1f seated %s; officer %s state %d hp %.0f" % [k, u.mode, str(u.car.global_position), u.car.speed(), u.body.vehicle == u.car, str(u.body.global_position), u.brain().state, u.body.hp])
+		h.note("player car at %s health %.0f, player hp %.0f dead %s wanted %d" % [str(car.global_position), car.health, h.player.hp, h.player.dead, h.world.law.wanted])
 	await h.step(20)
 	await h.shot("police_04_ram")
 
