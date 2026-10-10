@@ -189,7 +189,8 @@ func shot(name_: String) -> void:
 	RenderingServer.force_draw(false)
 	var img := tree.root.get_texture().get_image()
 	var path := "%s/%s.png" % [shots_dir, name_]
-	_saves.append(WorkerThreadPool.add_task(img.save_png.bind(path)))
+	# A lambda keeps the image alive; a bound method Callable would not.
+	_saves.append(WorkerThreadPool.add_task(func(): img.save_png(path)))
 	note("screenshot " + path)
 
 
