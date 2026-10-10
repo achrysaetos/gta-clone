@@ -16,3 +16,9 @@ signal player_busted()
 signal toast(text: String)
 ## A vehicle blew up at `position`; `cause` is whoever wrecked it, or null.
 signal exploded(vehicle: Node, position: Vector3, cause: Node)
+## World Interpreter. deltas: the IR.Delta list one step applied.
+signal world_changed(deltas: Array)
+signal run_ended(run_id: int, ok: bool, code: StringName)
+signal commitment_settled(eid: int, kept: bool)
+## A deed the world can react to; tags from Ontology.TAGS.
+signal deed(actor: int, tags: PackedStringArray, cell: Vector2i)

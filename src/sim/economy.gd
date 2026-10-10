@@ -12,6 +12,7 @@ var persist_id := "economy"
 var accounts := {"shop": 80, "diner": 60, "fence": 400}
 var career: Career
 var life: Life
+var interp: Interp
 
 
 func _ready() -> void:
@@ -22,6 +23,9 @@ func _ready() -> void:
 	life = Life.new()
 	life.name = "Life"
 	add_child(life)
+	interp = Interp.new()
+	interp.name = "Interp"
+	add_child(interp)
 
 
 func balance(owner_id: String) -> int:
