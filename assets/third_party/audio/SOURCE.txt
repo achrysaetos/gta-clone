@@ -41,3 +41,7 @@ hurt_1.ogg	Man hurt sounds	https://opengameart.org/content/man-hurt-sounds	https
 hurt_2.ogg	Man hurt sounds	https://opengameart.org/content/man-hurt-sounds	https://opengameart.org/sites/default/files/ManHurt.ogg	CC0	Aharabada	ManHurt.ogg (2.05-2.75s)	2026-10-09
 alert.ogg	Interface Sounds	https://kenney.nl/assets/interface-sounds	https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip	CC0	Kenney	layered: bong_001, error_004 with echo	2026-10-09
 relief.ogg	Interface Sounds	https://kenney.nl/assets/interface-sounds	https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip	CC0	Kenney	layered: confirmation_003, confirmation_001 with echo	2026-10-09
+music_day.ogg	Busy but Calm Street	https://opengameart.org/content/busy-but-calm-street	https://opengameart.org/sites/default/files/busy_but_calm_street_0.ogg	CC0	SkyleTheFrench	busy_but_calm_street.ogg trimmed to 118 s, 2 s fade-out	2026-10-10
+music_night.ogg	Contemplation	https://opengameart.org/content/contemplation-0	https://opengameart.org/sites/default/files/Contemplation.mp3	CC0	Joth	Contemplation.mp3 trimmed to 118 s, 2 s fade-out	2026-10-10
+music_chase.ogg	Chase!	https://opengameart.org/content/chase	https://opengameart.org/sites/default/files/Chase.ogg	CC0	Wolfgang_	Chase.ogg, 2 s fade-out	2026-10-10
+rain_loop.ogg	Rain (loopable)	https://opengameart.org/content/rain-loopable	https://opengameart.org/sites/default/files/Rain%20OGG.zip	CC0	Ylmir	1.ogg from the zip, re-encoded	2026-10-10
