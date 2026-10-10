@@ -27,7 +27,6 @@ const FOOD := ["chips", "soda"]
 const EAT := 45.0
 const SHELF_REACH := 1.4
 const CHAT_RANGE := 2.5
-const CHAT_COOLDOWN := 8.0
 ## How much of a grievance survives each retelling.
 const RUMOR_DECAY := 0.5
 const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson", "brawl"]
@@ -166,6 +165,7 @@ func _ready() -> void:
 	Events.crime_committed.connect(_on_crime)
 	Events.noise.connect(_on_noise)
 	Game.world.law.arrested.connect(_on_arrested)
+	Agency.ensure(Game.world)
 
 
 func _enter(s: State) -> void:
@@ -349,8 +349,6 @@ func _perceive() -> void:
 	var player: Humanoid = Game.player
 	if player == null or player.dead:
 		return
-	if role in ["resident", "pedestrian"] and state == State.ROUTINE:
-		_maybe_chat()
 	var hostile := hostile_to(player.persist_id)
 	if hostile and role == "shopkeeper" and not _in_home(player):
 		for door in get_tree().get_nodes_in_group("door"):
@@ -428,35 +426,30 @@ func hostile_to(actor_id: String) -> bool:
 	return opinions.get(actor_id, 0.0) <= Factions.HOSTILE or Game.world.factions.is_hostile(body.faction, actor_id)
 
 
-var _chat_cooldown := 0.0
+## Idle and out on the street: the gossip process may pair this mind with a
+## neighbor (Processes.ROWS gossip).
+func free_to_chat() -> bool:
+	return role in ["resident", "pedestrian"] and free_to_listen()
 
 
-## Idle neighbors pass on what they know about people: each retelling carries
-## half the grievance, so a crime's reputation spreads and fades with distance.
-func _maybe_chat() -> void:
-	_chat_cooldown -= PERCEIVE_INTERVAL
-	# Someone on the way to meet a friend does not stop to chat.
-	if _chat_cooldown > 0.0 or memory.is_empty() and lonely < LONELY / 2.0 or not _meet.is_empty():
-		return
-	var reach: float = CHAT_RANGE * trait_value("chat_range", 1.0)
-	for other in Crowd.near(get_tree(), body.global_position, reach):
-		if other == body or not other.is_in_group("npc") or other.dead or other.inside or other.faction != body.faction:
-			continue
-		if other.global_position.distance_to(body.global_position) > reach:
-			continue
-		var them: NpcBrain = other.get_node("Brain")
-		if them.state != State.ROUTINE or not them._meet.is_empty() or not memory.is_empty() and memory.all(func(m): return them.knows(m)):
-			continue
-		var told := false
+## Standing still for a word: anyone idle outdoors, whatever their job.
+func free_to_listen() -> bool:
+	return state == State.ROUTINE and _meet.is_empty() and not body.dead and not body.inside
+
+
+## A chat with a neighbor. With `kin` (same faction), each retold incident
+## carries half the grievance, so a crime's reputation spreads and fades with
+## distance, and both feel less lonely.
+func chat_with(them: NpcBrain, told_news: bool, kin: bool) -> void:
+	var told := told_news
+	if kin:
 		for m in memory:
 			if them.hear(m, self):
 				told = true
-		_chat_cooldown = CHAT_COOLDOWN * trait_value("chat_cooldown", 1.0)
 		lonely = maxf(lonely - CHAT_COMPANY, 0.0)
 		them.lonely = maxf(them.lonely - CHAT_COMPANY, 0.0)
-		if told:
-			_say("gossip")
-		return
+	if told:
+		_say("gossip")
 
 
 ## Learns of an incident from someone else. Returns false if already known.

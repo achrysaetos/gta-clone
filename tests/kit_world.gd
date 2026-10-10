@@ -1,50 +1,66 @@
 class_name WorldKit
 extends RefCounted
-## Track W test helpers. FixtureStore is a Store whose reads work over rows a
-## test writes directly, so agency and manifest code can be driven before the
-## kernel's Store is live. It never stands in for Interp: tests that need runs
-## use the real one.
+## Track W test helpers: staging people, submitting programs as the player,
+## and waiting for runs.
 
 
-class FixtureStore:
-	extends Store
-	var nodes: Dictionary = {}       ## eid -> Node
-
-	func put(e: int, comp: StringName, row: Dictionary) -> void:
-		if not cols.has(comp):
-			cols[comp] = {}
-		var old: Dictionary = cols[comp].get(e, {})
-		cols[comp][e] = row
-		if comp == &"at":
-			if old.has("in"):
-				_contents[old["in"]].erase(e)
-			if not _contents.has(row["in"]):
-				_contents[row["in"]] = []
-			_contents[row["in"]].append(e)
-		_next_eid = maxi(_next_eid, e + 1)
-
-	func get_c(e: int, comp: StringName) -> Dictionary:
-		return cols.get(comp, {}).get(e, {})
-
-	func has_c(e: int, comp: StringName) -> bool:
-		return cols.get(comp, {}).has(e)
-
-	func with_c(comp: StringName) -> Dictionary:
-		return cols.get(comp, {})
-
-	func contents(container: int) -> PackedInt64Array:
-		return PackedInt64Array(_contents.get(container, []))
-
-	func node_of(e: int) -> Node:
-		return nodes.get(e)
+## A resident who is outdoors and at least `far` metres from their home:
+## {mind, home}, or {} if nobody is.
+static func away_resident(h: GameHarness, view: Store, far := 20.0) -> Dictionary:
+	var minds := view.with_c(&"mind").keys()
+	minds.sort()
+	for m in minds:
+		var body := view.node_of(m) as Humanoid
+		if body == null or body == h.player or body.inside or body.dead or body.vehicle:
+			continue
+		var home := view.home_of(m)
+		if home >= 0 and view.distance(m, home) > far:
+			return {"mind": m, "home": home}
+	return {}
 
 
-## A delta as the kernel would journal it.
-static func delta(kind: IR.Delta.Kind, e: int, comp: StringName, before: Variant = null, after: Variant = null) -> IR.Delta:
-	var d := IR.Delta.new()
-	d.kind = kind
-	d.e = e
-	d.comp = comp
-	d.before = before
-	d.after = after
-	return d
+## Parses and submits a program for `actor`; the run id, or -1 with a failed check.
+static func submit(interp: Interp, actor: int, raw: Dictionary) -> int:
+	var prog: Variant = IR.Program.parse(raw, {})
+	if not (prog is IR.Program):
+		push_error("bad program: %s" % str(prog.detail))
+		return -1
+	return interp.submit(actor, prog, &"player")
+
+
+## Steps until the run ends; true when it finished without a fault.
+static func until_done(h: GameHarness, interp: Interp, run_id: int, timeout := 5.0) -> bool:
+	for i in int(timeout * 60):
+		var r := interp.run(run_id)
+		if r == null or r.state in [IR.Run.State.DONE, IR.Run.State.FAILED]:
+			h.check(r != null and r.state == IR.Run.State.DONE, "run %d finished (%s)" % [run_id, r.fault.code if r and r.fault else ""])
+			return r != null and r.state == IR.Run.State.DONE
+		await h.step()
+	h.check(false, "run %d finished within %.0f s" % [run_id, timeout])
+	return false
+
+
+## Holds a body still at a spot: no schedule, no velocity.
+static func pin(body: Humanoid, at: Vector3) -> void:
+	var brain: NpcBrain = body.get_node("Brain")
+	brain.schedule = []
+	brain.routine = []
+	body.velocity = Vector3.ZERO
+	body.move_dir = Vector3.ZERO
+	body.global_position = at + Vector3(0, 0.15, 0)
+
+
+## Up to n residents or pedestrians who are outdoors, alive and not in `skip`.
+static func strangers(h: GameHarness, view: Store, skip: Array, n: int) -> Array:
+	var out := []
+	var minds := view.with_c(&"mind").keys()
+	minds.sort()
+	for m in minds:
+		var body := view.node_of(m) as Humanoid
+		if out.size() >= n:
+			break
+		if body == null or body == h.player or body.dead or body.inside or body.vehicle or m in skip or not body.has_node("Brain") \
+				or body.get_node("Brain").role not in ["resident", "pedestrian"]:
+			continue
+		out.append(m)
+	return out

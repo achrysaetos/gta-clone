@@ -1,9 +1,10 @@
 class_name Manifest
 extends Node3D
-## Makes store objects visible. Every object with a category that has a look
-## and a container with a world node gets a Thing at that node, labelled with
-## its name and price. It follows Events.world_changed; it never writes the
-## store.
+## Makes store objects visible. Every made object whose category has a look
+## and that stands in the world (not carried by a person) gets a Thing at its
+## store position, labelled with its name and price. Seeded objects stand for
+## things the level already shows. It follows Events.world_changed and never
+## writes the store.
 
 ## Things in one container sit on a ring this far apart.
 const SPACING := 1.2
@@ -39,10 +40,12 @@ func _on_world_changed(deltas: Array) -> void:
 
 
 func _sync(e: int) -> void:
-	var at := _anchor(e)
 	var look := _look(e)
 	var t: Thing = _things.get(e)
-	if at == null or look == &"":
+	var container: int = view.get_c(e, &"at").get("in", -1)
+	var pos := view.pos_of(e)
+	if look == &"" or not pos.is_finite() or view.kind_of(container) == &"person" or not view.origin_of(e).begins_with("made:") \
+			or view.state_of(e) == &"retired":
 		if t:
 			_things.erase(e)
 			t.queue_free()
@@ -54,22 +57,10 @@ func _sync(e: int) -> void:
 		t.setup(e, look)
 		add_child(t)
 		_things[e] = t
-	var container: int = view.get_c(e, &"at")["in"]
-	var siblings := Array(view.contents(container)).filter(func(s): return _look(s) != &"")
+	var siblings := Array(view.contents(container)).filter(func(s): return _things.has(s) or s == e)
 	var i := siblings.find(e)
-	t.global_position = at.global_position + (Vector3.ZERO if i <= 0 else Vector3(SPACING, 0, 0).rotated(Vector3.UP, i * 2.4))
+	t.global_position = pos + (Vector3.ZERO if i <= 0 else Vector3(SPACING, 0, 0).rotated(Vector3.UP, i * 2.4))
 	t.set_label(_label(e))
-
-
-## The world node of the container, or null when the object is carried or
-## the container has no node.
-func _anchor(e: int) -> Node3D:
-	if not view.has_c(e, &"at"):
-		return null
-	var node := view.node_of(view.get_c(e, &"at")["in"]) as Node3D
-	if node == null or node is Humanoid:
-		return null
-	return node
 
 
 func _look(e: int) -> StringName:
@@ -79,7 +70,7 @@ func _look(e: int) -> StringName:
 
 
 func _label(e: int) -> String:
-	var text: String = view.get_c(e, &"name").get("text", "") if view.has_c(e, &"name") else ""
+	var text := view.label(e)
 	if view.has_c(e, &"offer"):
 		text += " $%d" % view.get_c(e, &"offer")["price"]
-	return text.strip_edges()
+	return text
