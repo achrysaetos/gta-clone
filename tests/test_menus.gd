@@ -216,3 +216,24 @@ func test_prompt_shows_key_chips(h: GameHarness) -> void:
 	h.note("prompt at the car: %s" % text)
 	h.check(text.begins_with("[E] ") or text.begins_with("[G] "), "the car offers a keyed action")
 	await h.shot("hud_prompt")
+
+
+func test_responding_patrol_car_is_a_pursuer_blip(h: GameHarness) -> void:
+	var unit: PoliceDriver = Game.entity("npc_officer_1").get_node("Police")
+	h.player.global_position = Vector3(112.0, 0.15, -6.5)
+	var near_car := func() -> bool:
+		return h.world.hud.minimap.live_blips().any(func(b): return b["kind"] == "pursuer" and b["pos"].distance_to(unit.car.global_position) < 3.0)
+	h.make_wanted(2)
+	await h.step(2)
+	h.check_eq(unit.mode, PoliceDriver.Mode.RESPOND, "2 stars sends the patrol car")
+	h.check(near_car.call(), "the responding patrol car shows as a pursuer")
+	for i in 10 * 60:
+		await h.step()
+		if unit.car.global_position.distance_to(h.player.global_position) < 20.0:
+			break
+	h.check(near_car.call(), "still a pursuer as it closes in")
+	h.check(h.world.hud.minimap.live_blips().all(func(b): return b["kind"] != "pursuer" or b["pos"].distance_to(h.player.global_position) < Minimap.METERS * 2.0), "units parked off the map are not pursuers")
+	h.world.camera.zoom = 22.0
+	h.tree.paused = true
+	await h.shot("hud_police_pursuit")
+	h.tree.paused = false

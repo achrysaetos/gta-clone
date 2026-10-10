@@ -96,7 +96,8 @@ func live_blips() -> Array:
 		return out
 	if Game.world.law.wanted > 0:
 		for n in get_tree().get_nodes_in_group("npc"):
-			if not n.dead and n.has_node("Brain") and n.get_node("Brain").engaged():
+			# Parked patrol officers are hidden off the map yet still answer the call.
+			if n.visible and not n.dead and n.has_node("Brain") and n.get_node("Brain").engaged():
 				out.append({"kind": "pursuer", "pos": n.global_position})
 		for n in get_tree().get_nodes_in_group("pursuer"):
 			out.append({"kind": "pursuer", "pos": n.global_position})
