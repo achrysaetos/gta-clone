@@ -104,6 +104,12 @@ func _ready() -> void:
 		_floor_collision(0, self, true)
 
 
+func _exit_tree() -> void:
+	if _plan_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_plan_task)
+		_plan_task = -1
+
+
 func floor_count() -> int:
 	return plan["floors"].size() if not plan.is_empty() else 0
 
