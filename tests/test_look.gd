@@ -220,3 +220,43 @@ func test_shopfronts_light_the_sidewalk_at_night(h: GameHarness) -> void:
 		h.world.camera.snap()
 		await h.seconds(0.5)
 		await h.shot("look_shopfront_night")
+
+
+func _crown_change(h: GameHarness, center: Vector2i, half := 50) -> float:
+	await h.tree.process_frame
+	await RenderingServer.frame_post_draw
+	var a := h.tree.root.get_texture().get_image()
+	await h.seconds(0.4)
+	await RenderingServer.frame_post_draw
+	var b := h.tree.root.get_texture().get_image()
+	if not h.check(Rect2i(Vector2i.ZERO, a.get_size()).grow(-half).has_point(center), "crown %s on screen %s" % [center, a.get_size()]):
+		return 0.0
+	var diff := 0.0
+	for y in range(center.y - half, center.y + half):
+		for x in range(center.x - half, center.x + half):
+			diff += absf(a.get_pixel(x, y).get_luminance() - b.get_pixel(x, y).get_luminance())
+	return diff / float(4 * half * half)
+
+
+func test_tree_crowns_sway_in_the_wind(h: GameHarness) -> void:
+	if not h.windowed():
+		h.note("windowed only: measures rendered pixels")
+		return
+	var crowns: MultiMeshInstance3D
+	for mmi: MultiMeshInstance3D in h.world.find_children("Decor_street_tree_*", "MultiMeshInstance3D", true, false):
+		crowns = mmi
+	h.check(crowns != null, "street trees are batched")
+	var base := crowns.multimesh.get_instance_transform(0).origin
+	h.player.global_position = base + Vector3(0.9, 0.15, 0.9)
+	h.world.camera.zoom = 12.0
+	h.world.camera.snap()
+	await h.set_hour(12.0)
+	await h.seconds(0.5)
+	var center := Vector2i(h.world.camera.unproject_position(base + Vector3.UP * 3.8))
+	var windy := await _crown_change(h, center)
+	var palette := Materials.palette()
+	palette.set_shader_parameter("wind_sway", 0.0)
+	var calm := await _crown_change(h, center)
+	palette.set_shader_parameter("wind_sway", 0.03)
+	h.note("crown change %.4f windy, %.4f calm" % [windy, calm])
+	h.check(windy > calm * 3.0 and windy > 0.002, "crowns move in the wind (change %.4f, %.4f with no wind)" % [windy, calm])

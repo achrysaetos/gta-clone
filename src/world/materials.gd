@@ -31,6 +31,7 @@ const DETAIL_CLASSES := {
 	"brick": {"colors": ["9a5a46", "7a4638"], "tex": "Bricks085", "tile": 2.4},
 	"plaster": {"colors": ["d6cdbd", "c9b79a"], "tex": "Plaster001", "tile": 3.0},
 	"concrete": {"colors": ["b8b0a2", "8f897e", "9a948a"], "tex": "Concrete034", "tile": 5.0},
+	"foliage": {"colors": ["5f7d45", "4b6638"], "tex": "Grass004", "tile": 1.6},
 }
 const WINDOW_COLOR := "3b4a55"
 const SIGN_COLOR := "e8b83a"
