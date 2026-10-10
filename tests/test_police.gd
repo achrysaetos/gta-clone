@@ -408,3 +408,33 @@ func test_returning_unit_gets_through_a_busy_junction(h: GameHarness) -> void:
 	h.check(entered > 0.0, "the unit enters the busy junction")
 	h.check(order.size() <= 1, "only the car already at the line goes first; later arrivals queue behind the unit (%d went first)" % order.size())
 	h.check(entered < 10.0, "the unit is through within 10 s (%.1f s)" % entered)
+
+
+## goals-1: a patrol car spots a suspect only in the outfit the report
+## describes, as security on foot does (Law.recognizes).
+func test_patrol_car_passes_a_suspect_in_other_clothes(h: GameHarness) -> void:
+	Game.entity("npc_guard").global_position = Vector3(140, 0.12, 140)
+	h.player.global_position = Vector3(40, 0.12, 7.5)
+	await h.step(2)
+	h.make_wanted(2)
+	var career: Career = h.world.economy.career
+	h.player.inventory.append("hoodie")
+	career.wear(h.player, "hoodie")
+	h.check(not h.world.law.recognizes("player", h.player), "the report describes other clothes")
+	var p1 := _unit(1)
+	p1._show(true)
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-30.0, 0.5, LevelMicro.LANE))
+	p1._set_mode(PoliceDriver.Mode.RESPOND)
+	var in_view := 0
+	var seen := 0
+	for i in 12 * 60:
+		await h.step()
+		h.player.global_position = Vector3(40, 0.12, 7.5)
+		if p1._spot(h.player):
+			in_view += 1
+		if p1._seen:
+			seen += 1
+	h.note("unit had the player in view %d frames, took them for the suspect %d" % [in_view, seen])
+	h.check(in_view > 60, "the unit drove up with the player in plain view (%d frames)" % in_view)
+	h.check_eq(seen, 0, "it never takes someone in a grey hoodie for the suspect")
+	h.check_eq(career.outfit_of(h.player), "hoodie", "still wearing the hoodie")

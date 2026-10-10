@@ -266,9 +266,11 @@ func _respond(law: Law, delta: float) -> void:
 	_spot_t -= delta
 	if _spot_t <= 0.0:
 		_spot_t = SPOT_EVERY
-		_seen = suspect != null and _spot(suspect)
+		# A suspect in other clothes than the report described passes, unless
+		# this unit has kept them in sight.
+		_seen = suspect != null and _spot(suspect) and (_seen or law.recognizes(case_id(), suspect))
 		if _seen:
-			law.suspect_seen(case_id(), suspect.global_position)
+			law.suspect_seen(case_id(), suspect.global_position, suspect)
 			_search_target = Vector3.INF
 	var target := law.last_known(case_id())
 	var suspect_v := Vector3.ZERO
