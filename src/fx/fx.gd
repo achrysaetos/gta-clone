@@ -9,11 +9,146 @@ const SURFACES := {
 	"metal": [[Color(1.0, 0.86, 0.5), 16, 7.5, 0.035, 0.22, 14.0], [Color(1.0, 0.55, 0.2), 5, 3.0, 0.03, 0.35, 9.8]],
 	"stone": [[Color(1.0, 0.8, 0.45), 4, 5.0, 0.03, 0.15, 9.8], [Color(0.62, 0.6, 0.56), 10, 1.4, 0.12, 0.9, 1.2]],
 }
+const FIRE_SHADER := preload("res://src/world/shaders/fire.gdshader")
+const SMOKE_SHADER := preload("res://src/world/shaders/smoke.gdshader")
+## Fire layers, scaled by the burning thing's footprint. amount, life, size
+## range (m), rise speed range (m/s), spread (deg).
+const FIRE := {
+	"bed": {"amount": 4, "life": 0.6, "size": [1.4, 1.9], "speed": [0.0, 0.1], "spread": 0.0},
+	"tongues": {"amount": 18, "life": 0.8, "size": [1.3, 2.3], "speed": [0.6, 1.4], "spread": 12.0},
+	"embers": {"amount": 18, "life": 1.8, "size": [0.04, 0.08], "speed": [1.5, 3.5], "spread": 30.0},
+	"smoke": {"amount": 28, "life": 4.5, "size": [1.8, 3.6], "speed": [1.0, 1.8], "spread": 8.0},
+}
+const SMOLDER_SECONDS := 40.0
 const MAX_DECALS := 24
 const DECAL_LIFE := 30.0
 
 static var _decals: Array[Decal] = []
 static var _blood_texture: GradientTexture2D
+
+
+## A burning fire over a footprint of `size` (the prop's box): a glowing bed,
+## flame tongues, rising embers, a dark smoke column and a flickering light.
+static func fire(size: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Fire"
+	var foot := clampf(maxf(size.x, size.z), 0.5, 2.0)
+	var top := size.y * 0.6
+	var bed := _fire_layer("bed", foot, _flame_mesh(0.0, 0.9))
+	bed.position.y = top
+	root.add_child(bed)
+	var tongues := _fire_layer("tongues", foot, _flame_mesh(1.0, 1.4))
+	tongues.position.y = top + 0.5
+	tongues.color_ramp = _ramp([[0.0, Color(1, 1, 1, 0.0)], [0.15, Color(1, 1, 1, 1.0)], [0.7, Color(1, 1, 1, 0.8)], [1.0, Color(1, 1, 1, 0.0)]])
+	root.add_child(tongues)
+	var embers := _fire_layer("embers", foot, _ember_mesh())
+	embers.position.y = top + 0.3
+	embers.damping_min = 0.5
+	embers.damping_max = 1.5
+	embers.gravity = Vector3(0.25, 0.6, 0.1)
+	embers.color_ramp = _ramp([[0.0, Color(1.0, 0.75, 0.3, 1.0)], [0.6, Color(1.0, 0.35, 0.05, 0.9)], [1.0, Color(0.6, 0.1, 0.0, 0.0)]])
+	root.add_child(embers)
+	var smoke := _fire_layer("smoke", foot, _smoke_mesh())
+	smoke.position.y = top + 0.9
+	smoke.gravity = Vector3(0.35, 0.3, 0.1)
+	smoke.scale_amount_curve = _curve(0.4, 1.0)
+	smoke.color_ramp = _ramp([[0.0, Color(0.32, 0.16, 0.07, 0.0)], [0.1, Color(0.14, 0.11, 0.09, 0.85)], [0.5, Color(0.1, 0.095, 0.09, 0.65)], [1.0, Color(0.22, 0.21, 0.2, 0.0)]])
+	root.add_child(smoke)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.52, 0.2)
+	light.omni_range = 6.0 + foot * 2.0
+	light.shadow_enabled = false
+	light.position.y = top + 0.6
+	root.add_child(light)
+	var tw := light.create_tween().set_loops()
+	var rng := RandomNumberGenerator.new()
+	for i in 7:
+		tw.tween_property(light, "light_energy", rng.randf_range(1.6, 3.2), rng.randf_range(0.06, 0.18))
+	return root
+
+
+## Thin smoke rising from a burnt-out wreck for a while; frees itself.
+static func smolder(size: Vector3) -> Node3D:
+	var p := _fire_layer("smoke", clampf(maxf(size.x, size.z), 0.5, 2.0), _smoke_mesh())
+	p.amount = 8
+	p.position.y = size.y * 0.4
+	p.gravity = Vector3(0.3, 0.2, 0.1)
+	p.scale_amount_curve = _curve(0.3, 1.0)
+	p.color_ramp = _ramp([[0.0, Color(0.2, 0.19, 0.18, 0.0)], [0.2, Color(0.2, 0.19, 0.18, 0.45)], [1.0, Color(0.3, 0.29, 0.28, 0.0)]])
+	var tw := p.create_tween()
+	tw.tween_interval(SMOLDER_SECONDS)
+	tw.tween_callback(func(): p.emitting = false)
+	tw.tween_interval(p.lifetime)
+	tw.tween_callback(p.queue_free)
+	return p
+
+
+static func _fire_layer(layer: String, foot: float, mesh: Mesh) -> CPUParticles3D:
+	var d: Dictionary = FIRE[layer]
+	var p := CPUParticles3D.new()
+	p.name = layer.capitalize()
+	p.amount = d["amount"]
+	p.lifetime = d["life"]
+	p.mesh = mesh
+	p.direction = Vector3.UP
+	p.spread = d["spread"]
+	p.gravity = Vector3(0, 0.8, 0)
+	p.initial_velocity_min = d["speed"][0]
+	p.initial_velocity_max = d["speed"][1]
+	p.scale_amount_min = d["size"][0] * (0.6 + 0.4 * foot)
+	p.scale_amount_max = d["size"][1] * (0.6 + 0.4 * foot)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(foot * 0.35, 0.05, foot * 0.25)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.local_coords = false
+	return p
+
+
+static func _flame_mesh(tongue: float, intensity: float) -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = Vector2(0.8, 1.0) if tongue > 0.5 else Vector2.ONE
+	var m := ShaderMaterial.new()
+	m.shader = FIRE_SHADER
+	m.set_shader_parameter("noise_tex", Materials.noise())
+	m.set_shader_parameter("tongue", tongue)
+	m.set_shader_parameter("intensity", intensity)
+	q.material = m
+	return q
+
+
+static func _smoke_mesh() -> QuadMesh:
+	var q := QuadMesh.new()
+	var m := ShaderMaterial.new()
+	m.shader = SMOKE_SHADER
+	m.set_shader_parameter("noise_tex", Materials.noise())
+	q.material = m
+	return q
+
+
+static func _ember_mesh() -> QuadMesh:
+	var q := QuadMesh.new()
+	var m := _glow(Color(1.8, 1.4, 1.1))
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = m
+	return q
+
+
+## stops: [[offset, color], ...]
+static func _ramp(stops: Array) -> Gradient:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array(stops.map(func(s): return s[0]))
+	g.colors = PackedColorArray(stops.map(func(s): return s[1]))
+	return g
+
+
+static func _curve(start: float, end: float) -> Curve:
+	var c := Curve.new()
+	c.add_point(Vector2(0, start))
+	c.add_point(Vector2(1, end))
+	return c
 
 
 static func _root() -> Node:
@@ -25,7 +160,6 @@ static func _glow(color: Color) -> StandardMaterial3D:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = color
-	mat.cast_shadow = false
 	return mat
 
 

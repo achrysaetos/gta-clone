@@ -35,5 +35,5 @@ void vertex() {
 void fragment() {
 	// UV.y is 0 at the leading (lower) end: fade the tail.
 	ALBEDO = color.rgb * mix(1.0, 0.4, night_glow);
-	ALPHA = alpha * smoothstep(1.0, 0.2, UV.y) * smoothstep(0.0, 0.08, UV.y);
+	ALPHA = alpha * (1.0 - smoothstep(0.2, 1.0, UV.y)) * smoothstep(0.0, 0.08, UV.y);
 }

@@ -140,70 +140,11 @@ func _burn_out() -> void:
 	if not broken:
 		_apply_broken(true)
 		Events.prop_broken.emit(self, null)
+	add_child(Fx.smolder(KINDS[kind]["size"]))
 
 
 func _make_fire() -> Node3D:
-	var root := Node3D.new()
-	var flames := CPUParticles3D.new()
-	flames.amount = 60
-	flames.lifetime = 0.8
-	flames.direction = Vector3.UP
-	flames.spread = 20.0
-	flames.initial_velocity_min = 1.0
-	flames.initial_velocity_max = 2.4
-	flames.gravity = Vector3(0, 1.5, 0)
-	flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	flames.emission_sphere_radius = 0.3
-	flames.scale_amount_min = 1.0
-	flames.scale_amount_max = 2.2
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.7, 0.2, 1.0))
-	grad.add_point(0.4, Color(1.0, 0.35, 0.05, 0.8))
-	grad.set_color(2, Color(0.5, 0.08, 0.02, 0.0))
-	flames.color_ramp = grad
-	var fm := SphereMesh.new()
-	fm.radius = 0.12
-	fm.height = 0.24
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.material = mat
-	flames.mesh = fm
-	flames.position.y = KINDS[kind]["size"].y * 0.6
-	root.add_child(flames)
-	var smoke := CPUParticles3D.new()
-	smoke.amount = 20
-	smoke.lifetime = 3.0
-	smoke.direction = Vector3.UP
-	smoke.spread = 12.0
-	smoke.initial_velocity_min = 1.0
-	smoke.initial_velocity_max = 1.8
-	smoke.gravity = Vector3(0.3, 0.4, 0)
-	smoke.scale_amount_min = 1.5
-	smoke.scale_amount_max = 3.5
-	var sm := SphereMesh.new()
-	sm.radius = 0.25
-	sm.height = 0.5
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.32, 0.31, 0.3, 0.28)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.material = smat
-	smoke.mesh = sm
-	smoke.position.y = KINDS[kind]["size"].y + 0.4
-	root.add_child(smoke)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.55, 0.2)
-	light.light_energy = 2.5
-	light.omni_range = 7.0
-	light.position.y = 1.0
-	root.add_child(light)
-	var tw := light.create_tween().set_loops()
-	tw.tween_property(light, "light_energy", 1.6, 0.13)
-	tw.tween_property(light, "light_energy", 2.8, 0.17)
-	return root
+	return Fx.fire(KINDS[kind]["size"])
 
 
 func _load_visual(name_: String, optional := false) -> Node3D:
@@ -270,6 +211,24 @@ func _apply_broken(v: bool) -> void:
 		_fx.append(_water_jet())
 	if v and "litter" in k["effects"]:
 		_fx.append(_litter())
+	if v and k.has("fuel") and fuel <= 0.0:
+		_fx.append(_char())
+
+
+## Burnt out: the wreck is charred but keeps its shape, over a scorch mark.
+func _char() -> Node:
+	var charred := StandardMaterial3D.new()
+	charred.albedo_color = Color(0.04, 0.035, 0.03, 0.62)
+	charred.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	charred.roughness = 1.0
+	var wreck := _broken_visual if _broken_visual else _intact
+	for mi: MeshInstance3D in wreck.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = charred
+	var scorch := CarFx.scorch()
+	var foot: float = maxf(KINDS[kind]["size"].x, KINDS[kind]["size"].z)
+	scorch.size = Vector3(foot + 1.6, 2.0, foot + 1.6)
+	add_child(scorch)
+	return scorch
 
 
 func _water_jet() -> Node:

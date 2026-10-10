@@ -153,3 +153,46 @@ func test_rain_overcasts_the_light(h: GameHarness) -> void:
 	h.check(h.world.sun.shadow_opacity < 0.5, "rain softens shadows (opacity %.2f)" % h.world.sun.shadow_opacity)
 	h.check(h.world.env.adjustment_saturation < dry_saturation, "rain greys the grade")
 	h.check(h.world.env.ambient_light_energy > 0.6, "cloud light keeps the street readable (%.2f)" % h.world.env.ambient_light_energy)
+
+
+## Share of flame-coloured pixels (bright, orange to yellow, not white) in a
+## screen box above a world point.
+func _flame_share(h: GameHarness, point: Vector3, half := 60) -> float:
+	await h.tree.process_frame
+	await RenderingServer.frame_post_draw
+	var img := h.tree.root.get_texture().get_image()
+	var c := Vector2i(h.world.camera.unproject_position(point))
+	var hot := 0
+	for y in range(c.y - half * 2, c.y + half / 2):
+		for x in range(c.x - half, c.x + half):
+			var p := img.get_pixel(x, y)
+			if p.r > 0.75 and p.g > 0.2 and p.g < 0.8 and p.b < 0.35:
+				hot += 1
+	return hot / float(half * 2 * half * 5 / 2)
+
+
+func test_fire_reads_as_fire(h: GameHarness) -> void:
+	if not h.windowed():
+		h.note("windowed only: measures rendered pixels")
+		return
+	await h.set_hour(18.9)
+	var at := Vector3(-5.6, 0.12, -8.2)
+	var burning: Array[Destructible] = []
+	for id in Game.entities():
+		var e = Game.entity(id)
+		if e is Destructible and e.fuel > 0.0 and e.global_position.distance_to(at) < 4.0:
+			e.ignite()
+			burning.append(e)
+	h.check(not burning.is_empty(), "something flammable to burn near %s" % at)
+	h.player.global_position = Vector3(-2, 0.15, -5.0)
+	h.world.camera.zoom = 22.0
+	h.world.camera.snap()
+	await h.seconds(3.0)
+	var share := await _flame_share(h, at + Vector3.UP)
+	await h.shot("look_fire")
+	h.check(share > 0.12, "flames read orange at default zoom (%.3f of the box; the white puffs gave 0.078)" % share)
+	for e in burning:
+		e.fuel = 0.05
+	await h.seconds(1.5)
+	h.check(burning.all(func(e): return e.broken and not e.burning), "the fire burns out")
+	await h.shot("look_fire_burnt")
