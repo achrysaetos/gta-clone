@@ -77,35 +77,16 @@ func vendor() -> Humanoid:
 	return null
 
 
-func interact_options(actor: Humanoid) -> Array:
+func verb_props(actor: Humanoid) -> Dictionary:
 	if taken:
-		return []
-	var label := Items.display_name(item_id)
-	if Items.def(item_id).get("till", false) and owner_faction != "":
-		label += " ($%d)" % Game.world.economy.balance(owner_faction)
-	if owner_faction == "":
-		return [{"action": "interact", "label": "Take " + label}]
-	var opts := []
-	var price: int = Items.def(item_id)["price"]
-	var v := vendor()
-	if v and not Game.world.factions.is_hostile(owner_faction, actor.persist_id):
-		opts.append({"action": "interact", "label": "Buy %s  $%d" % [label, price], "enabled": actor.money >= price, "reason": "not enough cash"})
-	opts.append({"action": "interact_alt", "label": "Steal " + label, "crime": true})
-	return opts
-
-
-func interact(actor: Humanoid, action: String) -> void:
-	for opt in interact_options(actor):
-		if opt["action"] != action or not opt.get("enabled", true):
-			continue
-		if opt.get("crime", false):
-			Game.world.law.commit(actor, "theft", global_position, owner_faction)
-		elif owner_faction != "":
-			actor.money -= Items.def(item_id)["price"]
-			Game.world.economy.deposit(owner_faction, Items.def(item_id)["price"])
-			Sfx.play("cash", global_position)
-		take(actor)
-		return
+		return {}
+	var d := Items.def(item_id)
+	var name_: String = d["name"]
+	if d.get("till", false) and owner_faction != "":
+		name_ += " ($%d)" % Game.world.economy.balance(owner_faction)
+	var owned := owner_faction != ""
+	return {"item": true, "name": name_, "owned": owned, "price": d["price"], "affordable": actor.money >= d["price"],
+		"for_sale": owned and vendor() != null and not Game.world.factions.is_hostile(owner_faction, actor.persist_id)}
 
 
 func take(actor: Humanoid) -> void:

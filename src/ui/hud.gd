@@ -16,10 +16,10 @@ const HELP := [
 	["Reload", ["reload"]],
 	["Weapon slots", ["weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5"]],
 	["Next weapon", ["weapon_next"]],
-	["Interact / drive", ["interact"]],
-	["Steal / set fire", ["interact_alt"]],
+	["Act (hold: verbs)", ["interact"]],
+	["Steal / burn / throw", ["interact_alt"]],
 	["Handbrake", ["handbrake"]],
-	["Use healing item", ["use_item"]],
+	["Eat or heal", ["use_item"]],
 	["Rotate camera", ["cam_rotate_left", "cam_rotate_right"]],
 	["Zoom", ["zoom_in", "zoom_out"]],
 	["Quicksave", ["save_game"]],
@@ -58,6 +58,8 @@ var _slot_name: Label
 var _ammo: Label
 var _prompt: HBoxContainer
 var _prompt_sig := ""
+var _picker: VBoxContainer
+var _picker_sig := ""
 var _toasts: VBoxContainer
 var _items: Label
 var _banner: Label
@@ -143,6 +145,18 @@ func _ready() -> void:
 	_prompt.add_theme_constant_override("separation", 28)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(root, _prompt, Control.PRESET_CENTER_BOTTOM, Rect2(-500, -150, 1000, 52))
+
+	var picker_panel := PanelContainer.new()
+	picker_panel.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, 8, Vector4(18, 12, 18, 12)))
+	picker_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picker_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	picker_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_place(root, picker_panel, Control.PRESET_CENTER_BOTTOM, Rect2(-220, -170, 440, 0))
+	_picker = VBoxContainer.new()
+	_picker.add_theme_constant_override("separation", 6)
+	picker_panel.add_child(_picker)
+	_picker.visibility_changed.connect(func(): picker_panel.visible = _picker.visible)
+	picker_panel.visible = false
 
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -389,18 +403,24 @@ func _update_health(frac: float, delta: float) -> void:
 		_hp_fill.color.a = 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() / 180.0))
 
 
+## Prompt chips: the option E and G would run, and a hint when holding E
+## offers more. While E is held the picker lists every option instead.
 func _update_prompt(p: Humanoid) -> void:
 	var opts := []
 	var pc: PlayerController = p.get_node("Controller")
-	if pc.focus:
-		for opt in pc.focus.interact_options(p):
-			var key := "E" if opt["action"] == "interact" else "G"
-			var label: String = opt["label"]
-			if not opt.get("enabled", true) and opt.has("reason"):
-				label += "  (%s)" % opt["reason"]
-			opts.append([key, label, opt.get("enabled", true)])
-	elif p.vehicle:
+	_update_picker(pc)
+	if p.vehicle:
 		opts.append(["E", "Exit", true])
+	elif pc.picker.is_empty():
+		var all := pc.options()
+		for key in ["interact", "interact_alt"]:
+			var keyed := all.filter(func(o): return o["key"] == key)
+			var enabled := keyed.filter(func(o): return o["enabled"])
+			var opt: Variant = enabled[0] if not enabled.is_empty() else (keyed[0] if not keyed.is_empty() else null)
+			if opt != null:
+				opts.append(["E" if key == "interact" else "G", _option_text(opt), opt["enabled"]])
+		if (pc.focus or p.carrying) and all.size() > opts.size():
+			opts.append(["Hold E", "More", true])
 	var sig := str(opts)
 	if sig == _prompt_sig:
 		return
@@ -415,6 +435,40 @@ func _update_prompt(p: Humanoid) -> void:
 			chip.add_child(_key_chip(o[0], 22))
 		chip.add_child(UiTheme.label(o[1], 24, UiTheme.INK, true, 8))
 		_prompt.add_child(chip)
+
+
+static func _option_text(opt: Dictionary) -> String:
+	return opt["label"] + ("  (%s)" % opt["reason"] if not opt["enabled"] else "")
+
+
+func _update_picker(pc: PlayerController) -> void:
+	var sig := str(pc.picker.map(func(o): return _option_text(o))) + str(pc.picked)
+	if sig == _picker_sig:
+		return
+	_picker_sig = sig
+	for c in _picker.get_children():
+		c.queue_free()
+	_picker.visible = not pc.picker.is_empty()
+	for i in pc.picker.size():
+		var o: Dictionary = pc.picker[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.modulate.a = 1.0 if o["enabled"] else 0.5
+		row.add_child(_key_chip(str(i + 1) if i < PlayerController.SLOTS else " ", 18))
+		var color := UiTheme.ACCENT if i == pc.picked else (UiTheme.DANGER if o["crime"] else UiTheme.INK)
+		row.add_child(UiTheme.label(_option_text(o), 22, color, true, 6))
+		_picker.add_child(row)
+
+
+## Picker rows as text, for tests: "> Open door" marks the highlighted one.
+func picker_text() -> Array:
+	var out := []
+	for row in _picker.get_children():
+		if row.is_queued_for_deletion():
+			continue
+		var l: Label = row.get_child(1)
+		out.append(("> " if l.get_theme_color("font_color") == UiTheme.ACCENT else "") + l.text)
+	return out
 
 
 ## Visible prompt text, for tests: "[E] Enter   [G] Steal".

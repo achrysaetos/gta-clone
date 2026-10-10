@@ -63,7 +63,7 @@ func test_buy_from_the_diner_cook(h: GameHarness) -> void:
 	h.check(await h.walk_to(soda.global_position + Vector3(-0.2, 0, 1.05), 15.0, 0.3), "reached the diner counter")
 	await h.seconds(0.3)
 	h.check(h.focus() == soda, "the soda is the focus at the counter (got %s)" % str(h.focus()))
-	var labels: Array = soda.interact_options(h.player).map(func(o): return o["label"])
+	var labels: Array = Verbs.options(h.player, soda).map(func(o): return o["label"])
 	h.check(labels.any(func(l): return l.begins_with("Buy")), "the cook sells it: %s" % str(labels))
 	var money := h.player.money
 	await h.tap("interact")
@@ -75,7 +75,7 @@ func test_buy_from_the_diner_cook(h: GameHarness) -> void:
 func test_each_new_interior_has_something_to_take(h: GameHarness) -> void:
 	for id in ["pickup_diner_till", "pickup_laundry_watch", "pickup_home_watch", "pickup_home_medkit"]:
 		var p: Pickup = Game.entity(id)
-		h.check(p != null and not p.interact_options(h.player).is_empty(), "%s offers an interaction" % id)
+		h.check(p != null and not Verbs.options(h.player, p).is_empty(), "%s offers an interaction" % id)
 	var watch: Pickup = Game.entity("pickup_laundry_watch")
 	var door: Door = Game.entity("door_laundromat")
 	h.player.global_position = door.interact_position() + _outward(door) * 1.6 + Vector3.UP * 0.2

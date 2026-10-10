@@ -204,6 +204,8 @@ func can_see(target_pos: Vector3, ignore: Array[RID] = []) -> bool:
 
 
 func can_see_actor(actor: Node3D) -> bool:
+	if actor is Humanoid and actor.inside:
+		return false
 	if actor is Humanoid and actor.vehicle:
 		var ignore: Array[RID] = [actor.vehicle.get_rid()]
 		return can_see(actor.vehicle.global_position + Vector3.UP * 1.0, ignore)
@@ -550,7 +552,7 @@ func _tick_shoplift() -> void:
 		_go_to(shelf, Humanoid.Gait.WALK)
 		return
 	body.move_dir = Vector3.ZERO
-	_loot.interact(body, "interact_alt")
+	Verbs.perform(body, "steal", _loot)
 	var food: String = _loot.item_id
 	_loot = null
 	if food in body.inventory:

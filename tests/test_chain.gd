@@ -28,7 +28,7 @@ func test_theft_witness_pursuit_escape_persist(h: GameHarness) -> void:
 	h.check(await h.walk_to(SHOP_INSIDE, 8.0), "reached the counter")
 	await h.seconds(0.3)
 	h.check(h.focus() == watch, "watch is the focus at the counter (got %s)" % str(h.focus()))
-	var labels: Array = watch.interact_options(h.player).map(func(o): return o["label"])
+	var labels: Array = Verbs.options(h.player, watch).map(func(o): return o["label"])
 	h.check(labels.any(func(l): return l.begins_with("Steal")), "steal offered: %s" % str(labels))
 	await h.shot("chain_01_at_counter")
 
