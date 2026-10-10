@@ -63,6 +63,8 @@ var _siren_mats: Array[StandardMaterial3D] = []
 var _siren_audio: AudioStreamPlayer3D
 var _look := []
 var _last_attacker: Node = null
+## Rear wheel -> ground point where its current skid mark started.
+var _mark_from := {}
 
 
 func _ready() -> void:
@@ -333,8 +335,23 @@ func _physics_process(delta: float) -> void:
 			_skid.play()
 		else:
 			_skid.stop()
+	_mark(sliding)
 	_prev_velocity = linear_velocity
 	_update_look()
+
+
+func _mark(sliding: bool) -> void:
+	for key in ["rl", "rr"]:
+		var w: VehicleWheel3D = wheels[key]
+		if not sliding or not w.is_in_contact() or Game.world == null:
+			_mark_from.erase(key)
+			continue
+		var at := w.global_position + Vector3.DOWN * (WHEEL_RADIUS - 0.02)
+		if not _mark_from.has(key):
+			_mark_from[key] = at
+		elif at.distance_to(_mark_from[key]) >= SkidMarks.STEP:
+			SkidMarks.of(Game.world).lay(_mark_from[key], at)
+			_mark_from[key] = at
 
 
 ## Material and particle setters dirty GPU state even when the value is
