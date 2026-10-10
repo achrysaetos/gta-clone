@@ -4,12 +4,42 @@ extends CanvasLayer
 ## key chips bottom-center, toasts, the outcome banner and the pause menu.
 ## Laid out for 1600x900; the project's canvas_items stretch scales it.
 
-const HELP := """WASD  move        Shift  sprint        Esc  pause
-Mouse  aim        LMB  fire     RMB  aim     R  reload
-E  interact / drive / exit     G  steal / set fire
-Q  use healing item     Z / C  rotate camera     Wheel  zoom
-F5  quicksave     F9  quickload     H  this card"""
+## Help card rows: a label and the actions it covers. Keys come from
+## Game.ACTIONS, and an action missing here still gets a row (help_rows), so
+## the card cannot drift from the bindings.
+const HELP := [
+	["Move", ["move_forward", "move_left", "move_back", "move_right"]],
+	["Sprint", ["sprint"]],
+	["Aim", ["aim"]],
+	["Fire / swing", ["fire"]],
+	["Punch / melee", ["melee"]],
+	["Reload", ["reload"]],
+	["Weapon slots", ["weapon_1", "weapon_2", "weapon_3", "weapon_4", "weapon_5"]],
+	["Next weapon", ["weapon_next"]],
+	["Interact / drive", ["interact"]],
+	["Steal / set fire", ["interact_alt"]],
+	["Handbrake", ["handbrake"]],
+	["Use healing item", ["use_item"]],
+	["Rotate camera", ["cam_rotate_left", "cam_rotate_right"]],
+	["Zoom", ["zoom_in", "zoom_out"]],
+	["Quicksave", ["save_game"]],
+	["Quickload", ["load_game"]],
+	["Toggle rain", ["toggle_weather"]],
+	["Pause", ["pause"]],
+	["Show this card", ["help"]],
+]
+const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_WHEEL_UP: "Wheel", MOUSE_BUTTON_WHEEL_DOWN: "Wheel"}
+## The card shows once per launch as a tip; it fades this long after the
+## first gameplay input, or after TIP_SECONDS without any.
+const TIP_SECONDS := 8.0
+const TIP_FADE := 0.5
+## Notification feed: accent per kind, how long a row stays, most rows shown.
+const NOTICE_COLORS := {"info": UiTheme.INK, "wanted": UiTheme.ACCENT, "fail": UiTheme.DANGER}
+const NOTICE_SECONDS := 3.5
+const NOTICE_MAX := 4
 const MAP_SIZE := 216.0
+
+static var _tip_shown := false
 
 var minimap: Minimap
 var stars: WantedStars
@@ -31,8 +61,9 @@ var _prompt_sig := ""
 var _toasts: VBoxContainer
 var _items: Label
 var _banner: Label
-var _help: Label
-var _help_t := 12.0
+var _help: PanelContainer
+var _help_t := 0.0
+var _help_pinned := false
 
 
 func _ready() -> void:
@@ -122,13 +153,35 @@ func _ready() -> void:
 	_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_place(root, _banner, Control.PRESET_CENTER, Rect2(-600, -100, 1200, 200))
 
-	_help = UiTheme.label(HELP, 19, UiTheme.INK, false, 6)
-	_place(root, _help, Control.PRESET_CENTER_TOP, Rect2(-360, 24, 720, 170))
+	_help = PanelContainer.new()
+	_help.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, 8, Vector4(24, 16, 24, 18)))
+	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_place(root, _help, Control.PRESET_CENTER_TOP, Rect2(-330, 24, 660, 0))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 6)
+	_help.add_child(grid)
+	for r in help_rows():
+		var chip := _key_chip(r["keys"], 17)
+		chip.size_flags_horizontal = Control.SIZE_SHRINK_END
+		grid.add_child(chip)
+		var l := UiTheme.label(r["label"], 19, UiTheme.INK, false, 0)
+		l.custom_minimum_size.x = 200
+		grid.add_child(l)
+	_help.visible = false
+	if not _tip_shown:
+		_tip_shown = true
+		show_tip()
 
 	pause = preload("res://src/ui/pause.gd").new()
 	add_child(pause)
 
-	Events.toast.connect(toast)
+	Events.toast.connect(notify)
+	Events.wanted_changed.connect(_on_wanted_changed)
+	Events.player_busted.connect(_on_busted)
+	Events.died.connect(_on_died)
 
 
 ## Anchors `c` to a preset and offsets it by `r` (position relative to the anchor, size).
@@ -141,13 +194,111 @@ func _place(root: Control, c: Control, preset: int, r: Rect2) -> void:
 	c.offset_bottom = r.position.y + r.size.y
 
 
-func toast(text: String) -> void:
-	var l := UiTheme.label(text, 22, UiTheme.INK, false, 6)
-	_toasts.add_child(l)
-	var tw := l.create_tween()
-	tw.tween_interval(2.6)
-	tw.tween_property(l, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(l.queue_free)
+## Card rows in HELP order, then one per action HELP leaves out:
+## [{keys, label, actions}].
+static func help_rows() -> Array:
+	var rows := []
+	var covered := {}
+	for r in HELP:
+		rows.append({"keys": _keys_text(r[1]), "label": r[0], "actions": r[1]})
+		for a in r[1]:
+			covered[a] = true
+	for a in Game.ACTIONS:
+		if not covered.has(a):
+			rows.append({"keys": _keys_text([a]), "label": str(a).capitalize(), "actions": [a]})
+	return rows
+
+
+## Primary binding of an action as printed on a key cap.
+static func key_name(action: String) -> String:
+	var code: int = Game.ACTIONS[action][0]
+	if MOUSE_NAMES.has(code) and code < 10:
+		return MOUSE_NAMES[code]
+	var s := OS.get_keycode_string(code)
+	return "Esc" if s == "Escape" else s
+
+
+## "WASD" for letter clusters, "1-5" for a digit run, "Z / C" otherwise.
+static func _keys_text(actions: Array) -> String:
+	var names := []
+	for a in actions:
+		var n := key_name(a)
+		if n not in names:
+			names.append(n)
+	if names.size() > 2 and names.all(func(n): return n.length() == 1):
+		var digits: bool = names.all(func(n): return n.is_valid_int())
+		return "%s-%s" % [names[0], names[-1]] if digits else "".join(names)
+	return " / ".join(names)
+
+
+func _key_chip(text: String, size: int) -> PanelContainer:
+	var cap := PanelContainer.new()
+	cap.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.INK, 5, Vector4(10, 2, 10, 4)))
+	cap.add_child(UiTheme.label(text, size, Color(0.08, 0.08, 0.09), true, 0))
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return cap
+
+
+## Shows the card as a tip that fades on the first gameplay input.
+func show_tip() -> void:
+	_help_pinned = false
+	_help_t = TIP_SECONDS
+
+
+func help_visible() -> bool:
+	return _help.visible
+
+
+## Adds a row to the notification feed, top-left: a coloured bar for `kind`
+## (a NOTICE_COLORS key) and the text. The oldest row goes past NOTICE_MAX.
+func notify(text: String, kind := "info") -> void:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, 6, Vector4(0, 0, 18, 0)))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 14)
+	row.add_child(line)
+	var bar := ColorRect.new()
+	bar.color = NOTICE_COLORS[kind]
+	bar.custom_minimum_size = Vector2(6, 40)
+	line.add_child(bar)
+	var l := UiTheme.label(text, 23, UiTheme.INK, kind != "info", 0)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.add_child(l)
+	_toasts.add_child(row)
+	var live := notices_nodes()
+	if live.size() > NOTICE_MAX:
+		live[0].queue_free()
+	row.modulate.a = 0.0
+	var tw := row.create_tween()
+	tw.tween_property(row, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(NOTICE_SECONDS)
+	tw.tween_property(row, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(row.queue_free)
+
+
+func notices_nodes() -> Array:
+	return _toasts.get_children().filter(func(c): return not c.is_queued_for_deletion())
+
+
+## Texts in the feed, oldest first.
+func notices() -> Array:
+	return notices_nodes().map(func(r): return r.get_child(0).get_child(1).text)
+
+
+func _on_wanted_changed(level: int) -> void:
+	if level > 0:
+		notify("Wanted level %d" % level, "wanted")
+
+
+func _on_busted() -> void:
+	notify("Busted. Guns, items and half your cash confiscated", "fail")
+
+
+func _on_died(entity: Node, _killer: Node) -> void:
+	if entity == Game.player:
+		notify("Wasted. Items and half your cash lost", "fail")
 
 
 func banner(text: String) -> void:
@@ -167,15 +318,26 @@ func _inventory_text(p: Humanoid) -> String:
 	return "   ".join(parts) + ("      [Q] use" if usable else "")
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("help"):
-		_help_t = 0.0 if _help.visible and _help.modulate.a > 0.5 else 3600.0
+func _update_help(delta: float) -> void:
+	if Input.is_action_just_pressed("help"):
+		_help_pinned = not _help.visible
+		_help_t = 0.0
+	elif _help_t > TIP_FADE and _any_play_input():
+		_help_t = TIP_FADE
+	_help_t = maxf(_help_t - delta, 0.0)
+	_help.visible = _help_pinned or _help_t > 0.0
+	_help.modulate.a = 1.0 if _help_pinned else clampf(_help_t / TIP_FADE, 0.0, 1.0)
+
+
+func _any_play_input() -> bool:
+	for a in Game.ACTIONS:
+		if a != "help" and Input.is_action_pressed(a):
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
-	_help_t -= delta
-	_help.visible = _help_t > 0.0
-	_help.modulate.a = clampf(_help_t, 0.0, 1.0)
+	_update_help(delta)
 	var p: Humanoid = Game.player
 	if p == null:
 		return
@@ -188,12 +350,13 @@ func _process(delta: float) -> void:
 		_slot_name.text = "KM/H"
 		_ammo.text = "%d" % int(p.vehicle.speed() * 3.6)
 	elif p.armed:
-		_slot_name.text = "PISTOL"
+		_slot_name.text = Items.weapon(p.weapon)["name"].to_upper()
 		_ammo.text = "%d / %d" % [p.ammo, p.reserve]
 		_ammo.add_theme_color_override("font_color", UiTheme.DANGER if p.ammo == 0 else UiTheme.INK)
 	else:
-		_slot_name.text = "UNARMED"
-		_ammo.text = "Fists"
+		_slot_name.text = "MELEE"
+		_ammo.text = Items.weapon(p.weapon)["name"]
+		_ammo.add_theme_color_override("font_color", UiTheme.INK)
 	_items.text = _inventory_text(p)
 	_update_prompt(p)
 
@@ -249,10 +412,7 @@ func _update_prompt(p: Humanoid) -> void:
 		chip.add_theme_constant_override("separation", 10)
 		chip.modulate.a = 1.0 if o[2] else 0.5
 		if o[2]:
-			var cap := PanelContainer.new()
-			cap.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.INK, 5, Vector4(10, 2, 10, 4)))
-			cap.add_child(UiTheme.label(o[0], 22, Color(0.08, 0.08, 0.09), true, 0))
-			chip.add_child(cap)
+			chip.add_child(_key_chip(o[0], 22))
 		chip.add_child(UiTheme.label(o[1], 24, UiTheme.INK, true, 8))
 		_prompt.add_child(chip)
 

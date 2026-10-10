@@ -114,7 +114,8 @@ func take(actor: Humanoid) -> void:
 	else:
 		actor.add_item(item_id)
 	Sfx.play("pickup", global_position)
-	Events.toast.emit("+ " + Items.display_name(item_id))
+	if actor == Game.player:
+		Events.toast.emit("+ " + Items.display_name(item_id))
 	_set_taken(true)
 
 
