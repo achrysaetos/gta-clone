@@ -17,10 +17,18 @@ const SHADER := {"slice": 0, "fade": 1}
 const SLICE_HEIGHT := 3.2
 const SLICE_RADIUS := 45.0
 ## The fade cone's radius at the actor and its growth per meter toward the
-## camera; NPCs within NPC_REACH get cones NPC_RADIUS wide.
-const FADE_RADIUS := 3.6
-const FADE_SPREAD := 0.05
+## camera; NPCs within NPC_REACH get cones NPC_RADIUS wide. No growth: a cone
+## reaching tower tops 150 m up spread its dithered ring over the whole
+## screen at close zoom, and every tower silhouette inside it read as a hard
+## edge (docs/evidence/nyclook_storefront.png).
+const FADE_RADIUS := 4.0
+const FADE_SPREAD := 0.0
 const NPC_RADIUS := 1.6
+## Share of a faded wall's pixels kept on the cone's axis. Any veil left
+## there shows the occluder's silhouette as a hard edge across the street.
+const FADE_FLOOR := 0.0
+## Seconds for a tower's fade to come on once it hides an actor, and go off.
+const GATE_RAMP := 0.2
 const NPC_REACH := 22.0
 ## Street trees within this distance of the player draw their full mesh.
 const TREE_NEAR := 70.0
@@ -76,6 +84,8 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter("fade_spread", FADE_SPREAD if mode == "fade" else 0.0)
 		npc_cones = _npc_cones(p) if mode == "fade" else [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 		material.set_shader_parameter("fade_extra", npc_cones)
+		material.set_shader_parameter("fade_floor", FADE_FLOOR)
+		_update_gates(p, cam.global_basis.z, delta)
 	_lod -= delta
 	if _lod <= 0.0:
 		_lod = 0.25
@@ -86,6 +96,66 @@ func _process(delta: float) -> void:
 		cam.pitch = clear_pitch(p, cam.yaw)
 	elif mode != "pitch":
 		cam.pitch = IsoCamera.PITCH
+
+
+## Tower body -> how much of the fade it shows (0..1, the shader's fade_gate).
+var gates := {}
+var _geoms := {}
+
+
+## Only towers standing between an actor and the camera fade; each ramps in
+## and out over GATE_RAMP so a tower never pops.
+func _update_gates(p: Vector3, to_cam: Vector3, delta: float) -> void:
+	var want := {}
+	if mode == "fade":
+		var side := to_cam.cross(Vector3.UP).normalized()
+		var space := get_viewport().get_world_3d().direct_space_state
+		for off in [Vector3.ZERO, side * 1.2, -side * 1.2]:
+			for h in [0.4, 1.6]:
+				_occluders(space, p + off + Vector3.UP * h, to_cam, want)
+		for c: Vector4 in npc_cones:
+			if c.w > 0.0:
+				_occluders(space, Vector3(c.x, c.y, c.z), to_cam, want)
+	for body in want:
+		if not gates.has(body):
+			gates[body] = 0.0
+	for body: Node3D in gates.keys():
+		if not is_instance_valid(body):
+			gates.erase(body)
+			continue
+		var g: float = move_toward(gates[body], 1.0 if want.has(body) else 0.0, delta / GATE_RAMP)
+		if not _geoms.has(body):
+			_geoms[body] = body.find_children("*", "MeshInstance3D", true, false)
+		for mi: MeshInstance3D in _geoms[body]:
+			mi.set_instance_shader_parameter("fade_gate", g)
+		if g <= 0.0:
+			gates.erase(body)
+		else:
+			gates[body] = g
+
+
+func _occluders(space: PhysicsDirectSpaceState3D, from: Vector3, to_cam: Vector3, out: Dictionary) -> void:
+	var exclude: Array[RID] = []
+	for i in 6:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to_cam * RAY, Layers.WORLD, exclude))
+		if hit.is_empty():
+			return
+		exclude.append(hit.rid)
+		var tower := tower_of(hit.collider)
+		if tower:
+			out[tower] = true
+
+
+## The tower body a collider belongs to: its facade, or the generated
+## interior standing in for it.
+static func tower_of(n: Node) -> Node3D:
+	while n:
+		if n.is_in_group("occluder"):
+			return n
+		if n is InteriorBuilding:
+			return n.spec.get("exterior")
+		n = n.get_parent()
+	return null
 
 
 ## Fade cones for the four NPCs nearest the actor.
@@ -170,4 +240,4 @@ static func _keep(rel: Vector3, r: float, to_cam: Vector3) -> float:
 		return 1.0
 	var radius := r + along * FADE_SPREAD
 	var lateral := (rel - to_cam * along).length()
-	return lerpf(0.12, 1.0, smoothstep(radius * 0.45, radius, lateral))
+	return lerpf(FADE_FLOOR, 1.0, smoothstep(radius * 0.45, radius, lateral))

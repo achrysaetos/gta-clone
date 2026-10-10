@@ -114,7 +114,7 @@ func _build_content() -> void:
 	spawn_points = data["spawn_points"]
 	if NycLevel.AREAS.has(level):
 		NycBuilder.build(_content, nav, data, rng)
-		NycBuilder.bake_tiles(nav, ext)
+		NycBuilder.bake_tiles(nav, ext, level)
 	else:
 		WorldBuilder.build(_content, nav, data, rng)
 		Interiors.build_micro(_content, nav, data)

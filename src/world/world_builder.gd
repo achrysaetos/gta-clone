@@ -90,6 +90,13 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		prop.rotation.y = p["rot"]
 		prop.add_to_group("nav_source")
 		world.add_child(prop)
+	populate(world, data, rng, homes)
+
+
+## Pickups, cars, NPCs (authored rows, then the generated residents) and
+## traffic for any level. `homes` maps a shopkeeper's "home" to the interior
+## AABB it keeps shop in.
+static func populate(world: Node3D, data: Dictionary, rng: RandomNumberGenerator, homes := {}) -> void:
 	for p in data["pickups"]:
 		var pk := Pickup.new()
 		pk.persist_id = p["id"]
@@ -304,7 +311,7 @@ static func _decor_batched(nav: Node3D, rows: Array) -> void:
 		var proto := glb(kind)
 		var xfs: Array = by_kind[kind]
 		for mi: MeshInstance3D in proto.find_children("*", "MeshInstance3D", true, false):
-			var local := _relative_to(proto, mi)
+			var local := relative_to(proto, mi)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = mi.mesh
@@ -316,7 +323,7 @@ static func _decor_batched(nav: Node3D, rows: Array) -> void:
 			mmi.multimesh = mm
 			nav.add_child(mmi)
 		for body: StaticBody3D in proto.find_children("*", "StaticBody3D", true, false):
-			var local := _relative_to(proto, body)
+			var local := relative_to(proto, body)
 			for xf in xfs:
 				var copy := StaticBody3D.new()
 				copy.collision_layer = Layers.WORLD
@@ -347,7 +354,7 @@ static func _mount(nav: Node3D, buildings: Array, d: Dictionary) -> void:
 	parent.add_child(node)
 
 
-static func _relative_to(root: Node3D, n: Node3D) -> Transform3D:
+static func relative_to(root: Node3D, n: Node3D) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	while n != root:
 		xf = n.transform * xf

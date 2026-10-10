@@ -42,6 +42,21 @@ const ROWS := {
 			{"text": "Get 40 m clear, with nobody after you", "check": "away", "place": "diner", "radius": 40.0},
 		],
 		"turn_in": {}, "reward": {"money": 50, "street": 20.0}, "fail": [], "limit": 24.0},
+	# NYC levels (NycLevel.GIVERS).
+	"nyc_delivery": {"title": "Across the park", "giver": "npc_nyc_cook", "pitch": "Theo's lunch is up. He's on the 5th Avenue side of the park, take it across.",
+		"needs": {"civic_min": -10.0}, "start": {"give": ["takeout"]},
+		"steps": [{"text": "Give the takeout to Theo across the park", "check": "npc_has", "npc": "npc_nyc_customer", "item": "takeout"}],
+		"turn_in": {}, "reward": {"money": 20, "civic": 8.0},
+		"fail": [{"check": "dead", "npc": "npc_nyc_customer"}, {"check": "given_elsewhere", "npc": "npc_nyc_customer", "item": "takeout"}], "limit": 6.0},
+	"nyc_fetch": {"title": "The newsstand watch", "giver": "npc_nyc_fence", "pitch": "The newsstand guy keeps a gold watch on his shelf. Bring it to me.",
+		"needs": {"street_min": 0.0}, "start": {}, "crime": true,
+		"steps": [{"text": "Steal the gold watch from the newsstand", "check": "stolen_from", "pickup": "pickup_nyc_watch", "item": "watch"}],
+		"turn_in": {"take": "watch"}, "reward": {"money": 60, "street": 10.0}, "fail": [], "limit": 12.0},
+	"nyc_getaway": {"title": "Down Fifth", "giver": "npc_nyc_crew", "pitch": "I need a ride down Fifth to 22nd, quick and quiet. You drive.",
+		"needs": {"street_min": 5.0}, "start": {"follow": true}, "crime": true,
+		"steps": [{"text": "Drive Dee down 5th Ave past 22nd St", "check": "npc_near", "npc": "npc_nyc_crew", "at": Vector3(-82, 0, 235), "radius": 8.0}],
+		"turn_in": {}, "reward": {"money": 40, "street": 8.0},
+		"fail": [{"check": "dead", "npc": "npc_nyc_crew"}, {"check": "detained", "npc": "npc_nyc_crew"}], "limit": 3.0},
 }
 
 

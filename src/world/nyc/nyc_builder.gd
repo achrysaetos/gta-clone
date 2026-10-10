@@ -13,8 +13,15 @@ const JUNCTION_CLEAR := 13.0
 ## 0.15 m cells) crashes Recast; tiles of this size bake and join.
 const NAV_TILE := 128.0
 const NAV_MARGIN := 1.2
+## Where a newsstand's goods sit, in its own frame.
+const NEWSSTAND_SHELF := Vector3(0, 1.0, -0.9)
 ## Lawns and lots sit this far above the sidewalk.
 const LOT_LIFT := 0.004
+## Saved navmesh bakes (tools/import_nyc/bake_nav.sh).
+const NAV_CACHE := "res://assets/nyc/%s_nav.res"
+
+## Level -> the NycNavCache the last build loaded or baked, for the bake tool.
+static var baked := {}
 
 var _seed := 0
 var _material: ShaderMaterial
@@ -28,8 +35,16 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 	b._blocks(nav, data)
 	b._markings(nav, data)
 	var facade := NycFacade.new(data, b._material, b._seed)
+	var interiors := NycInteriors.new()
+	interiors.name = "NycInteriors"
+	var lived: Dictionary = data["lived_in"]
 	for t in data["towers"]:
-		facade.build(nav, t, data["doors"].get(t["id"]))
+		var door: Variant = data["doors"].get(t["id"])
+		interiors.add(t, facade.build(nav, t, door), door, lived.has(t["id"]))
+	interiors.attach(world)
+	for id in lived:
+		data["places"][lived[id] + "_" + id]["pos"] = NycInteriors.room(interiors.building(id), lived[id])
+	world.add_child(interiors)
 	var street := NycStreet.new(data, facade)
 	street.build(nav, b._material)
 	var view := NycView.new()
@@ -39,16 +54,41 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 	view.decor = street.decor
 	view.signs = nav.find_children("*", "Label3D", true, false)
 	world.add_child(view)
-	_populate(world, data, rng)
+	var stand: Dictionary = street.decor.filter(func(d): return d["kind"] == "newsstand")[0]
+	data["pickups"].append({"id": "pickup_nyc_watch", "item": "watch", "owner": "newsstand",
+		"pos": stand["pos"] + Basis(Vector3.UP, stand.get("rot", 0.0)) * NEWSSTAND_SHELF})
+	var crowd := NycCrowd.new()
+	crowd.name = "NycCrowd"
+	world.add_child(crowd)
+	WorldBuilder.populate(world, data, rng)
 
 
-## Bakes the navmesh in NAV_TILE tiles from one parse of the static geometry.
-## Each tile is its own region; the bake border keeps tile edges aligned so
-## the navigation map joins them.
-static func bake_tiles(nav: NavigationRegion3D, extent: Rect2) -> void:
+## Navmesh tiles for the level's static geometry: the saved bake when its
+## fingerprint matches the geometry just built, else a bake now. Each tile is
+## its own region; the bake border keeps tile edges aligned so the navigation
+## map joins them.
+static func bake_tiles(nav: NavigationRegion3D, extent: Rect2, level: String) -> void:
 	var template := nav.navigation_mesh
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(template, source, nav)
+	var key := _fingerprint(template, source)
+	var path := NAV_CACHE % level
+	var cache: NycNavCache = load(path) if ResourceLoader.exists(path) else null
+	if cache == null or cache.key != key:
+		print("NycBuilder: no saved navmesh matches %s; baking it now (tools/import_nyc/bake_nav.sh saves one)" % level)
+		cache = NycNavCache.new()
+		cache.key = key
+		cache.tiles = _bake(template, source, extent)
+	baked[level] = cache
+	for nm in cache.tiles:
+		var region := NavigationRegion3D.new()
+		region.name = "NavTile"
+		region.navigation_mesh = nm
+		nav.get_parent().add_child(region)
+
+
+static func _bake(template: NavigationMesh, source: NavigationMeshSourceGeometryData3D, extent: Rect2) -> Array[NavigationMesh]:
+	var out: Array[NavigationMesh] = []
 	var x := extent.position.x
 	while x < extent.end.x:
 		var z := extent.position.y
@@ -58,12 +98,19 @@ static func bake_tiles(nav: NavigationRegion3D, extent: Rect2) -> void:
 			nm.filter_baking_aabb = tile.grow(NAV_MARGIN)
 			nm.border_size = NAV_MARGIN
 			NavigationServer3D.bake_from_source_geometry_data(nm, source)
-			var region := NavigationRegion3D.new()
-			region.name = "NavTile"
-			region.navigation_mesh = nm
-			nav.get_parent().add_child(region)
+			out.append(nm)
 			z += NAV_TILE
 		x += NAV_TILE
+	return out
+
+
+static func _fingerprint(template: NavigationMesh, source: NavigationMeshSourceGeometryData3D) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(var_to_bytes([template.cell_size, template.cell_height, template.agent_radius, template.agent_height, template.agent_max_climb, NAV_TILE, NAV_MARGIN]))
+	ctx.update(source.get_vertices().to_byte_array())
+	ctx.update(source.get_indices().to_byte_array())
+	return ctx.finish().hex_encode()
 
 
 func _ground(nav: Node3D, data: Dictionary) -> void:
@@ -82,7 +129,7 @@ func _blocks(nav: Node3D, data: Dictionary) -> void:
 	var faces := PackedVector3Array()
 	var centers: Array[Vector2] = []
 	for t in data["towers"]:
-		centers.append(_centroid(t["footprint"]))
+		centers.append(centroid(t["footprint"]))
 	var y := NycLevel.CURB
 	for blk in data["blocks"]:
 		var curb: PackedVector2Array = blk["curb"]
@@ -128,34 +175,6 @@ func _markings(nav: Node3D, data: Dictionary) -> void:
 			t += 1.6
 	var mi := _commit(nav, "RoadPaint", st, Materials.surface("road_paint"))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-static func _populate(world: Node3D, data: Dictionary, rng: RandomNumberGenerator) -> void:
-	for c in data["cars"]:
-		var car := Car.new()
-		car.persist_id = c["id"]
-		car.paint = c["paint"]
-		car.owner_faction = c["owner"]
-		car.position = c["pos"]
-		car.rotation.y = c["rot"]
-		world.add_child(car)
-	for n in Population.generate(rng, data["places"], data["residents"]):
-		var h := Humanoid.new()
-		h.persist_id = n["id"]
-		h.display_name = n["name"]
-		h.faction = n["faction"]
-		h.palette = n["palette"]
-		h.armed = n["armed"]
-		h.money = rng.randi_range(5, 40)
-		h.position = n["pos"]
-		h.add_to_group("npc")
-		var brain := NpcBrain.new()
-		brain.name = "Brain"
-		brain.setup(n["role"], n["routine"], hash(n["id"]) ^ rng.seed, n.get("schedule", []), data["places"], data["stroll"], data["crossings"])
-		h.add_child(brain)
-		world.add_child(h)
-		brain.settle_into_schedule()
-	Traffic.build(world, data, rng.seed)
 
 
 static func _st() -> SurfaceTool:
@@ -211,7 +230,7 @@ static func _inside(ring: PackedVector2Array, poly: PackedVector2Array) -> bool:
 	return true
 
 
-static func _centroid(ring: PackedVector2Array) -> Vector2:
+static func centroid(ring: PackedVector2Array) -> Vector2:
 	var c := Vector2.ZERO
 	for p in ring:
 		c += p

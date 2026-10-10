@@ -243,7 +243,7 @@ func _furniture(nav: Node3D, material: ShaderMaterial) -> void:
 			var proto := WorldBuilder.glb(kind)
 			bodies[kind] = []
 			for body: StaticBody3D in proto.find_children("*", "StaticBody3D", true, false):
-				bodies[kind].append([WorldBuilder._relative_to(proto, body), body.get_children().map(func(cs): return [cs.shape, cs.transform])])
+				bodies[kind].append([WorldBuilder.relative_to(proto, body), body.get_children().map(func(cs): return [cs.shape, cs.transform])])
 			proto.free()
 		for b in bodies[kind]:
 			for xf in xfs:
@@ -317,7 +317,7 @@ static func batch(parent: Node3D, kind: String, xfs: Array, name_: String) -> Ar
 	var out := []
 	var proto := WorldBuilder.glb(kind)
 	for mi: MeshInstance3D in proto.find_children("*", "MeshInstance3D", true, false):
-		var local := WorldBuilder._relative_to(proto, mi)
+		var local := WorldBuilder.relative_to(proto, mi)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mi.mesh
