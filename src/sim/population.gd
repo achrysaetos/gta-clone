@@ -61,3 +61,12 @@ static func current(schedule: Array, hour: float) -> int:
 		if schedule[i]["at"] <= hour:
 			idx = i
 	return idx
+
+
+## The archetype whose template produced `schedule` ("" for none).
+static func archetype_of(schedule: Array) -> String:
+	var does := schedule.map(func(r): return r["do"])
+	for arch in ARCHETYPES:
+		if does == ARCHETYPES[arch].map(func(r): return r[1]):
+			return arch
+	return ""

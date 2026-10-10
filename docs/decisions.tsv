@@ -217,3 +217,9 @@ ts	phase	decision	why	evidence	result
 2026-10-10T07:12Z	nyclook	minimap static layer baked to one mesh; NYC doors not shown as interior blips	windowed box draw calls were 540 with 300+ from per-line/per-polygon radar draws and pinned door blips	test_frame_budget_in_the_box: 472 -> 133 draw calls	done
 2026-10-10T07:12Z	nyclook	furniture and trees batched per 96 m cell instead of level-wide	level-wide MultiMeshes drew every lamp in every shadow pass: 1.08 M of 1.32 M full-area primitives	full area 1.32 M -> 0.27 M primitives	done
 2026-10-10T07:51Z	nyclook	unit finished: report docs/tracks/nyclook.md, shots docs/evidence/nyclook_*	brief REPORT	test_nyc 17/17 headless and windowed; suite 196/197 (test_perf sim-only at load 7-8)	done
+2026-10-10T08:11Z	life	start: pass 4 life track on a5d4377	brief life.md	baseline 199/200, only test_perf red at load 8	started
+2026-10-10T08:11Z	life	Life node hangs off Economy like Career; relationships as sorted-pair rows seeded from shared home/work/bench	world builder outside SCOPE; deterministic seeding means a load rebuilds then applies changes	test_housemates_and_coworkers_are_tied_and_ties_persist	done
+2026-10-10T08:11Z	life	traits are rows of keys read by NpcBrain.trait_value, scaling existing weights	data first	mutations: loyalty and brave removed each fail their test	done
+2026-10-10T08:11Z	life	storyteller errands only for free residents near the event (30 m, not at a meal, away from fire)	week test showed errands stuck at the locked diner, behind fires, or 70 m away	test_a_quiet_week_tells_stories 7 distinct, all done	done
+2026-10-10T08:11Z	life	storyteller sleeps under tests/run.gd	random events would break scripted suites	full suite 210 pass with it	done
+2026-10-10T08:11Z	life	goals-2: tills never for_sale	E paid out the till legally	test fails before fix (player +60, till 0), passes after	done

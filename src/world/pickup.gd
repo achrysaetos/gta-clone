@@ -86,7 +86,7 @@ func verb_props(actor: Humanoid) -> Dictionary:
 		name_ += " ($%d)" % Game.world.economy.balance(owner_faction)
 	var owned := owner_faction != ""
 	return {"item": true, "name": name_, "owned": owned, "price": d["price"], "affordable": actor.money >= d["price"],
-		"for_sale": owned and vendor() != null and not Game.world.factions.is_hostile(owner_faction, actor.persist_id)}
+		"for_sale": owned and not d.get("till", false) and vendor() != null and not Game.world.factions.is_hostile(owner_faction, actor.persist_id)}
 
 
 func take(actor: Humanoid) -> void:
