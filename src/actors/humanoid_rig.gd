@@ -13,8 +13,9 @@ const SHADER := preload("res://assets/characters/character.gdshader")
 
 ## Full-body states of the "state" transition node, and the clip each one plays.
 ## "move" is the speed-blended locomotion below.
-const STATES := {"move": "", "seated": "Sitting_Idle", "driving": "Driving", "dead": "Death01",
-	"surrender": "Surrender", "cuffed": "Cuffed"}
+const STATES := {"move": "", "seated": "Sitting_Idle", "driving": "Driving", "dead": "Death01"}
+## Upper-body poses held over locomotion, so a detained person can be led away.
+const OVERLAYS := {"surrender": "Surrender", "cuffed": "Cuffed"}
 ## Car.seat_transform() is higher than the driving clip's seated pelvis expects;
 ## this drop keeps the head under the sedan roof (characters_driving_close shot).
 const STATE_DROP := {"driving": 0.38}
@@ -127,6 +128,9 @@ var _punch := 0
 ## it has no weight, so a gait fading in is tracked before it takes over.
 var _foot_t: Array[float] = [-1.0, -1.0, -1.0, -1.0]
 var _walking := false
+## The OVERLAYS key held over locomotion ("" for none), and how far it has faded in.
+var _overlay := ""
+var _overlay_mix := 0.0
 
 
 ## Leans the trunk after a blow. Runs after the tree's pose, only while a lean plays.
@@ -312,6 +316,21 @@ static func _tree_root(sk: Skeleton3D) -> AnimationNodeBlendTree:
 	bt.connect_node("aim", 0, prev)
 	bt.connect_node("aim", 1, "aim_pitch")
 
+	var poses := AnimationNodeTransition.new()
+	poses.xfade_time = XFADE
+	bt.add_node("overlay_pose", poses)
+	var o := 0
+	for pose in OVERLAYS:
+		poses.add_input(pose)
+		_clip(bt, pose + "_clip", OVERLAYS[pose])
+		bt.connect_node("overlay_pose", o, pose + "_clip")
+		o += 1
+	var overlay := AnimationNodeBlend2.new()
+	_filter(overlay, upper)
+	bt.add_node("overlay", overlay)
+	bt.connect_node("overlay", 0, "aim")
+	bt.connect_node("overlay", 1, "overlay_pose")
+
 	var state := AnimationNodeTransition.new()
 	state.xfade_time = XFADE
 	bt.add_node("state", state)
@@ -319,7 +338,7 @@ static func _tree_root(sk: Skeleton3D) -> AnimationNodeBlendTree:
 	for s in STATES:
 		state.add_input(s)
 		if s == "move":
-			bt.connect_node("state", i, "aim")
+			bt.connect_node("state", i, "overlay")
 		else:
 			_clip(bt, s + "_clip", STATES[s])
 			bt.connect_node("state", i, s + "_clip")
@@ -395,7 +414,7 @@ static func gait_weights(speed: float) -> Array[float]:
 	return w
 
 
-## The full-body pose a person's situation calls for (a key of STATES).
+## The pose a person's situation calls for: a key of STATES or OVERLAYS.
 static func pose_for(person: Humanoid) -> String:
 	if person.restrained:
 		return "cuffed"
@@ -405,9 +424,18 @@ static func pose_for(person: Humanoid) -> String:
 	return "move"
 
 
-## speed: horizontal speed m/s. pose: a key of STATES other than "dead".
+## speed: horizontal speed m/s. pose: a key of STATES other than "dead", or of OVERLAYS.
 ## aim_point: what an aimed gun points at; it pitches the arms.
 func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "move", aim_point := Vector3.ZERO) -> void:
+	var overlay := pose if OVERLAYS.has(pose) else ""
+	if overlay != "":
+		pose = "move"
+	if overlay != "" and overlay != _overlay:
+		tree.set(&"parameters/overlay_pose/transition_request", overlay)
+	if overlay != "" or _overlay_mix <= 0.0:
+		_overlay = overlay
+	_overlay_mix = move_toward(_overlay_mix, 1.0 if overlay != "" else 0.0, delta / XFADE)
+	_set_param(&"parameters/overlay/blend_amount", snappedf(_overlay_mix, PARAM_STEP))
 	if _state != "dead":
 		_request(pose)
 	position.y = -STATE_DROP.get(pose, 0.0)
@@ -420,10 +448,10 @@ func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "mov
 		below += w[i]
 		_set_param(MIX_PARAMS[i], snappedf(w[i] / below if below > 0.0 else 0.0, PARAM_STEP))
 	var weapon: String = get_parent().weapon
-	var in_hand := weapon if HOLDS.has(weapon) and pose == "move" and _state != "dead" else ""
+	var in_hand := weapon if HOLDS.has(weapon) and pose == "move" and overlay == "" and _state != "dead" else ""
 	_hold(in_hand)
 	gun.visible = in_hand != ""
-	var aimed := aiming and armed and pose == "move"
+	var aimed := aiming and armed and pose == "move" and overlay == ""
 	var carry: float = HOLDS[in_hand].get("carry", NAN) if in_hand != "" else NAN
 	_set_param(&"parameters/aim/blend_amount", 1.0 if aimed or not is_nan(carry) else 0.0)
 	if aimed:
@@ -518,11 +546,13 @@ func state_name() -> String:
 	return tree.get("parameters/state/current_state")
 
 
-## What the person is visibly doing: a STATES key, or the dominant gait while moving.
+## What the person is visibly doing: a STATES or OVERLAYS key, or the dominant gait while moving.
 func state() -> String:
 	var s := state_name()
 	if s != "move":
 		return s
+	if _overlay != "":
+		return _overlay
 	var best := 0
 	var acc := 1.0
 	var w: Array[float] = []
