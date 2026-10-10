@@ -117,3 +117,109 @@ func test_city_has_several_car_models(h: GameHarness) -> void:
 		h.check(Vector2(at.x - hub.x, at.z - hub.z).length() < 0.01, "%s wheels sit on the %s hubs from AssetMeta" % [c.persist_id, c.model])
 	h.note("models in the city: %s" % str(models.keys()))
 	h.check(models.size() >= 3, "at least three car models drive the streets")
+
+
+func _clear_main_street(h: GameHarness) -> void:
+	for n in h.tree.get_nodes_in_group("npc"):
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+		n.global_position = Vector3(-40, LevelMicro.CURB, -30)
+		if n.vehicle:
+			n.vehicle.process_mode = Node.PROCESS_MODE_DISABLED
+			n.vehicle.global_position = Vector3(-60 - n.get_index() * 5.0, 0.5, 60)
+
+
+## Full left lock for 0.8 s from 15 m/s on the main street, with or without
+## the handbrake. Returns [peak yaw rate (rad/s), peak sideways speed].
+func _lock_turn(h: GameHarness, car: Car, handbrake: bool) -> Array:
+	car.global_transform = Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-90, 0.45, LevelMicro.LANE))
+	car.linear_velocity = Vector3.RIGHT * 15.0
+	car.angular_velocity = Vector3.ZERO
+	h.press("move_forward")
+	await h.step(20)
+	h.release("move_forward")
+	h.press("move_left")
+	if handbrake:
+		h.press("handbrake")
+	var peak := 0.0
+	var slide := 0.0
+	for i in 48:
+		await h.step()
+		peak = maxf(peak, car.angular_velocity.y)
+		slide = maxf(slide, absf(car.global_basis.x.dot(car.linear_velocity)))
+	h.release_all()
+	return [peak, slide]
+
+
+func test_handbrake_turn_swings_the_tail(h: GameHarness) -> void:
+	_clear_main_street(h)
+	var car := await _enter_car(h)
+	if h.player.vehicle != car:
+		return
+	var plain := await _lock_turn(h, car, false)
+	var drift := await _lock_turn(h, car, true)
+	h.note("peak yaw rate: %.2f rad/s plain, %.2f rad/s with the handbrake; sideways speed %.1f vs %.1f m/s" % [plain[0], drift[0], plain[1], drift[1]])
+	h.check(drift[0] > plain[0] * 1.4, "the handbrake swings the car round faster (%.2f vs %.2f rad/s)" % [drift[0], plain[0]])
+	h.check(drift[1] > Car.SKID_SLIDE, "the tail slides out (%.1f m/s sideways)" % drift[1])
+	var marks := h.world.get_node_or_null("SkidMarks") as SkidMarks
+	h.check(marks != null and marks.showing() >= 6, "the slide leaves tire marks (%d)" % (marks.showing() if marks else 0))
+	if marks == null:
+		return
+	h.world.camera.target = car
+	h.world.camera.zoom = 16.0
+	h.world.camera.snap()
+	await h.step(2)
+	await h.shot("vehicle_skid_marks")
+	var draws := 0.0
+	for i in 4:
+		await _lock_turn(h, car, true)
+		draws = maxf(draws, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	h.note("five handbrake turns: %d marks pooled, %d showing; draw calls max %d" % [marks._decals.size(), marks.showing(), draws])
+	h.check(marks._decals.size() <= SkidMarks.POOL, "marks are pooled (%d of %d)" % [marks._decals.size(), SkidMarks.POOL])
+	if h.windowed():
+		h.check(draws < 600, "draw calls stay under 600 with the marks down (%d)" % draws)
+	await h.seconds(SkidMarks.HOLD + SkidMarks.FADE + 0.5)
+	h.check(marks.showing() == 0, "the marks fade away (%d left)" % marks.showing())
+
+
+## Full lock is narrower at speed, and the body pitches and rolls with the
+## load: nose up under throttle, nose down under the brakes, out of a turn.
+func test_steering_tightens_with_speed_and_the_body_leans(h: GameHarness) -> void:
+	_clear_main_street(h)
+	var car := await _enter_car(h)
+	if h.player.vehicle != car:
+		return
+	car.global_transform = Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-110, 0.45, LevelMicro.LANE))
+	car.linear_velocity = Vector3.ZERO
+	await h.step(10)
+	await h.hold("move_left", 0.6)
+	var lock_at_rest := absf(car.steering)
+	await h.step(30)
+	var squat := 0.0
+	h.press("move_forward")
+	for i in 150:
+		await h.step()
+		squat = maxf(squat, car._visual.rotation.x)
+	var v := car.forward_speed()
+	h.press("move_left")
+	var roll := 0.0
+	var lock_at_speed := 0.0
+	for i in 30:
+		await h.step()
+		roll = minf(roll, car._visual.rotation.z)
+		lock_at_speed = maxf(lock_at_speed, absf(car.steering))
+	h.release("move_left")
+	h.release("move_forward")
+	h.press("move_back")
+	var dive := 0.0
+	while car.forward_speed() > 1.0:
+		await h.step()
+		dive = minf(dive, car._visual.rotation.x)
+	h.release_all()
+	h.note("full lock %.2f rad at rest, %.2f rad at %.1f m/s; pitch +%.3f accelerating, %.3f braking; roll %.3f in a left turn" % [lock_at_rest, lock_at_speed, v, squat, dive, roll])
+	h.check(lock_at_rest > Car.MAX_STEER * 0.9, "full lock at rest (%.2f rad)" % lock_at_rest)
+	h.check(lock_at_speed < lock_at_rest * 0.6, "full lock at %.0f m/s is at most 60%% of it (%.2f rad)" % [v, lock_at_speed])
+	h.check(squat > 0.01, "the nose lifts under throttle (%.3f rad)" % squat)
+	h.check(dive < -0.02, "the nose dips under the brakes (%.3f rad)" % dive)
+	h.check(roll < -0.01, "the body rolls out of a left turn (%.3f rad)" % roll)
+	await h.seconds(1.0)
+	h.check(car._visual.rotation.length() < 0.01, "and settles at rest (%.3f rad)" % car._visual.rotation.length())

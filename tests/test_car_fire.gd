@@ -19,6 +19,25 @@ func _park(car: Car, at: Vector3) -> void:
 	car.angular_velocity = Vector3.ZERO
 
 
+func _shader_flames(flames: Node3D) -> bool:
+	var tongues := flames.get_node_or_null("Tongues") as CPUParticles3D
+	return tongues != null and ((tongues.mesh as PrimitiveMesh).material as ShaderMaterial).shader == Fx.FIRE_SHADER and flames.has_node("Smoke")
+
+
+func _flame_share(h: GameHarness, point: Vector3, half := 60) -> float:
+	await h.tree.process_frame
+	await RenderingServer.frame_post_draw
+	var img := h.tree.root.get_texture().get_image()
+	var c := Vector2i(h.world.camera.unproject_position(point))
+	var hot := 0
+	for y in range(c.y - half * 2, c.y + half / 2):
+		for x in range(c.x - half, c.x + half):
+			var p := img.get_pixel(clampi(x, 0, img.get_width() - 1), clampi(y, 0, img.get_height() - 1))
+			if p.r > 0.75 and p.g > 0.2 and p.g < 0.8 and p.b < 0.35:
+				hot += 1
+	return hot / float(half * 2 * half * 5 / 2)
+
+
 func test_shot_up_car_burns_explodes_and_ignites_a_bin(h: GameHarness) -> void:
 	var car: Car = Game.entity("car_civ_1")
 	var neighbor: Car = Game.entity("car_player")
@@ -63,6 +82,11 @@ func test_shot_up_car_burns_explodes_and_ignites_a_bin(h: GameHarness) -> void:
 	var ped_from := ped.global_position
 	var hp0 := ped.hp
 	var neighbor_hp := neighbor.health
+	h.check(_shader_flames(car.fire._flames), "the wreck burns with shader flame tongues, not additive puffs")
+	if h.windowed():
+		var share := await _flame_share(h, car.global_position + Vector3.UP)
+		h.note("flame share over the wreck: %.3f" % share)
+		h.check(share > 0.08, "the burning wreck reads orange (%.3f)" % share)
 	await h.shot("car_fire_01_burning")
 	for i in 120:
 		await h.step()

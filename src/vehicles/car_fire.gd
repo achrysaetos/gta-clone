@@ -16,6 +16,9 @@ const BLAST_DAMAGE := 140.0
 const BLAST_CAR_DAMAGE := 60.0
 ## Speed change pushed into a body at the blast center, falling off with distance.
 const BLAST_PUSH := 9.0
+## Fx.fire footprints: the engine bay before the blast, the whole husk after.
+const ENGINE_FIRE := Vector3(1.4, 0.0, 1.1)
+const BIG_FIRE := Vector3(2.0, 0.6, 2.0)
 
 ## Seconds since the car caught fire; negative while it has not.
 var time := -1.0
@@ -133,9 +136,9 @@ func _show_flames() -> void:
 	if not burning():
 		return
 	var big := exploded
-	_flames = CarFx.flames(1.6 if big else 1.0)
+	_flames = Fx.fire(BIG_FIRE if big else ENGINE_FIRE)
 	var front: float = AssetMeta.vec(car()._meta["headlights_godot"][0]).z
-	_flames.position = Vector3(0, 0.9, 0.0 if big else front + 0.9)
+	_flames.position = Vector3(0, 0.75, 0.0 if big else front + 0.9)
 	add_child(_flames)
 
 
