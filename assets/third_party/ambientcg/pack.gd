@@ -11,6 +11,7 @@ const SURFACES := {
 	"Concrete034": ["Color", "NormalGL", "Roughness"],
 	"Ground085": ["Color", "NormalGL", "Roughness"],
 	"PavingStones128": ["Color", "NormalGL", "Roughness"],
+	"Grass004": ["Color", "NormalGL", "Roughness"],
 	"Bricks085": ["Color", "NormalGL"],
 	"Plaster001": ["Color", "NormalGL"],
 }

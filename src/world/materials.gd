@@ -19,6 +19,10 @@ const SURFACES := {
 	"curb": {"tex": "Concrete034", "tile": 4.0, "tint": Color(0.95, 0.93, 0.88), "normal": 0.3},
 	"lot": {"tex": "Ground085", "tile": 4.0, "tint": Color(0.78, 0.76, 0.74), "puddles": 0.6},
 	"plaza": {"tex": "PavingStones128", "tile": 4.0, "tint": Color(0.9, 0.88, 0.84), "normal": 0.5, "puddles": 0.3},
+	"paving": {"tex": "Concrete034", "tile": 4.0, "tint": Color(0.92, 0.89, 0.84), "normal": 0.2, "joints": 0.9, "puddles": 0.4},
+	"grass": {"tex": "Grass004", "tile": 2.5, "tint": Color(0.92, 0.95, 0.85), "normal": 0.6, "porosity": 0.5, "puddles": 0.15},
+	"path": {"tex": "Ground085", "tile": 3.0, "tint": Color(1.12, 1.06, 0.95), "normal": 0.6, "puddles": 0.5},
+	"alley": {"tex": "Asphalt025C", "tile": 3.0, "tint": Color(0.8, 0.79, 0.78), "puddles": 1.0},
 }
 
 ## Palette names (tools/blender/lib/palette.py) whose surfaces get a detail texture.
@@ -123,15 +127,15 @@ static func _linear(hex: String) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
-## Gives a backdrop building its window seed and grid so its panes light at night.
-static func light_windows(building: Node, kind: String, seed_value: int) -> void:
-	var g: Dictionary = AssetMeta.get_asset(kind).get("windows", {})
-	if g.is_empty():
+## Gives building meshes a window seed and grid so their panes light at night.
+## grid is an asset_meta "windows" entry (an empty one leaves the panes dark).
+static func light_windows(meshes: Array, grid: Dictionary, seed_value: int) -> void:
+	if grid.is_empty():
 		return
-	for mi: MeshInstance3D in building.find_children("*", "MeshInstance3D", true, false):
+	for mi: MeshInstance3D in meshes:
 		mi.set_instance_shader_parameter("window_seed", seed_value)
-		mi.set_instance_shader_parameter("window_grid", Vector4(g["ground_h"], g["floor_h"], g["pier"], g["floors"]))
-		mi.set_instance_shader_parameter("window_bays", Vector4(g["size"][0], g["size"][1], g["cols"][0], g["cols"][1]))
+		mi.set_instance_shader_parameter("window_grid", Vector4(grid["ground_h"], grid["floor_h"], grid["pier"], grid["floors"]))
+		mi.set_instance_shader_parameter("window_bays", Vector4(grid["size"][0], grid["size"][1], grid["cols"][0], grid["cols"][1]))
 
 
 ## Stable per-building seed: the world seed and where the building stands.
