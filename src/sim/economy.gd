@@ -18,6 +18,7 @@ var career: Career
 var life: Life
 var property: Property
 var phone: Phone
+var interp: Interp
 
 
 func _ready() -> void:
@@ -34,6 +35,9 @@ func _ready() -> void:
 	phone = Phone.new()
 	phone.name = "Phone"
 	add_child(phone)
+	interp = Interp.new()
+	interp.name = "Interp"
+	add_child(interp)
 
 
 func balance(owner_id: String) -> int:

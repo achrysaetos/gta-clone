@@ -19,3 +19,9 @@ signal exploded(vehicle: Node, position: Vector3, cause: Node)
 ## A text for the player's phone. from: the sender's persist id ("" for a
 ## service), name: what the phone shows, kind: a tag such as "bank".
 signal phone_message(from: String, name: String, text: String, kind: String)
+## World Interpreter. deltas: the IR.Delta list one step applied.
+signal world_changed(deltas: Array)
+signal run_ended(run_id: int, ok: bool, code: StringName)
+signal commitment_settled(eid: int, kept: bool)
+## A deed the world can react to; tags from Ontology.TAGS.
+signal deed(actor: int, tags: PackedStringArray, cell: Vector2i)
