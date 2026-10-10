@@ -44,6 +44,7 @@ static var _tip_shown := false
 var minimap: Minimap
 var stars: WantedStars
 var pause: Node
+var journal: Journal
 var _money: Label
 var _money_delta: Label
 var _money_shown := 0.0
@@ -191,6 +192,8 @@ func _ready() -> void:
 
 	pause = preload("res://src/ui/pause.gd").new()
 	add_child(pause)
+	journal = Journal.new()
+	add_child(journal)
 
 	Events.toast.connect(notify)
 	Events.wanted_changed.connect(_on_wanted_changed)
@@ -339,7 +342,7 @@ func _update_help(delta: float) -> void:
 	elif _help_t > TIP_FADE and _any_play_input():
 		_help_t = TIP_FADE
 	_help_t = maxf(_help_t - delta, 0.0)
-	_help.visible = _help_pinned or _help_t > 0.0
+	_help.visible = (_help_pinned or _help_t > 0.0) and not journal.is_open()
 	_help.modulate.a = 1.0 if _help_pinned else clampf(_help_t / TIP_FADE, 0.0, 1.0)
 
 

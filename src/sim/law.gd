@@ -60,11 +60,16 @@ func commit(actor: Node, type: String, at: Vector3, victim_faction := "") -> Dic
 	var crime := {
 		"id": _next_crime, "type": type, "actor": actor, "actor_id": actor.persist_id,
 		"position": at, "stars": CRIMES[type][0], "severity": CRIMES[type][1],
-		"victim_faction": victim_faction, "time": Game.sim_time,
+		"victim_faction": victim_faction, "time": Game.sim_time, "outfit": _outfit(actor),
 	}
 	_next_crime += 1
 	Events.crime_committed.emit(crime)
 	return crime
+
+
+## What the suspect had on ("" for their own clothes): witnesses describe it.
+func _outfit(actor: Node) -> String:
+	return Game.world.economy.career.outfit_of(actor)
 
 
 func _is_authority(actor: Node) -> bool:
@@ -99,7 +104,7 @@ func _on_reported(_reporter: Node, crime: Dictionary) -> void:
 	if actor.dead or id == "" or crime["id"] < _settled_below.get(id, 0):
 		return
 	if not cases.has(id):
-		cases[id] = {"stars": 0, "last_known": actor.global_position, "unseen": 0.0, "reported": {}}
+		cases[id] = {"stars": 0, "last_known": actor.global_position, "unseen": 0.0, "reported": {}, "outfit": crime.get("outfit", "")}
 	var c: Dictionary = cases[id]
 	c["last_known"] = actor.global_position
 	c["unseen"] = 0.0
@@ -133,11 +138,19 @@ func suspects() -> Array:
 	return ids
 
 
-## Called by security NPCs each time they see a suspect.
-func suspect_seen(id: String, pos: Vector3) -> void:
+## Called by security NPCs each time they see a suspect; an officer who sees
+## them updates the description to what they wear now.
+func suspect_seen(id: String, pos: Vector3, seen: Humanoid = null) -> void:
 	if cases.has(id):
 		cases[id]["last_known"] = pos
 		cases[id]["unseen"] = 0.0
+		if seen:
+			cases[id]["outfit"] = _outfit(seen)
+
+
+## Whether someone with an open case matches its description.
+func recognizes(id: String, suspect: Humanoid) -> bool:
+	return not cases.has(id) or cases[id]["outfit"] == _outfit(suspect)
 
 
 func _physics_process(delta: float) -> void:
@@ -181,7 +194,7 @@ func save_state() -> Dictionary:
 	var out := {}
 	for id in cases:
 		var c: Dictionary = cases[id]
-		out[id] = {"stars": c["stars"], "last_known": SaveSystem.arr(c["last_known"]), "unseen": c["unseen"], "reported": c["reported"].keys()}
+		out[id] = {"stars": c["stars"], "last_known": SaveSystem.arr(c["last_known"]), "unseen": c["unseen"], "reported": c["reported"].keys(), "outfit": c["outfit"]}
 	return {"cases": out, "next_crime": _next_crime, "settled_below": _settled_below.duplicate()}
 
 
@@ -192,7 +205,7 @@ func load_state(d: Dictionary) -> void:
 		var reported := {}
 		for crime_id in c["reported"]:
 			reported[int(crime_id)] = true
-		cases[id] = {"stars": int(c["stars"]), "last_known": SaveSystem.v3(c["last_known"]), "unseen": c["unseen"], "reported": reported}
+		cases[id] = {"stars": int(c["stars"]), "last_known": SaveSystem.v3(c["last_known"]), "unseen": c["unseen"], "reported": reported, "outfit": c.get("outfit", "")}
 	_next_crime = int(d["next_crime"])
 	_settled_below.clear()
 	for id in d["settled_below"]:

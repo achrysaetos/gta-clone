@@ -22,6 +22,19 @@ const DEFS := {
 	"ammo_pistol": {"name": "Pistol Ammo", "price": 20, "mesh": "ammo_box", "color": Color("c9a23a"), "ammo": "pistol", "rounds": 24},
 	"ammo_shotgun": {"name": "Shells", "price": 30, "mesh": "ammo_box", "color": Color("b8432f"), "ammo": "shotgun", "rounds": 12},
 	"ammo_smg": {"name": "SMG Ammo", "price": 40, "mesh": "ammo_box", "color": Color("4f7fa8"), "ammo": "smg", "rounds": 60},
+	## Job goods. A takeout order is someone else's lunch: not edible to whoever
+	## carries it, so a hungry recipient keeps it.
+	"takeout": {"name": "Takeout Order", "price": 12, "mesh": "chips_bag", "color": Color("ece8de")},
+	"lockpick": {"name": "Lockpick", "price": 30, "mesh": "lighter", "color": Color("9aa3ad"), "picks_locks": true},
+	## wear: clothes; look: how a body looks in them (HumanoidRig garment, hat, sleeve and trouser
+	## ends, colors). Law describes a suspect by the outfit they had on.
+	"hoodie": {"name": "Grey Hoodie", "price": 35, "mesh": "chips_bag", "color": Color("8a8f96"),
+		"wear": true, "look": {"garment": "plain", "hat": "", "sleeve": 1.0, "legs": 1.0, "shirt": Color("8a8f96"), "pants": Color("2b2b2b")}},
+	"work_jacket": {"name": "Work Jacket", "price": 45, "mesh": "chips_bag", "color": Color("c27a2e"),
+		"wear": true, "look": {"garment": "jacket", "hat": "cap", "sleeve": 1.0, "legs": 1.0, "shirt": Color("c27a2e"), "pants": Color("3a4a5c"),
+			"hat_color": Color("c27a2e"), "accent": Color("2b2b2b")}},
+	"suit": {"name": "Dark Suit", "price": 90, "mesh": "chips_bag", "color": Color("1f2430"),
+		"wear": true, "look": {"garment": "jacket", "hat": "", "sleeve": 1.0, "legs": 1.0, "shirt": Color("1f2430"), "pants": Color("1f2430"), "accent": Color("e9e4d8")}},
 }
 
 ## What a body can hold in its hands, by id. Every row has: name, slot (the
