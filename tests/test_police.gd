@@ -309,3 +309,53 @@ func test_siren_unit_takes_the_junction(h: GameHarness) -> void:
 	h.check(unit_first, "the patrol car is in the intersection while the northbound car waits short of it")
 	h.check(not shared, "they never share the intersection")
 	h.check(p1.car.global_position.x > 45.0, "the patrol car crossed (x %.1f)" % p1.car.global_position.x)
+
+
+func _security_shots() -> Array:
+	var shots := []
+	Events.noise.connect(func(_at, _r, kind, src): if kind == "gunshot" and src is Humanoid and src.faction == "security": shots.append(src.persist_id))
+	return shots
+
+
+## Backlog 4.3.1: at 2 stars a stopped driver who has not fired is pulled
+## from the car and BUSTED, not shot.
+func test_two_stars_busts_a_stopped_driver(h: GameHarness) -> void:
+	var car := await _into_car(h)
+	var shots := _security_shots()
+	var busted := []
+	Events.player_busted.connect(func(): busted.append(Game.sim_time))
+	h.make_wanted(2)
+	var hp0 := h.player.hp
+	var car_hp0 := car.health
+	for i in 45 * 60:
+		await h.step()
+		if not busted.is_empty():
+			break
+	h.check(not busted.is_empty(), "the officer arrests the driver")
+	h.check(shots.is_empty(), "without firing a shot (%d shots)" % shots.size())
+	h.check(h.player.hp == hp0 and car.health == car_hp0, "nobody hurt the player or the car (hp %.0f, car %.0f)" % [h.player.hp, car.health])
+	await h.step(10)
+	await h.shot("police_05_busted")
+
+
+## A suspect who fires at 2 stars draws fire.
+func test_two_stars_suspect_who_fires_draws_fire(h: GameHarness) -> void:
+	var car := await _into_car(h)
+	var shots := _security_shots()
+	h.make_wanted(2)
+	var p1 := _unit(1)
+	for i in 40 * 60:
+		await h.step()
+		if p1.body.vehicle == null:
+			break
+	h.check(p1.body.vehicle == null, "the officer got out")
+	h.player.exit_vehicle()
+	h.player.global_position = car.exit_position()
+	await h.step(2)
+	h.aim_at(p1.body.global_position + Vector3(0, 6, 0))
+	await h.tap("fire")
+	for i in 4 * 60:
+		await h.step()
+		if not shots.is_empty():
+			break
+	h.check(not shots.is_empty(), "the officer shoots back")

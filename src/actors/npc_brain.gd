@@ -27,6 +27,10 @@ const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson", 
 ## A wanted NPC gives up when an officer chasing it gets this close.
 const SURRENDER_RANGE := 4.0
 const DETAIN_TIME := 6.0
+## Security shoots from this wanted level, or at a suspect it heard fire
+## within the last SHOT_MEMORY seconds; below it, it arrests.
+const LETHAL_STARS := 3
+const SHOT_MEMORY := 30.0
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
 ## reports_on_own_faction: any crime against its own faction is reported.
@@ -85,6 +89,8 @@ var _rng := RandomNumberGenerator.new()
 var _grievances := {}
 ## Security: the suspect id of the case this officer is working.
 var _case := ""
+## Security: actor id -> sim time this officer last heard them fire.
+var _heard_fire := {}
 
 
 func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array = [], p_places := {}, p_stroll: Array = [], p_crossings: Array = []) -> void:
@@ -236,6 +242,8 @@ func _grievance(crime: Dictionary) -> float:
 func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
 	if state == State.DEAD or body.inside or source == body or body.global_position.distance_to(at) > radius:
 		return
+	if role == "guard" and kind == "gunshot" and source is Humanoid:
+		_heard_fire[source.persist_id] = Game.sim_time
 	if kind in ["gunshot", "fire"] and role != "guard" and state in [State.ROUTINE, State.REPORT]:
 		_threat = source
 		_threat_pos = at
@@ -671,7 +679,8 @@ func _tick_pursue(delta: float) -> void:
 	var last_known := law.last_known(_case) if law.has_case(_case) else _threat_pos
 	var target_pos: Vector3 = (suspect.vehicle.global_position if suspect.vehicle else suspect.global_position) if visible else last_known
 	var d := body.global_position.distance_to(target_pos)
-	var lethal: bool = law.stars(_case) >= 2
+	var stars := law.stars(_case)
+	var lethal: bool = stars >= LETHAL_STARS or Game.sim_time - _heard_fire.get(_case, -INF) < SHOT_MEMORY
 	if not visible:
 		body.aiming = false
 		if _go_to(target_pos, Humanoid.Gait.RUN):
@@ -698,7 +707,7 @@ func _tick_pursue(delta: float) -> void:
 	var held: bool = suspect.vehicle == null or suspect.vehicle.speed() < 1.5
 	if d > reach or not held:
 		_arrest_t = 0.0
-		_go_to(target_pos, Humanoid.Gait.SPRINT if lethal else Humanoid.Gait.RUN)
+		_go_to(target_pos, Humanoid.Gait.SPRINT if stars >= 2 else Humanoid.Gait.RUN)
 		return
 	body.move_dir = Vector3.ZERO
 	_face(target_pos)
