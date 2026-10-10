@@ -21,7 +21,9 @@ const RAY := 150.0
 const REPLAN_EVERY := 0.1
 
 ## "fade" won the comparison in test_nyc; see docs/tracks/nyc.md.
-var mode := "fade"
+const DEFAULT := "fade"
+
+var mode := DEFAULT
 ## The towers' copy of the palette material; slicing never touches props.
 var material: ShaderMaterial
 var _replan := 0.0

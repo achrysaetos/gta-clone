@@ -312,7 +312,7 @@ func test_camera_keeps_the_player_in_view_among_towers(h: GameHarness) -> void:
 		var vis: Array = score[mode].map(func(v): return v["visible"])
 		var removed: Array = score[mode].map(func(v): return v["removed_m"])
 		h.note("%s: mean visible %.2f, min %.2f, tower-meters out of view %.0f" % [mode, vis.reduce(func(a, b): return a + b) / vis.size(), vis.min(), removed.reduce(func(a, b): return a + b)])
-	var chosen: String = NycView.new().mode
+	var chosen: String = NycView.DEFAULT
 	h.check(score[chosen].all(func(v): return v["visible"] >= 0.9), "the chosen mode keeps the player in view at every spot")
 	var cost := func(m): return score[m].map(func(v): return v["removed_m"]).reduce(func(a, b): return a + b)
 	for mode in NycView.MODES:
