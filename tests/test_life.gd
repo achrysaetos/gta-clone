@@ -159,7 +159,8 @@ func _gossip_run(h: GameHarness, traits: Array) -> Dictionary:
 	var teller := _pin(ids[0], base, traits)
 	var listeners: Array = ids.slice(1)
 	for i in listeners.size():
-		_pin(listeners[i], base + Vector3(cos(i * TAU / 4.0), 0, sin(i * TAU / 4.0)) * 1.4)._chat_cooldown = INF
+		var listener := _pin(listeners[i], base + Vector3(cos(i * TAU / 4.0), 0, sin(i * TAU / 4.0)) * 1.4)
+		Agency.of().rest(&"gossip", Interp.of().store.eid_of(listener.body), INF)
 	h.player.global_position = Vector3(-40, 0.15, -30)
 	teller.remember("saw_assault", "player", base, 2.0)
 	await h.seconds(6.0)

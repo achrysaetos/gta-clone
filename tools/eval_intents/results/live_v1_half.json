@@ -1,0 +1,1221 @@
+{
+	"summary": {
+		"backend": "llama",
+		"load_before": "{ 5.94 5.25 5.12 }",
+		"load_after": "{ 5.62 5.45 5.17 }",
+		"route": "70/75",
+		"bind_slots": "100/103",
+		"bind_full": 69,
+		"card_offers_label": "71/75",
+		"recall_at_8": "58/75",
+		"ooc_card_ok": "0/0",
+		"ooc_abstained": "0/0",
+		"lexicon_hits": 1,
+		"route_ms_median": 12249,
+		"bind_ms_median": 10604
+	},
+	"records": [
+		{
+			"text": "lemonade stand at the park",
+			"gold": "run_stand",
+			"recall8": true,
+			"source": "route",
+			"pick": "run_stand",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@park",
+				"goods": "drink"
+			},
+			"got": {
+				"venue": "@park",
+				"goods": "drink",
+				"price": "2"
+			}
+		},
+		{
+			"text": "set up a table in front of the corner shop and sell my old books",
+			"gold": "run_stand",
+			"recall8": true,
+			"source": "route",
+			"pick": "run_stand",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@corner_shop"
+			},
+			"got": {
+				"venue": "@corner_shop",
+				"goods": "document",
+				"price": "22"
+			}
+		},
+		{
+			"text": "sellin used clothes by the bar",
+			"gold": "run_stand",
+			"recall8": false,
+			"source": "route",
+			"pick": "run_stand",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@bar",
+				"goods": "clothing"
+			},
+			"got": {
+				"venue": "@bar",
+				"goods": "clothing",
+				"price": "22"
+			}
+		},
+		{
+			"text": "buy a sandwich from the diner",
+			"gold": "buy_offer",
+			"recall8": true,
+			"source": "route",
+			"pick": "buy_offer",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"seller": "@diner",
+				"what": "food"
+			},
+			"got": {
+				"seller": "@diner",
+				"what": "food"
+			}
+		},
+		{
+			"text": "I need to pick up some groceries from Marta's shop",
+			"gold": "buy_offer",
+			"recall8": true,
+			"source": "route",
+			"pick": "buy_offer",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"seller": "@corner_shop"
+			},
+			"got": {
+				"seller": "@marta_home",
+				"what": "food"
+			}
+		},
+		{
+			"text": "get me a beer at the bar",
+			"gold": "buy_offer",
+			"recall8": false,
+			"source": "route",
+			"pick": "buy_round",
+			"route_ok": false,
+			"card_ok": false,
+			"slots": {
+				"seller": "@bar",
+				"what": "drink"
+			},
+			"got": {
+				"seller": "@bar",
+				"what": "drink"
+			}
+		},
+		{
+			"text": "ask Sal for a job at the diner",
+			"gold": "get_hired",
+			"recall8": true,
+			"source": "route",
+			"pick": "get_hired",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"employer": "@sal",
+				"workplace": "@diner"
+			},
+			"got": {
+				"employer": "@sal",
+				"workplace": "@diner"
+			}
+		},
+		{
+			"text": "get a job at the corner shop",
+			"gold": "get_hired",
+			"recall8": true,
+			"source": "route",
+			"pick": "get_hired",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"workplace": "@corner_shop"
+			},
+			"got": {
+				"employer": "@priya",
+				"workplace": "@corner_shop"
+			}
+		},
+		{
+			"text": "apply for a bartending gig at the bar",
+			"gold": "get_hired",
+			"recall8": false,
+			"source": "route",
+			"pick": "get_hired",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"workplace": "@bar"
+			},
+			"got": {
+				"employer": "@priya",
+				"workplace": "@bar"
+			}
+		},
+		{
+			"text": "go to my shift at the diner",
+			"gold": "attend",
+			"recall8": true,
+			"source": "route",
+			"pick": "attend",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"place": "@diner"
+			},
+			"got": {
+				"place": "@diner"
+			}
+		},
+		{
+			"text": "I have a date with Priya tonight, head to the park",
+			"gold": "attend",
+			"recall8": true,
+			"source": "route",
+			"pick": "attend",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"place": "@park"
+			},
+			"got": {
+				"place": "@park"
+			}
+		},
+		{
+			"text": "head over to my shift",
+			"gold": "attend",
+			"recall8": true,
+			"source": "route",
+			"pick": "attend",
+			"route_ok": true,
+			"card_ok": true
+		},
+		{
+			"text": "bribe teh gaurd",
+			"gold": "bribe",
+			"recall8": true,
+			"source": "route",
+			"pick": "bribe",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"official": "@guard"
+			},
+			"got": {
+				"official": "@guard",
+				"amount": "22"
+			}
+		},
+		{
+			"text": "pay off the security guard so he ignores me",
+			"gold": "bribe",
+			"recall8": true,
+			"source": "route",
+			"pick": "bribe",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"official": "@guard"
+			},
+			"got": {
+				"official": "@guard",
+				"amount": "22"
+			}
+		},
+		{
+			"text": "grease his palm, 20 should do it",
+			"gold": "bribe",
+			"recall8": true,
+			"source": "route",
+			"pick": "bribe",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"amount": 20.0
+			},
+			"got": {
+				"official": "@guard",
+				"amount": "20"
+			}
+		},
+		{
+			"text": "scare Ray into leaving me alone",
+			"gold": "threaten",
+			"recall8": true,
+			"source": "route",
+			"pick": "threaten",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"victim": "@ray"
+			},
+			"got": {
+				"victim": "@ray"
+			}
+		},
+		{
+			"text": "get in Sal's face and make him give me a discount, or else",
+			"gold": "threaten",
+			"recall8": false,
+			"source": "route",
+			"pick": "threaten",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"victim": "@sal"
+			},
+			"got": {
+				"victim": "@sal"
+			}
+		},
+		{
+			"text": "tell Marta she'll regret it if she doesnt cooperate",
+			"gold": "threaten",
+			"recall8": false,
+			"source": "route",
+			"pick": "spread_claim",
+			"route_ok": false,
+			"card_ok": false,
+			"slots": {
+				"victim": "@marta"
+			},
+			"got": {
+				"victim": "@marta"
+			}
+		},
+		{
+			"text": "ask Priya out to dinner at the diner",
+			"gold": "ask_out",
+			"recall8": true,
+			"source": "route",
+			"pick": "ask_out",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"who": "@priya",
+				"place": "@diner"
+			},
+			"got": {
+				"who": "@priya",
+				"place": "@diner"
+			}
+		},
+		{
+			"text": "take Priya on a date",
+			"gold": "ask_out",
+			"recall8": true,
+			"source": "route",
+			"pick": "ask_out",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"who": "@priya"
+			},
+			"got": {
+				"who": "@priya",
+				"place": "@my_home"
+			}
+		},
+		{
+			"text": "aks Priya if she wants to go out sometime",
+			"gold": "ask_out",
+			"recall8": true,
+			"source": "route",
+			"pick": "ask_out",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"who": "@priya"
+			},
+			"got": {
+				"who": "@priya",
+				"place": "@my_home"
+			}
+		},
+		{
+			"text": "steal something from the corner shop",
+			"gold": "steal",
+			"recall8": true,
+			"source": "route",
+			"pick": "steal",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"from": "@corner_shop"
+			},
+			"got": {
+				"from": "@corner_shop",
+				"what": "misc"
+			}
+		},
+		{
+			"text": "pickpocket Ray",
+			"gold": "steal",
+			"recall8": false,
+			"source": "route",
+			"pick": "steal",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"from": "@ray"
+			},
+			"got": {
+				"from": "@ray",
+				"what": "misc"
+			}
+		},
+		{
+			"text": "lift a guitar from the pawn shop when nobody's looking",
+			"gold": "steal",
+			"recall8": true,
+			"source": "deed",
+			"pick": "deed_take",
+			"route_ok": false,
+			"card_ok": false,
+			"slots": {
+				"from": "@pawn_shop"
+			},
+			"got": {
+				"from": "@pawn_shop",
+				"what": "misc"
+			}
+		},
+		{
+			"text": "lend Ray 20 bucks",
+			"gold": "lend",
+			"recall8": true,
+			"source": "route",
+			"pick": "lend",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"borrower": "@ray",
+				"amount": 20.0
+			},
+			"got": {
+				"borrower": "@ray",
+				"amount": "20"
+			}
+		},
+		{
+			"text": "loan Priya some money",
+			"gold": "lend",
+			"recall8": true,
+			"source": "route",
+			"pick": "lend",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"borrower": "@priya"
+			},
+			"got": {
+				"borrower": "@priya",
+				"amount": "22"
+			}
+		},
+		{
+			"text": "give Marta a loan of 100, she'll pay me back",
+			"gold": "lend",
+			"recall8": true,
+			"source": "route",
+			"pick": "lend",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"borrower": "@marta",
+				"amount": 100.0
+			},
+			"got": {
+				"borrower": "@marta",
+				"amount": "100"
+			}
+		},
+		{
+			"text": "borrow 30 dollars from Sal",
+			"gold": "borrow",
+			"recall8": true,
+			"source": "route",
+			"pick": "borrow",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"lender": "@sal",
+				"amount": 30.0
+			},
+			"got": {
+				"lender": "@sal",
+				"amount": "30"
+			}
+		},
+		{
+			"text": "I'm short on rent, hit up Priya for 200",
+			"gold": "borrow",
+			"recall8": false,
+			"source": "route",
+			"pick": "borrow",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"lender": "@priya",
+				"amount": 200.0
+			},
+			"got": {
+				"lender": "@priya",
+				"amount": "200"
+			}
+		},
+		{
+			"text": "I need a loan",
+			"gold": "borrow",
+			"recall8": false,
+			"source": "route",
+			"pick": "borrow",
+			"route_ok": true,
+			"card_ok": true
+		},
+		{
+			"text": "tell the guard that Ray stole from the shop",
+			"gold": "report_crime",
+			"recall8": true,
+			"source": "route",
+			"pick": "report_crime",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"accused": "@ray",
+				"listener": "@guard",
+				"crime": "stole"
+			},
+			"got": {
+				"accused": "@ray",
+				"listener": "@guard",
+				"crime": "stole"
+			}
+		},
+		{
+			"text": "snitch on Sal, he's up to something shady",
+			"gold": "report_crime",
+			"recall8": false,
+			"source": "route",
+			"pick": "report_crime",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"accused": "@sal"
+			},
+			"got": {
+				"accused": "@sal",
+				"listener": "@guard",
+				"crime": "stole"
+			}
+		},
+		{
+			"text": "call in a crime: Sal is cheating on his taxes",
+			"gold": "report_crime",
+			"recall8": true,
+			"source": "route",
+			"pick": "report_crime",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"accused": "@sal",
+				"crime": "cheating"
+			},
+			"got": {
+				"accused": "@sal",
+				"listener": "@guard",
+				"crime": "cheating"
+			}
+		},
+		{
+			"text": "pawn my watch",
+			"gold": "pawn",
+			"recall8": true,
+			"source": "route",
+			"pick": "pawn",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"item": "@watch"
+			},
+			"got": {
+				"item": "@watch",
+				"buyer": "@pawn_shop"
+			}
+		},
+		{
+			"text": "I need cash, hock something at the pawn shop",
+			"gold": "pawn",
+			"recall8": true,
+			"source": "route",
+			"pick": "pawn",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"buyer": "@pawn_shop"
+			},
+			"got": {
+				"item": "@pawn_shop",
+				"buyer": "@pawn_shop"
+			}
+		},
+		{
+			"text": "unload my watch for quick cash",
+			"gold": "pawn",
+			"recall8": true,
+			"source": "route",
+			"pick": "pawn",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"item": "@watch"
+			},
+			"got": {
+				"item": "@watch",
+				"buyer": "@pawn_shop"
+			}
+		},
+		{
+			"text": "say sorry to Priya",
+			"gold": "apologize",
+			"recall8": true,
+			"source": "route",
+			"pick": "apologize",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"to": "@priya"
+			},
+			"got": {
+				"to": "@priya"
+			}
+		},
+		{
+			"text": "I owe Ray an apology",
+			"gold": "apologize",
+			"recall8": false,
+			"source": "route",
+			"pick": "apologize",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"to": "@ray"
+			},
+			"got": {
+				"to": "@ray"
+			}
+		},
+		{
+			"text": "make amends with Jonah",
+			"gold": "apologize",
+			"recall8": false,
+			"source": "route",
+			"pick": "apologize",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"to": "@jonah"
+			},
+			"got": {
+				"to": "@jonah"
+			}
+		},
+		{
+			"text": "throw a party at the bar",
+			"gold": "throw_party",
+			"recall8": true,
+			"source": "route",
+			"pick": "throw_party",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@bar"
+			},
+			"got": {
+				"venue": "@bar"
+			}
+		},
+		{
+			"text": "I want a house party at my apartment",
+			"gold": "throw_party",
+			"recall8": true,
+			"source": "route",
+			"pick": "throw_party",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@my_home"
+			},
+			"got": {
+				"venue": "@my_home"
+			}
+		},
+		{
+			"text": "party time, invite the neighbors",
+			"gold": "throw_party",
+			"recall8": true,
+			"source": "route",
+			"pick": "throw_party",
+			"route_ok": true,
+			"card_ok": true
+		},
+		{
+			"text": "make Sal a meal",
+			"gold": "cook_for",
+			"recall8": true,
+			"source": "route",
+			"pick": "cook_for",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"guest": "@sal"
+			},
+			"got": {
+				"guest": "@sal"
+			}
+		},
+		{
+			"text": "I'll cook pasta for Marta",
+			"gold": "cook_for",
+			"recall8": true,
+			"source": "route",
+			"pick": "cook_for",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"guest": "@marta"
+			},
+			"got": {
+				"guest": "@marta"
+			}
+		},
+		{
+			"text": "follow Priya without her noticing",
+			"gold": "tail",
+			"recall8": true,
+			"source": "route",
+			"pick": "tail",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"target": "@priya"
+			},
+			"got": {
+				"target": "@priya"
+			}
+		},
+		{
+			"text": "secretly trail the guard around town",
+			"gold": "tail",
+			"recall8": true,
+			"source": "route",
+			"pick": "tail",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"target": "@guard"
+			},
+			"got": {
+				"target": "@guard"
+			}
+		},
+		{
+			"text": "shadow Jonah",
+			"gold": "tail",
+			"recall8": false,
+			"source": "route",
+			"pick": "tail",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"target": "@jonah"
+			},
+			"got": {
+				"target": "@jonah"
+			}
+		},
+		{
+			"text": "colelct what Jonah owes me",
+			"gold": "collect_debt",
+			"recall8": true,
+			"source": "route",
+			"pick": "collect_debt",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"debtor": "@jonah"
+			},
+			"got": {
+				"debtor": "@jonah"
+			}
+		},
+		{
+			"text": "demand my money back from Priya",
+			"gold": "collect_debt",
+			"recall8": true,
+			"source": "route",
+			"pick": "collect_debt",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"debtor": "@priya"
+			},
+			"got": {
+				"debtor": "@priya"
+			}
+		},
+		{
+			"text": "get the 40 bucks Marta owes me",
+			"gold": "collect_debt",
+			"recall8": false,
+			"source": "route",
+			"pick": "collect_debt",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"debtor": "@marta"
+			},
+			"got": {
+				"debtor": "@marta"
+			}
+		},
+		{
+			"text": "drinks on me at the diner",
+			"gold": "buy_round",
+			"recall8": true,
+			"source": "route",
+			"pick": "buy_round",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@diner"
+			},
+			"got": {
+				"venue": "@diner"
+			}
+		},
+		{
+			"text": "treat everybody in the bar to beers",
+			"gold": "buy_round",
+			"recall8": false,
+			"source": "route",
+			"pick": "buy_round",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@bar"
+			},
+			"got": {
+				"venue": "@bar"
+			}
+		},
+		{
+			"text": "plant some flowers in the park",
+			"gold": "plant",
+			"recall8": true,
+			"source": "route",
+			"pick": "plant",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"at": "@park"
+			},
+			"got": {
+				"at": "@park"
+			}
+		},
+		{
+			"text": "water the flowerbeds at my apartment",
+			"gold": "plant",
+			"recall8": false,
+			"source": "route",
+			"pick": "plant",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"at": "@my_home"
+			},
+			"got": {
+				"at": "@my_home"
+			}
+		},
+		{
+			"text": "start a veggie garden at the park",
+			"gold": "plant",
+			"recall8": true,
+			"source": "route",
+			"pick": "plant",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"at": "@park"
+			},
+			"got": {
+				"at": "@park"
+			}
+		},
+		{
+			"text": "form a band, Jonah on guitar",
+			"gold": "start_band",
+			"recall8": true,
+			"source": "route",
+			"pick": "start_band",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"member": "@jonah",
+				"kind": "band"
+			},
+			"got": {
+				"member": "@jonah",
+				"kind": "band"
+			}
+		},
+		{
+			"text": "I want to start a crew with Ray",
+			"gold": "start_band",
+			"recall8": true,
+			"source": "route",
+			"pick": "start_band",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"member": "@ray"
+			},
+			"got": {
+				"member": "@ray",
+				"kind": "band"
+			}
+		},
+		{
+			"text": "give Priya flowers",
+			"gold": "gift",
+			"recall8": true,
+			"source": "route",
+			"pick": "gift",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"recipient": "@priya",
+				"what": "plant"
+			},
+			"got": {
+				"recipient": "@priya",
+				"what": "plant"
+			}
+		},
+		{
+			"text": "get Sal a gift",
+			"gold": "gift",
+			"recall8": true,
+			"source": "route",
+			"pick": "gift",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"recipient": "@sal"
+			},
+			"got": {
+				"recipient": "@sal",
+				"what": "misc"
+			}
+		},
+		{
+			"text": "give Ray a present, he's having a rough month",
+			"gold": "gift",
+			"recall8": true,
+			"source": "route",
+			"pick": "gift",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"recipient": "@ray"
+			},
+			"got": {
+				"recipient": "@ray",
+				"what": "misc"
+			}
+		},
+		{
+			"text": "busk outside the bar",
+			"gold": "busk",
+			"recall8": true,
+			"source": "route",
+			"pick": "busk",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@bar"
+			},
+			"got": {
+				"venue": "@bar"
+			}
+		},
+		{
+			"text": "perform for tips by the diner",
+			"gold": "busk",
+			"recall8": true,
+			"source": "route",
+			"pick": "busk",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"venue": "@diner"
+			},
+			"got": {
+				"venue": "@diner"
+			}
+		},
+		{
+			"text": "paint a mural on the wall by the park",
+			"gold": "paint_mural",
+			"recall8": true,
+			"source": "route",
+			"pick": "paint_mural",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"at": "@park"
+			},
+			"got": {
+				"at": "@park"
+			}
+		},
+		{
+			"text": "I want to decorate the side of the corner shop with a big painting",
+			"gold": "paint_mural",
+			"recall8": true,
+			"source": "route",
+			"pick": "paint_mural",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"at": "@corner_shop"
+			},
+			"got": {
+				"at": "@corner_shop"
+			}
+		},
+		{
+			"text": "paint something big on my apartment wall",
+			"gold": "paint_mural",
+			"recall8": true,
+			"source": "route",
+			"pick": "paint_mural",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"at": "@my_home"
+			},
+			"got": {
+				"at": "@my_home"
+			}
+		},
+		{
+			"text": "cheer up Ray",
+			"gold": "comfort",
+			"recall8": false,
+			"source": "route",
+			"pick": "comfort",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"who": "@ray"
+			},
+			"got": {
+				"who": "@ray"
+			}
+		},
+		{
+			"text": "Jonah is crying, go talk to him",
+			"gold": "comfort",
+			"recall8": false,
+			"source": "deed",
+			"pick": "deed_help",
+			"route_ok": false,
+			"card_ok": false,
+			"slots": {
+				"who": "@jonah"
+			},
+			"got": {
+				"who": "@jonah"
+			}
+		},
+		{
+			"text": "write a love letter to Priya and slip it under her door",
+			"gold": "deliver_note",
+			"recall8": true,
+			"source": "route",
+			"pick": "deliver_note",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"recipient": "@priya",
+				"door": "@priya_door",
+				"home": "@priya_home",
+				"tone": "romantic",
+				"feeling": "loves"
+			},
+			"got": {
+				"recipient": "@priya",
+				"door": "@priya_door",
+				"home": "@priya_home",
+				"tone": "romantic",
+				"feeling": "loves"
+			}
+		},
+		{
+			"text": "send Priya a sweet note saying I like her",
+			"gold": "deliver_note",
+			"recall8": true,
+			"source": "route",
+			"pick": "deliver_note",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"recipient": "@priya",
+				"feeling": "likes"
+			},
+			"got": {
+				"recipient": "@priya",
+				"door": "@priya_door",
+				"home": "@priya_home",
+				"tone": "sincere",
+				"feeling": "loves"
+			}
+		},
+		{
+			"text": "write Marta a polite note and leave it at her place",
+			"gold": "deliver_note",
+			"recall8": true,
+			"source": "route",
+			"pick": "deliver_note",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"recipient": "@marta",
+				"home": "@marta_home",
+				"tone": "polite"
+			},
+			"got": {
+				"recipient": "@marta",
+				"door": "@marta_door",
+				"home": "@marta_home",
+				"tone": "polite",
+				"feeling": "works_at"
+			}
+		},
+		{
+			"text": "leave a note at Marta's door telling her I'm sorry",
+			"gold": "deliver_note",
+			"recall8": true,
+			"source": "route",
+			"pick": "deliver_note",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"recipient": "@marta",
+				"door": "@marta_door"
+			},
+			"got": {
+				"recipient": "@marta",
+				"door": "@marta_door",
+				"home": "@marta_home",
+				"tone": "sincere",
+				"feeling": "works_at"
+			}
+		},
+		{
+			"text": "tell Sal the corner shop is closing",
+			"gold": "spread_claim",
+			"recall8": true,
+			"source": "deed",
+			"pick": "deed_tell",
+			"route_ok": false,
+			"card_ok": true,
+			"slots": {
+				"subject": "@corner_shop",
+				"predicate": "closing",
+				"listener": "@sal"
+			},
+			"got": {
+				"subject": "@corner_shop",
+				"predicate": "closing",
+				"listener": "@sal"
+			}
+		},
+		{
+			"text": "tell Priya that Jonah is cheating",
+			"gold": "spread_claim",
+			"recall8": true,
+			"source": "lexicon",
+			"pick": "spread_claim",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"subject": "@jonah",
+				"predicate": "cheating",
+				"listener": "@priya"
+			},
+			"got": {
+				"listener": "@priya",
+				"subject": "@jonah",
+				"predicate": "cheating"
+			}
+		},
+		{
+			"text": "whisper to Marta that Sal is dirty",
+			"gold": "spread_claim",
+			"recall8": true,
+			"source": "route",
+			"pick": "spread_claim",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"subject": "@sal",
+				"predicate": "dirty",
+				"listener": "@marta"
+			},
+			"got": {
+				"subject": "@sal",
+				"predicate": "dirty",
+				"listener": "@marta"
+			}
+		},
+		{
+			"text": "gossip to Jonah that Priya is in love",
+			"gold": "spread_claim",
+			"recall8": true,
+			"source": "route",
+			"pick": "spread_claim",
+			"route_ok": true,
+			"card_ok": true,
+			"slots": {
+				"subject": "@priya",
+				"predicate": "loves",
+				"listener": "@jonah"
+			},
+			"got": {
+				"subject": "@priya",
+				"predicate": "innocent",
+				"listener": "@jonah"
+			}
+		}
+	]
+}

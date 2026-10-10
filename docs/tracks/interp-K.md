@@ -64,3 +64,4 @@ The design doc's "Implementation reconciliation" table (K-1 to K-14) lists every
 | K3: move money into `qty` and delete the `Humanoid.money` mirror | `Interp._mirror_cash` keeps two ledgers in step until then. | inferred |
 | Give the micro level's Priya a home, or pick a resident for the letter scenario | She has no schedule. | measured |
 | The pre-commit hook exempts only `test_perf.gd` from load | Any other wall-clock assertion blocks commits under load. | measured |
+| Pred evaluator rework, target 5 ms per 1000 full-tree evals | The K1 5 ms figure timed a one-leaf short circuit. Full-tree evals take 16 to 20 ms at load 3.3. R4 is gated at 35 ms until then (integration of track W, 2026-10-10). | measured |

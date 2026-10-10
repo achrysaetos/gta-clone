@@ -1,7 +1,8 @@
 extends RefCounted
-## Typed intent against the real kernel: the words become a plan on the card,
-## Interp runs it, and the player walks its body steps. The model is scripted;
-## the store, the ops and the runs are the game's own.
+## Typed intent in the real game: the words become a plan on the card, Interp
+## runs it, the player walks its body steps, and the world reacts (track W's
+## senses, reactions and gossip). The model is scripted; everything else is
+## the game's own.
 
 
 func _pc(h: GameHarness) -> PlayerController:
@@ -29,15 +30,25 @@ func _say(h: GameHarness, text: String) -> void:
 	await IntentKit.type_keys(h, text)
 
 
-func test_a_typed_rumor_reaches_marta(h: GameHarness) -> void:
+func test_a_typed_rumor_spreads_by_gossip(h: GameHarness) -> void:
+	await h.set_hour(10.0)
 	var interp := Interp.of()
 	var s := interp.store
 	var it: Intent = interp.intent
 	it.backend = IntentKit.scripted()
-	var marta := s.eid_for("node:npc_shopkeeper")
 	var diner := s.eid_for("seed:place:diner")
-	await h.seconds(0.5)
-	await _say(h, "tell Marta that the diner is closing")
+	var owner: int = s.get_c(diner, &"owner").get("by", -1)
+	var crowd := WorldKit.strangers(h, s, [owner], 4)
+	if not h.check(crowd.size() == 4, "four strangers to talk to"):
+		return
+	var base := Vector3(-3.0, 0.15, 7.5)
+	for i in crowd.size():
+		WorldKit.pin(s.node_of(crowd[i]), base + Vector3(cos(i * TAU / 4.0), 0, sin(i * TAU / 4.0)) * 1.0)
+	WorldKit.pin(s.node_of(owner), Vector3(30, 0.15, 7.5))
+	h.player.global_position = base + Vector3(1.4, 0, 1.0)
+	await h.step(2)
+	var name: String = s.get_c(crowd[0], &"name")["text"]
+	await _say(h, "tell %s that the diner is closing" % name)
 	var pc := _pc(h)
 	h.check(await IntentKit.until(h, func(): return pc.plan_card != null), "a card came up")
 	if pc.plan_card == null:
@@ -46,12 +57,22 @@ func test_a_typed_rumor_reaches_marta(h: GameHarness) -> void:
 	h.check(pc.plan_card.outcome.ok(), "the trigger ran at once on the real interpreter")
 	await _follow(h, it)
 	var rumor := -1
-	for info in s.edges(marta, &"knows"):
+	for info in s.edges(crowd[0], &"knows"):
 		if s.get_c(info, &"claim").get("s") == diner and s.get_c(info, &"claim").get("p") == &"closing":
 			rumor = info
-	h.check(rumor >= 0, "Marta knows the diner is closing")
+	h.check(rumor >= 0, "%s knows the diner is closing" % name)
 	h.check(rumor >= 0 and not s.get_c(rumor, &"claim").get("true", true), "and the engine says it is false")
+	if rumor < 0:
+		return
 	h.shot("intent_world_rumor")
+	h.player.global_position = Vector3(-40, 0.15, -30)
+	var told := s.edges_in(rumor, &"knows").size()
+	for i in 60 * 40:
+		await h.step()
+		if s.edges_in(rumor, &"knows").size() >= told + 3:
+			break
+	h.note("believers %d -> %d" % [told, s.edges_in(rumor, &"knows").size()])
+	h.check(s.edges_in(rumor, &"knows").size() >= told + 3, "word spread to the whole group by gossip")
 
 
 func test_a_typed_letter_buys_paper_first_then_reaches_the_door(h: GameHarness) -> void:
@@ -59,15 +80,12 @@ func test_a_typed_letter_buys_paper_first_then_reaches_the_door(h: GameHarness) 
 	var s := interp.store
 	var it: Intent = interp.intent
 	var me := s.eid_of(Game.player)
-	var home := -1
-	for e in s.with_c(&"place"):
-		var by: int = s.get_c(e, &"owner").get("by", -1)
-		if by >= 0 and s.kind_of(by) == &"person" and not s.get_c(e, &"place").get("public", true) and s.home_of(by) == e:
-			home = e
-			break
-	if not h.check(home >= 0, "a resident owns a home"):
+	await h.set_hour(13.0)
+	var r := WorldKit.away_resident(h, s)
+	if not h.check(not r.is_empty(), "a resident is out, away from home"):
 		return
-	var who: int = s.get_c(home, &"owner")["by"]
+	var home: int = r["home"]
+	var who: int = r["mind"]
 	var name: String = s.get_c(who, &"name")["text"]
 	var text := "write a love letter to %s and slip it under her door" % name
 	var card := SceneCard.build(s, me, text)
@@ -99,3 +117,36 @@ func test_a_typed_letter_buys_paper_first_then_reaches_the_door(h: GameHarness) 
 		h.check(s.tagged(letter, &"romantic"), "a romantic one")
 		h.check_eq(s.get_c(letter, &"text").get("body"), "Meet me by the bench at seven.", "with the words PROSE wrote")
 	h.shot("intent_world_letter_done")
+	h.check_eq(s.rel(who, &"regard", me), 0.0, "she has not read it while she is out")
+	h.player.global_position = Vector3(-40, 0.15, -30)
+	WorldKit.pin(s.node_of(who), s.pos_of(home))
+	await h.seconds(1.0)
+	h.check(s.rel(who, &"regard", me) > 0.0, "home, she read it and warmed to the writer (regard %.0f)" % s.rel(who, &"regard", me))
+
+
+func test_a_typed_intent_nothing_matches_is_still_done_as_a_deed(h: GameHarness) -> void:
+	var interp := Interp.of()
+	var it: Intent = interp.intent
+	var J := ModelBackend.Task.Job
+	it.backend = ScriptedModel.new([
+		{"job": J.ROUTE, "has": "", "answer": {"pick": "none"}},
+		{"job": J.TAG, "has": "", "answer": {"tags": ["funny", "strange"], "intensity": 2}},
+	])
+	var deeds := []
+	var on_deed := func(actor: int, tags: PackedStringArray, _cell: Vector2i): deeds.append([actor, tags])
+	Events.deed.connect(on_deed)
+	await h.seconds(0.5)
+	await _say(h, "juggle three oranges")
+	var pc := _pc(h)
+	h.check(await IntentKit.until(h, func(): return pc.plan_card != null), "a card came up")
+	if pc.plan_card == null:
+		Events.deed.disconnect(on_deed)
+		return
+	h.note(" | ".join(pc.plan_card.lines()))
+	h.check(pc.plan_card.outcome.source == &"deed" and pc.plan_card.outcome.needs_confirm, "nothing routed, so it offers to just do it")
+	h.shot("intent_world_deed_card")
+	await IntentKit.key(h, KEY_ENTER)
+	await _follow(h, it, 10.0)
+	Events.deed.disconnect(on_deed)
+	var me := interp.store.eid_of(h.player)
+	h.check(deeds.any(func(d): return d[0] == me and "funny" in d[1]), "the deed reached the world, tagged as TAG said (%s)" % str(deeds))

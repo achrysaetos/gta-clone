@@ -188,7 +188,7 @@ func _physics_process(delta: float) -> void:
 
 func _separation() -> Vector3:
 	var push := Vector3.ZERO
-	for other in get_tree().get_nodes_in_group("humanoid"):
+	for other in Crowd.near(get_tree(), global_position, PERSONAL_SPACE):
 		if other == self or other.dead or other.vehicle:
 			continue
 		var away: Vector3 = global_position - other.global_position
