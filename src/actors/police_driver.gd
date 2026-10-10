@@ -35,6 +35,12 @@ const STUCK_TIME := 1.2
 ## for us to move) also makes the driver back off.
 const BLOCKED_TIME := 3.0
 const REVERSE_TIME := 1.4
+## A slow or stopped car ahead is passed on the left: first by edging over
+## (a car pulled over to the curb), then in the oncoming lane (a stalled one).
+const PASS_OFFSETS := [1.2, 2 * LevelMicro.LANE]
+const PASS_SLOWER_THAN := 4.0
+## Sideways meters per meter driven while moving over.
+const SHIFT_SLOPE := 0.5
 ## The crew spots a suspect farther out than a guard on foot, over the roof
 ## of the car, and radios it in (Law.suspect_seen).
 const SPOT_RANGE := 45.0
@@ -70,6 +76,8 @@ var _blocked := false
 var _spot_t := 0.0
 var _seen := false
 var _search_target := Vector3.INF
+## Current sideways shift left of the route, for passing.
+var _shift := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -395,10 +403,32 @@ func _follow_lanes(target: Vector3, delta: float, top: float, chase_speed := 0.0
 		want = lerpf(top, CORNER_SPEED, clampf(bend / 1.4, 0.0, 1.0))
 	var remaining := _cum[-1] - s
 	want = minf(want, sqrt(2.0 * 6.0 * maxf(remaining - STOP_GAP, 0.0)) + 4.0 + chase_speed)
-	var probe := _probe_limit(v, quarry)
+	var shift := _pass_shift(v, quarry)
+	_shift = move_toward(_shift, shift, v * delta * SHIFT_SLOPE)
+	var probe := _probe_limit(v, quarry, shift)
 	_blocked = probe < 0.3 and want > 1.0
-	_steer_to(ahead, v)
+	_steer_to(ahead + _left(s + look) * move_toward(_shift, shift, look * SHIFT_SLOPE), v)
 	_throttle(minf(want, probe), v)
+
+
+## How far left of the route to drive: zero unless a slow car blocks the
+## lane, then the smallest shift that clears it.
+func _pass_shift(v: float, quarry: Node) -> float:
+	if is_inf(_probe_limit(v, quarry, 0.0)):
+		return 0.0
+	var blocker := _probe_hit
+	if not (blocker is Car and blocker.speed() < PASS_SLOWER_THAN):
+		return 0.0
+	for offset: float in [_shift] + PASS_OFFSETS:
+		if offset > 0.0 and is_inf(_probe_limit(v, quarry, offset)):
+			return offset
+	return _shift
+
+
+func _left(at: float) -> Vector3:
+	var dir := _point(at + 1.0) - _point(at)
+	dir.y = 0.0
+	return Vector3.UP.cross(dir.normalized()) if dir.length() > 0.01 else Vector3.ZERO
 
 
 ## Straight at a point off the lanes. Brakes for anyone in the way other
@@ -460,8 +490,13 @@ func _people_limit(v: float, quarry: Node) -> float:
 	return INF
 
 
-## Speed that still stops short of another vehicle or a wall on the route.
-func _probe_limit(v: float, quarry: Node) -> float:
+## What the last _probe_limit call ran into.
+var _probe_hit: Object = null
+
+
+## Speed that still stops short of another vehicle or a wall on the route,
+## with the route moving over to `shift` meters left of it.
+func _probe_limit(v: float, quarry: Node, shift := 0.0) -> float:
 	var reach := 4.0 + v * v / 12.0
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _probe_shape
@@ -470,14 +505,17 @@ func _probe_limit(v: float, quarry: Node) -> float:
 	var space := car.get_world_3d().direct_space_state
 	var s := _project(car.global_position) + 2.4
 	var d := 0.0
+	_probe_hit = null
 	while d < reach:
-		var p := _point(s + d + PROBE_STEP / 2.0)
+		var p := _point(s + d + PROBE_STEP / 2.0) + _left(s + d) * move_toward(_shift, shift, (d + 2.4) * SHIFT_SLOPE)
 		var dir := _point(s + d + 1.0) - _point(s + d)
 		dir.y = 0.0
 		if dir.length() < 0.01:
 			break
 		q.transform = Transform3D(Basis.looking_at(dir.normalized()), p + Vector3.UP * 0.9)
-		if not space.intersect_shape(q, 1).is_empty():
+		var hits := space.intersect_shape(q, 1)
+		if not hits.is_empty():
+			_probe_hit = hits[0]["collider"]
 			return sqrt(2.0 * 6.0 * maxf(d - 2.0, 0.0))
 		d += PROBE_STEP
 	return INF

@@ -27,11 +27,12 @@ const BAIL_NOISE_RANGE := 10.0
 const STUCK_PANIC_BAIL := 1.5
 const PORTAL_CLEARANCE := 10.0
 const PORTAL_PLAYER_RANGE := 40.0
-## A siren this close behind makes the driver pull toward the curb and stop
-## until it has gone past.
+## A siren this close behind makes the driver pull over to the curb and stop
+## there until it has gone past. It rolls at YIELD_CREEP until it is over.
 const SIREN_RANGE := 35.0
 const YIELD_OFFSET := 2.0
 const YIELD_HOLD := 2.5
+const YIELD_CREEP := 4.0
 
 @export var persist_id := ""
 
@@ -101,7 +102,7 @@ func _physics_process(delta: float) -> void:
 	if _frame % PROBE_EVERY == 0 and _siren_behind():
 		_yield_until = Game.sim_time + YIELD_HOLD
 	if yielding():
-		want = minf(want, sqrt(2.0 * HARD_DECEL * 3.0) if v > 3.0 else 0.0)
+		want = minf(want, YIELD_CREEP if _off_lane() < YIELD_OFFSET - 0.5 else 0.0)
 	if panicking() and want < 0.5 and v < 1.0:
 		_stuck += delta
 		if _stuck > STUCK_PANIC_BAIL:
@@ -115,6 +116,12 @@ func _physics_process(delta: float) -> void:
 
 func yielding() -> bool:
 	return Game.sim_time < _yield_until and not panicking()
+
+
+## How far right of the lane center the car sits.
+func _off_lane() -> float:
+	var right := graph.dir_at(edge, s).cross(Vector3.UP)
+	return (car.global_position - graph.point_at(edge, s)).dot(right)
 
 
 func _siren_behind() -> bool:

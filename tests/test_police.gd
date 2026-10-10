@@ -182,3 +182,59 @@ func test_returning_unit_backs_out_of_a_standoff(h: GameHarness) -> void:
 			break
 	h.check_eq(p1.mode, PoliceDriver.Mode.PARKED, "the unit gets out of the standoff and parks")
 	h.check(turner.car.global_position.distance_to(Vector3(34.13, 0, 2.82)) > 10.0, "and the turning car drives on")
+
+
+## Backlog 4.6g: the measured deadlock. A van yielding to the siren on the
+## east road stopped in its lane; the patrol car stopped behind it, backed
+## off, came back, and shuttled there for 20 s.
+func test_responding_unit_gets_past_a_yielding_car(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	var van: TrafficDriver = Game.entity("npc_driver_2").get_node("Driver")
+	Game.entity("npc_guard").global_position = Vector3(140, 0.12, 140)
+	h.player.global_position = Vector3(6, 0.12, -1)
+	van.edge = van.graph.edge_index("west_entry>west_in")
+	van.next_edge = van.graph.edge_index("west_in>west_out")
+	van.car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(97.5, 0.3, -LevelMicro.LANE))
+	van.car.linear_velocity = Vector3.ZERO
+	h.make_wanted(2)
+	await h.step()
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(108.0, 0.5, -LevelMicro.LANE))
+	p1.car.linear_velocity = Vector3.LEFT * 6.0
+	var passed_at := -1.0
+	var in_lane_stop := 0.0
+	var t0 := Game.sim_time
+	for i in 12 * 60:
+		await h.step()
+		if van.car.speed() < 0.5 and absf(van.car.global_position.z + LevelMicro.LANE) < 1.0:
+			in_lane_stop += 1.0 / 60.0
+		if p1.car.global_position.x < van.car.global_position.x - 5.0:
+			passed_at = Game.sim_time - t0
+			break
+	h.note("van at %s v%.1f yielding %s; unit at %s mode %d; passed after %.1f s" % [str(van.car.global_position), van.car.speed(), van.yielding(), str(p1.car.global_position), p1.mode, passed_at])
+	h.check(passed_at > 0.0 and passed_at < 5.0, "the patrol car gets past the yielding van within 5 s")
+	h.check(in_lane_stop < 0.5, "the van does not stand in its lane (%.1f s stopped in lane)" % in_lane_stop)
+
+
+## Backlog 4.3.6: a car nobody drives, stalled in the lane, is passed in
+## the oncoming lane.
+func test_responding_unit_passes_a_stalled_car(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	var stalled: Car = Game.entity("car_civ_1")
+	Game.entity("npc_guard").global_position = Vector3(140, 0.12, 140)
+	h.player.global_position = Vector3(6, 0.12, -1)
+	stalled.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(90.0, 0.5, -LevelMicro.LANE))
+	stalled.linear_velocity = Vector3.ZERO
+	h.make_wanted(2)
+	await h.step()
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(108.0, 0.5, -LevelMicro.LANE))
+	p1.car.linear_velocity = Vector3.LEFT * 6.0
+	var passed_at := -1.0
+	var t0 := Game.sim_time
+	for i in 12 * 60:
+		await h.step()
+		if p1.car.global_position.x < stalled.global_position.x - 5.0:
+			passed_at = Game.sim_time - t0
+			break
+	h.note("stalled car at %s; unit at %s; passed after %.1f s" % [str(stalled.global_position), str(p1.car.global_position), passed_at])
+	h.check(passed_at > 0.0 and passed_at < 6.0, "the patrol car passes the stalled car within 6 s")
+	h.check(stalled.global_position.distance_to(Vector3(90.0, 0.0, -LevelMicro.LANE)) < 1.0, "without shoving it out of the way")
