@@ -23,7 +23,7 @@ func complete(task: Task) -> Dictionary:
 	requests.append(task)
 	var line := task.user.substr(task.user.rfind("PLAYER:") + 7) if task.user.contains("PLAYER:") else task.user
 	for r in rules:
-		if r["job"] == task.job and line.contains(r.get("has", "")):
+		if r["job"] == task.job and (r.get("has", "") == "" or line.contains(r["has"])):
 			return r["answer"].duplicate(true)
 	var said := _words(line)
 	var props: Dictionary = task.schema.get("properties", {})

@@ -139,8 +139,7 @@ func _intent(model: ModelBackend, view: Store, catalog: Dictionary) -> IntentKit
 	var it := IntentKit.intent(model, view)
 	it.catalog = catalog
 	it.route_deeds = not OS.get_cmdline_user_args().has("--floor-deeds")
-	it.lexicon = Lexicon.new()
-	it.lexicon.seed(catalog)
+	it.seed_lexicon()
 	return it
 
 

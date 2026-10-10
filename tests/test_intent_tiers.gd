@@ -97,8 +97,8 @@ func test_an_unrouted_intent_falls_to_a_deed(h: GameHarness) -> void:
 	await it.confirm(out)
 	var call: IR.MacroCall = it.submitted[-1]["call"]
 	h.check_eq(call.id, &"deed_perform", "the first verb picks the deed")
-	h.check_eq(call.args.get("target"), view.eid("park"), "the first mention is the target")
-	h.check_eq(call.args.get("tone"), [&"skillful", &"funny"], "TAG says how it comes across")
+	h.check_eq(call.args.get("where"), view.eid("park"), "the first mention is where")
+	h.check_eq(call.args.get("tags"), [&"skillful", &"funny"], "TAG says how it comes across")
 	h.note(" / ".join(out.card))
 
 
@@ -168,3 +168,11 @@ func test_bind_offers_values_the_way_the_model_says_them(h: GameHarness) -> void
 	h.check_eq(Schema.param(card, cat).get("enum"), null, "a category is named in the model's own words")
 	h.check_eq([Schema.parse(cat, "lemonade"), Schema.parse(cat, "homemade cookies"), Schema.parse(cat, "flowers")],
 		[&"drink", &"food", &"plant"], "and mapped to the category")
+
+
+func test_a_deed_trigger_does_not_preempt_route(h: GameHarness) -> void:
+	var model := IntentKit.scripted()
+	var it := IntentKit.intent(model)
+	var view: IntentKit.FixtureStore = it.view
+	await it.interpret(view.eid("self"), "help Ray")
+	h.check_eq(model.asked(J.ROUTE), 1, "\"help {where}\" is a deed's trigger, so ROUTE still decides")

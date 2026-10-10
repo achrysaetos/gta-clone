@@ -7,21 +7,8 @@ extends RefCounted
 const SCENE := "res://tests/fixtures/model/scene.json"
 const TAPES := "res://tests/fixtures/model/"
 
-## Deed rows in the shape request M2 proposes, until track K seeds them.
-const DEEDS := [&"deed_perform", &"deed_craft", &"deed_give", &"deed_take", &"deed_hurt", &"deed_help",
-	&"deed_ask", &"deed_tell", &"deed_move", &"deed_destroy", &"deed_use", &"deed_wait"]
-
-
 static func catalog() -> Dictionary:
-	var out: Dictionary = Macros.SEED.ROWS.duplicate(true)
-	for id in DEEDS:
-		if out.has(id):
-			continue
-		out[id] = {
-			"params": {"what": [&"Text", {"max": 80}], "target": [&"Ent", {"opt": true}], "tone": [&"Tag", {"opt": true, "list": true}]},
-			"goal": {}, "steps": [], "triggers": [], "source": &"seed",
-		}
-	return out
+	return Macros.SEED.ROWS.duplicate(true)
 
 
 ## A Store whose reads answer from component tables built from the fixture.
@@ -38,31 +25,44 @@ class FixtureStore:
 		for row in entities:
 			var e: int = keys[row["key"]]
 			var aliases := PackedStringArray(row.get("aliases", []))
-			_put(e, &"name", {"text": row["name"], "aliases": aliases})
+			_put_row(e, &"name", {"text": row["name"], "aliases": aliases})
 			for a in aliases:
 				_alias[a] = _alias.get(a, PackedInt64Array()) + PackedInt64Array([e])
 			match row["kind"]:
 				"person":
-					_put(e, &"needs", {"hunger": 0.0})
-					_put(e, &"mind", {"traits": PackedStringArray()})
+					_put_row(e, &"needs", {"hunger": 0.0})
+					_put_row(e, &"mind", {"traits": PackedStringArray()})
 				"place":
-					_put(e, &"place", {"public": row.get("public", false), "door": keys.get(row.get("door", ""), -1)})
+					_put_row(e, &"place", {"public": row.get("public", false), "door": keys.get(row.get("door", ""), -1)})
 			if row.has("owner"):
-				_put(e, &"owner", {"by": keys[row["owner"]]})
+				_put_row(e, &"owner", {"by": keys[row["owner"]]})
 			if row.has("cash"):
-				_put(e, &"qty", {"cash": row["cash"]})
+				_put_row(e, &"qty", {"cash": row["cash"]})
 			if row.has("cat"):
-				_put(e, &"cat", {"is": StringName(row["cat"])})
+				_put_row(e, &"cat", {"is": StringName(row["cat"])})
 			var t := {}
 			for g in row.get("tags", []):
 				t[StringName(g)] = true
 			if not t.is_empty():
-				_put(e, &"tags", t)
+				_put_row(e, &"tags", t)
 
-	func _put(e: int, comp: StringName, row: Dictionary) -> void:
+	func _put_row(e: int, comp: StringName, row: Dictionary) -> void:
 		if not cols.has(comp):
 			cols[comp] = {}
 		cols[comp][e] = row
+
+	func kind_of(e: int) -> StringName:
+		for c in [[&"place", &"place"], [&"needs", &"person"]]:
+			if has_c(e, c[0]):
+				return c[1]
+		return &"object"
+
+	func home_of(person: int) -> int:
+		var owners := with_c(&"owner")
+		for e in owners:
+			if kind_of(e) == &"place" and owners[e].get("by", -1) == person:
+				return e
+		return -1
 
 	func eid(key: String) -> int:
 		return keys[key]
@@ -110,7 +110,7 @@ class StagedIntent:
 	var _calls := {}                  ## program -> call
 	var _next := 100
 
-	func _instantiate(call: IR.MacroCall) -> IR.Program:
+	func _build(call: IR.MacroCall) -> Variant:
 		var p := IR.Program.new()
 		_calls[p] = call
 		return p
@@ -144,7 +144,7 @@ static func intent(backend: ModelBackend, view: Store = null) -> StagedIntent:
 	it.catalog = catalog()
 	it.view = view if view != null else store()
 	it.backend = backend
-	it.lexicon.seed(it.catalog)
+	it.seed_lexicon()
 	return it
 
 

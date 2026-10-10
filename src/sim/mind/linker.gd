@@ -26,7 +26,7 @@ static func link(view: Store, actor: int, clause: String) -> Dictionary:
 		elif w in POSSESSIVE:
 			owner = last_person
 		elif i + 1 < words.size() and words[i + 1] == "'s":
-			var named := view.resolve_alias(w)
+			var named := resolve(view, w)
 			owner = named[0] if not named.is_empty() else -1
 		if owner >= 0:
 			var j := i + (2 if words.size() > i + 1 and words[i + 1] == "'s" else 1)
@@ -45,13 +45,13 @@ static func link(view: Store, actor: int, clause: String) -> Dictionary:
 			if i + n > words.size():
 				continue
 			var phrase := " ".join(words.slice(i, i + n))
-			if n == 1 and (phrase in SKIP or phrase.length() < 2):
+			if words[i + n - 1] in SKIP or n == 1 and phrase.length() < 2:
 				continue
-			var ids := view.resolve_alias(phrase)
+			var ids := resolve(view, phrase)
 			if ids.is_empty():
 				continue
 			out[phrase] = ids[0]
-			if kind_of(view, ids[0]) == &"person":
+			if view.kind_of(ids[0]) == &"person":
 				last_person = ids[0]
 			i += n
 			hit = true
@@ -76,37 +76,40 @@ static func words_of(text: String) -> PackedStringArray:
 ## whose alias is the noun.
 static func possessed(view: Store, owner: int, noun: String) -> int:
 	if noun in HOME:
-		return home_of(view, owner)
+		return view.home_of(owner)
 	if noun in DOOR:
-		return door_of(view, home_of(view, owner))
-	for e in view.resolve_alias(noun):
+		return door_of(view, view.home_of(owner))
+	for e in resolve(view, noun):
 		if view.get_c(e, &"owner").get("by", -1) == owner:
 			return e
 	return -1
 
 
-## The place a person owns, or -1.
-static func home_of(view: Store, person: int) -> int:
-	if person < 0:
-		return -1
-	var places := view.with_c(&"place")
-	var owners := view.with_c(&"owner")
-	for e in owners:
-		if places.has(e) and owners[e].get("by", -1) == person:
-			return e
-	return -1
+## Entities a phrase names: their aliases, else their name ("Priya", "the
+## guard", "Corner Shop"), which the store does not index.
+## An exact alias or name comes first, then people and places, before things
+## that only share a word ("the diner" is Sal's Diner, not "bench diner 1").
+static func resolve(view: Store, phrase: String) -> PackedInt64Array:
+	var ids := view.resolve_alias(phrase)
+	if not ids.is_empty():
+		var want := phrase.to_lower().trim_prefix("the ")
+		var rank := func(e: int) -> int:
+			var nm := view.get_c(e, &"name")
+			var exact: bool = want in Array(nm.get("aliases", PackedStringArray())) or String(nm.get("text", "")).to_lower().trim_prefix("the ") == want
+			return (0 if exact else 2) + (0 if view.kind_of(e) in [&"person", &"place"] else 1)
+		var ranked := Array(ids)
+		ranked.sort_custom(func(a, b): return rank.call(a) < rank.call(b) or rank.call(a) == rank.call(b) and a < b)
+		return PackedInt64Array(ranked)
+	var want := phrase.to_lower().trim_prefix("the ")
+	var names := view.with_c(&"name")
+	for e in names:
+		var n: String = String(names[e].get("text", "")).to_lower().trim_prefix("the ")
+		if n == want or n.get_slice(" ", 0) == want and view.kind_of(e) == &"person":
+			ids.append(e)
+	ids.sort()
+	return ids
 
 
 static func door_of(view: Store, place: int) -> int:
 	return view.get_c(place, &"place").get("door", -1) if place >= 0 else -1
 
-
-## The entity's kind, from the components only that kind carries (request M3
-## asks track K for a Store read).
-static func kind_of(view: Store, e: int) -> StringName:
-	for c in [[&"place", &"place"], [&"claim", &"info"], [&"terms", &"commitment"], [&"proc", &"process"], [&"needs", &"person"]]:
-		if view.has_c(e, c[0]):
-			return c[1]
-	if view.has_c(e, &"mind"):
-		return &"group" if view.has_c(e, &"cat") else &"person"
-	return &"object"

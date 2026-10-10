@@ -32,6 +32,7 @@ const DEED_DEFAULT := &"deed_perform"
 const ABOUT := {
 	&"deliver_note": "write a letter or note to someone and leave it at their door",
 	&"spread_claim": "tell someone a claim or rumor about a person or place",
+	&"buy_offer": "buy something a seller offers",
 	&"deed_perform": "perform, play or show off in front of people",
 	&"deed_craft": "make, build, cook or create something",
 	&"deed_give": "give something to someone",
@@ -84,7 +85,7 @@ var _chains: Dictionary = {}
 func _ready() -> void:
 	if interp == null and get_parent() is Interp:
 		interp = get_parent()
-	lexicon.seed(catalog)
+	seed_lexicon()
 	Events.run_ended.connect(_on_run_ended)
 	var url := OS.get_environment("FAULTLINE_LLM_URL")
 	if url == "":
@@ -93,6 +94,19 @@ func _ready() -> void:
 		var llama := LlamaModel.new(url)
 		if await llama.probe():
 			backend = llama
+
+
+## A fresh Lexicon with every trigger except the deeds': a deed is the floor,
+## so its triggers ("make {what}", "give {where} {what}") never preempt ROUTE.
+## Measured: seeded with them, 13 of 14 lexicon hits on the eval set were
+## deeds standing in for a specific macro.
+func seed_lexicon() -> void:
+	lexicon = Lexicon.new()
+	var rows := {}
+	for id in catalog:
+		if not _is_deed(id):
+			rows[id] = catalog[id]
+	lexicon.seed(rows)
 
 
 func world() -> Store:
@@ -119,7 +133,8 @@ func interpret(actor: int, text: String) -> IR.Outcome:
 		out.alternatives.append_array(r.get("alts", []))
 	out.source = source
 	out.card = card_lines(calls, card)
-	var fault := _dry_run(actor, _instantiate(calls[0]))
+	var built: Variant = _build(calls[0])
+	var fault: IR.Fault = built if built is IR.Fault else _dry_run(actor, built)
 	if fault != null:
 		out.fault = fault
 		out.explanation = _explain(fault)
@@ -286,8 +301,8 @@ func _complete(call: IR.MacroCall, card: SceneCard) -> void:
 			for e in places:
 				if places[e].get("door", -1) == v:
 					call.args[p] = e
-			if not call.args.has(p) and Linker.kind_of(world(), v) == &"person" and Linker.home_of(world(), v) >= 0:
-				call.args[p] = Linker.home_of(world(), v)
+			if not call.args.has(p) and world().kind_of(v) == &"person" and world().home_of(v) >= 0:
+				call.args[p] = world().home_of(v)
 			if call.args.has(p):
 				break
 
@@ -297,7 +312,7 @@ func _missing(call: IR.MacroCall) -> Array:
 	var row: Dictionary = catalog[call.id]
 	return row["params"].keys().filter(func(p):
 		var spec: Array = row["params"][p]
-		return not call.args.has(p) and spec[0] != &"Text" and not spec[1].get("opt", false))
+		return not call.args.has(p) and not row.get("defaults", {}).has(p) and spec[0] != &"Text" and not spec[1].get("opt", false))
 
 
 ## A coroutine. The floor: a deed for the clause, chosen by ROUTE when it
@@ -314,12 +329,12 @@ func _deed(_actor: int, clause: String, card: SceneCard, picked: StringName) -> 
 	call.args["what"] = clause
 	for m in card.mentions:
 		if card.mentions[m] != card.handles.get("$self", -1):
-			call.args["target"] = card.mentions[m]
+			call.args["where"] = card.mentions[m]
 			break
 	var a: Dictionary = await _ask(ModelBackend.Task.Job.TAG, TAG_SYSTEM, "PLAYER: %s" % clause, Schema.tag())
 	var tone: Array = a.get("tags", []).filter(func(t): return StringName(t) in Ontology.TAGS).map(func(t): return StringName(t))
 	if not tone.is_empty():
-		call.args["tone"] = tone
+		call.args["tags"] = tone
 	return call
 
 
@@ -371,7 +386,8 @@ func _start(plan: Dictionary) -> int:
 			var a: Dictionary = await _ask(ModelBackend.Task.Job.PROSE, PROSE_SYSTEM % ("the %s of: %s" % [p, about(call.id)]),
 				"PLAYER: %s" % plan["text"], Schema.prose(t))
 			call.args[p] = String(a.get("text", "")).left(t)
-	var id := _submit(plan["actor"], _instantiate(calls[0]), &"player")
+	var built: Variant = _build(calls[0])
+	var id := _submit(plan["actor"], built, &"player") if built is IR.Program else -1
 	if id >= 0:
 		runs[id] = plan["actor"]
 		if calls.size() > 1:
@@ -384,7 +400,8 @@ func _on_run_ended(run_id: int, ok: bool, _code: StringName) -> void:
 	var next: Dictionary = _chains.get(run_id, {})
 	_chains.erase(run_id)
 	if ok and not next.is_empty():
-		var id := _submit(next["actor"], _instantiate(next["calls"][0]), &"player")
+		var built: Variant = _build(next["calls"][0])
+		var id := _submit(next["actor"], built, &"player") if built is IR.Program else -1
 		if id >= 0:
 			runs[id] = next["actor"]
 			if next["calls"].size() > 1:
@@ -397,7 +414,7 @@ func card_lines(calls: Array, card: SceneCard) -> PackedStringArray:
 	for call in calls:
 		var row: Dictionary = catalog.get(call.id, {})
 		if _is_deed(call.id):
-			var tone: Array = call.args.get("tone", [])
+			var tone: Array = call.args.get("tags", [])
 			out.append("Just do it: %s%s" % [call.args.get("what", ""), (" (%s)" % ", ".join(tone)) if not tone.is_empty() else ""])
 			continue
 		var slots := {}
@@ -454,8 +471,9 @@ func _words(v: Variant, call: IR.MacroCall, card: SceneCard, slots: Dictionary) 
 
 # The kernel boundary: track K's calls, one place each. Tests stage them in a
 # subclass until a world store can stage a scene.
-func _instantiate(call: IR.MacroCall) -> IR.Program:
-	return Macros.instantiate(call)
+## The call's program, or the Fault saying why it does not fit.
+func _build(call: IR.MacroCall) -> Variant:
+	return Macros.build(call)
 
 
 func _dry_run(actor: int, program: IR.Program) -> IR.Fault:
@@ -483,6 +501,5 @@ func save_state() -> Dictionary:
 
 
 func load_state(d: Dictionary) -> void:
-	lexicon = Lexicon.new()
-	lexicon.seed(catalog)
+	seed_lexicon()
 	lexicon.load_state(d.get("lexicon", {}))
