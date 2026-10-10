@@ -24,6 +24,7 @@ const ACTIONS := {
 	"zoom_in": [MOUSE_BUTTON_WHEEL_UP],
 	"zoom_out": [MOUSE_BUTTON_WHEEL_DOWN],
 	"melee": [KEY_F],
+	"pause": [KEY_ESCAPE, KEY_P],
 }
 
 var world: Node = null

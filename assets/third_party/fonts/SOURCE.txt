@@ -1,0 +1,6 @@
+kenney_future.ttf: Kenney Fonts (Kenney Future), CC0, by Kenney. https://kenney.nl/assets/kenney-fonts
+  Downloaded 2026-10-09. Used for the title wordmark only. License: LICENSE_Kenney_Fonts.txt.
+
+barlow_condensed_bold.ttf, barlow_condensed_semibold.ttf: Barlow Condensed Bold and SemiBold,
+  SIL Open Font License 1.1, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow).
+  https://github.com/google/fonts/tree/main/ofl/barlowcondensed Downloaded 2026-10-09. License: OFL_BarlowCondensed.txt.
