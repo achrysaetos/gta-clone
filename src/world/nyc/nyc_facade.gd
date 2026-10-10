@@ -78,20 +78,32 @@ func _init(data: Dictionary, material_: ShaderMaterial, seed_: int) -> void:
 	material = material_
 	_seed = seed_
 	for blk in data["blocks"]:
-		_curbs.append(blk["curb"])
-		_lots.append_array(blk["lots"])
+		_curbs.append(_bounded(blk["curb"]))
+		for lot in blk["lots"]:
+			_lots.append(_bounded(lot))
 	for t in data["towers"]:
-		_footprints.append(t["footprint"])
+		_footprints.append(_bounded(t["footprint"]))
+
+
+## [bounds, polygon], so point tests skip polygons whose box misses.
+static func _bounded(poly: PackedVector2Array) -> Array:
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for q in poly:
+		box = box.expand(q)
+	return [box, poly]
+
+
+static func _hit(polys: Array, p: Vector2) -> bool:
+	for e in polys:
+		if (e[0] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return true
+	return false
 
 
 ## True where the sidewalk is: inside a curb ring, outside every lot and
 ## building. A wall whose outside is sidewalk fronts the street.
 func on_sidewalk(p: Vector2) -> bool:
-	if not _curbs.any(func(c): return Geometry2D.is_point_in_polygon(p, c)):
-		return false
-	if _lots.any(func(l): return Geometry2D.is_point_in_polygon(p, l)):
-		return false
-	return not _footprints.any(func(f): return Geometry2D.is_point_in_polygon(p, f))
+	return _hit(_curbs, p) and not _hit(_lots, p) and not _hit(_footprints, p)
 
 
 ## True if the wall at mid facing n fronts a street: walking out from it
@@ -100,7 +112,7 @@ func on_sidewalk(p: Vector2) -> bool:
 func fronts_street(mid: Vector2, n: Vector2) -> bool:
 	for d in FRONT_PROBES:
 		var p: Vector2 = mid + n * d
-		if _footprints.any(func(f): return Geometry2D.is_point_in_polygon(p, f)):
+		if _hit(_footprints, p):
 			return false
 		if on_sidewalk(p):
 			return true

@@ -201,6 +201,9 @@ func test_full_default_area_builds_and_drives(h: GameHarness) -> void:
 	var nylife := _tower(NYLIFE_BIN)
 	h.check(nylife != null and nylife.has_node("Crown") and absf(_crown_top(NYLIFE_BIN) - NYLIFE_TOP) < 1.5,
 		"New York Life's gold pyramid tops out at its published %.1f m" % NYLIFE_TOP)
+	var park_ave := _junction(data, "23 ST", "PARK AVE S")
+	h.check(_decor("subway_entrance").filter(func(p): return Vector2(p.x, p.z).distance_to(Vector2(park_ave.x, park_ave.z)) < 30.0).size() == 2,
+		"two subway stairs at 23rd St and Park Ave S")
 	h.check(nylife != null and NycFacade.new(data, null, 0).tiers(data["towers"].filter(func(t): return t["id"] == NYLIFE_BIN)[0]).size() >= 3, "New York Life steps back to its tower")
 	h.check(h.player.is_on_floor(), "player stands at %s" % str(h.player.global_position))
 	var car: Car = Game.entity("car_player")
