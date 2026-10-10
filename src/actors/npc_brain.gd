@@ -30,6 +30,9 @@ const DETAIN_TIME := 6.0
 ## Security shoots from this wanted level, or at a suspect it heard fire
 ## within the last SHOT_MEMORY seconds; below it, it arrests.
 const LETHAL_STARS := 3
+## Walking pace, below Humanoid's WALK top speed so the walk clip plays near
+## its authored cadence (backlog 4.2c).
+const WALK_SPEED := 1.9
 const SHOT_MEMORY := 30.0
 ## A blast this close knocks the body about: the brain lets go of it for
 ## KNOCK_TIME. Anyone who heard it runs from the blast, not from whoever set
@@ -421,8 +424,10 @@ var _sched_row := -1
 ## The indoor place this NPC is in while body.inside.
 var _inside_place := ""
 var _strolling_instead := false
-## Set when hunger sends a resident to the shop outside its schedule.
+## The food place hunger sent this resident to outside its schedule.
 var _errand := ""
+## The food place this meal row goes to, picked when the row starts.
+var _meal := ""
 var _bought := false
 var _dwell := 0.0
 var _stroll_target := Vector3.ZERO
@@ -464,21 +469,51 @@ func _get_hungry(delta: float) -> void:
 	body.hunger = minf(body.hunger + HUNGER_PER_HOUR * delta / World.DAY_SECONDS * 24.0, 100.0)
 
 
-## The shopkeeper, if one is at work and willing to serve this body.
-func _open_vendor() -> Humanoid:
+## The vendor of a food place (its faction is named after the place), if at
+## work and willing to serve this body.
+func _open_vendor(place: String) -> Humanoid:
 	for v in get_tree().get_nodes_in_group("vendor"):
-		if not v.dead and v.get_node("Brain").state == State.ROUTINE and not Game.world.factions.is_hostile(v.faction, body.persist_id):
+		if v.faction == place and not v.dead and v.get_node("Brain").state == State.ROUTINE and not Game.world.factions.is_hostile(v.faction, body.persist_id):
 			return v
 	return null
+
+
+## Walking detour over the straight line, for estimating arrival times.
+const DETOUR := 1.4
+## Time spent at a food place: walk in, buy, eat (see the "shop" row).
+const MEAL_TIME := 6.0
+
+
+## The nearest food place this body can walk to and eat at within `seconds`;
+## with `open_only`, only places whose vendor would serve it. "" if none.
+func _meal_place(seconds: float, open_only: bool) -> String:
+	var best := ""
+	var best_d := INF
+	for id in places:
+		if not places[id].get("food", false) or open_only and _open_vendor(id) == null:
+			continue
+		var d: float = body.global_position.distance_to(places[id]["pos"])
+		if d < best_d:
+			best_d = d
+			best = id
+	if best_d * DETOUR / WALK_SPEED + MEAL_TIME > seconds:
+		return ""
+	return best
+
+
+## Seconds left in the schedule row in force.
+func _row_left(row: int) -> float:
+	var next: Dictionary = schedule[(row + 1) % schedule.size()]
+	return fposmod(next["at"] - Game.world.hour(), 24.0) / 24.0 * World.DAY_SECONDS
 
 
 func _food_price() -> int:
 	return FOOD.map(func(id): return Items.def(id)["price"]).min()
 
 
-## Buys and eats the cheapest food the shop sells, if open and affordable.
-func _buy_food() -> bool:
-	var v := _open_vendor()
+## Buys and eats the cheapest food sold at `place`, if open and affordable.
+func _buy_food(place: String) -> bool:
+	var v := _open_vendor(place)
 	var price := _food_price()
 	if v == null or body.money < price:
 		return false
@@ -532,14 +567,22 @@ func _tick_schedule(delta: float) -> void:
 		_stroll_target = Vector3.ZERO
 		_strolling_instead = false
 		_bought = false
+		_meal = ""
 		body.sitting = false
 	var entry: Dictionary = schedule[row]
+	if entry["do"] == "shop" and _meal == "" and not _strolling_instead:
+		_meal = _meal_place(_row_left(row), false)
+		if _meal == "":
+			_go_stroll_instead(entry)
 	var can_eat: bool = body.money >= _food_price() or _cfg.get("shoplifts", false)
-	if _errand == "" and body.hunger > HUNGRY and entry["do"] in ["stroll", "sit"] and can_eat and _open_vendor() != null:
-		_errand = "shop"
-		body.sitting = false
-	if _errand == "shop":
-		entry = {"do": "shop", "place": "shop"}
+	if _errand == "" and body.hunger > HUNGRY and entry["do"] in ["stroll", "sit"] and can_eat:
+		_errand = _meal_place(INF, true)
+		if _errand != "":
+			body.sitting = false
+	if _errand != "":
+		entry = {"do": "shop", "place": _errand}
+	elif entry["do"] == "shop" and _meal != "":
+		entry = {"do": "shop", "place": _meal}
 	if _loot:
 		_tick_shoplift()
 		return
@@ -570,7 +613,7 @@ func _tick_schedule(delta: float) -> void:
 			_dwell += delta
 			if _dwell > 2.0 and not _bought:
 				_bought = true
-				if not _buy_food() and _cfg.get("shoplifts", false) and body.hunger > HUNGRY and body.money < _food_price():
+				if not _buy_food(entry["place"]) and _cfg.get("shoplifts", false) and body.hunger > HUNGRY and body.money < _food_price():
 					_loot = _food_on_shelf()
 			if _dwell > 6.0:
 				_dwell = 0.0
