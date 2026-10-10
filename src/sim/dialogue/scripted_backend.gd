@@ -10,6 +10,12 @@ const INTENTS := [
 	["quiet", ["don't tell", "dont tell", "keep quiet", "keep it quiet", "don't report", "dont report", "don't call", "dont call",
 		"between us", "you didn't see", "you didnt see", "forget what you saw", "keep your mouth shut", "say nothing"]],
 	["police", ["call the police", "call the cops", "call security", "report it"]],
+	["done", ["done", "finished", "it's done", "its done", "got your", "here's your", "heres your", "delivered", "made it", "we're here", "were here"]],
+	["job", ["job", "work", "gig", "anything for me", "need a hand", "need help", "hiring", "earn"]],
+	["yes", ["yes", "yeah", "ok", "okay", "sure", "i'm in", "im in", "i'll do it", "ill do it", "count me in", "deal"]],
+	["debt", ["you owe", "pay up", "debt", "owe money", "pay what you owe", "pay back"]],
+	["fence", ["sell", "fence", "what'll you give", "what will you give", "how much for", "buy this", "take this"]],
+	["rent", ["rent", "room", "apartment", "place to stay"]],
 	["buy", ["buy", "sell me", "how much", "price", "cost", "deal", "discount", "cheaper", "i'll give you", "ill give you", "i'll pay"]],
 	["who", ["who", "what did you see", "what happened", "did you see", "seen anything", "hear anything", "heard anything", "news", "gossip", "rumor", "rumors"]],
 	["stop", ["stop following", "go home", "leave me", "stay here", "wait here"]],
@@ -49,6 +55,8 @@ static func _say(line: String, action := "say_only", args := {}) -> Dictionary:
 
 
 func _threat(c: Dictionary, _said: String) -> Variant:
+	if not c["owes"].is_empty():
+		return _say("Okay, okay! Here, it's all I've got!", "pay_debt", {"threatened": true})
 	if c["player"]["hostile"] and c["npc"]["role"] in Dialogue.FOLLOWERS:
 		return _say("You want trouble? Fine!", "attack")
 	return _say(FLEE_LINES.get(c["npc"]["role"], "Whoa, okay! Somebody help!"), "flee", {"threatened": true})
@@ -60,6 +68,69 @@ func _quiet(c: Dictionary, _said: String) -> Variant:
 	if c["player"]["opinion"] >= Dialogue.QUIET_MIN:
 		return _say("Fine. I didn't see anything.", "stay_quiet")
 	return _say("No chance. I'm calling it in.", "refuse")
+
+
+func _done(c: Dictionary, _said: String) -> Variant:
+	for j in c["my_jobs"]:
+		if j["state"] == "active" and j["ready"]:
+			return _say("Nice work. Here's your $%d." % j["pay"], "turn_in", {"job": j["job"]})
+	for j in c["my_jobs"]:
+		if j["state"] == "active":
+			return _say("Not yet you're not. %s." % j["next"])
+	return null
+
+
+## Offers the job the player named, else the first one going.
+func _job(c: Dictionary, said: String) -> Variant:
+	for j in c["my_jobs"]:
+		if j["state"] == "active":
+			return _say("You're already doing something for me. %s." % j["next"])
+	if c["jobs"].is_empty():
+		return _say("Nothing for you right now.") if c["npc"]["role"] in ["fence", "crew"] or not c["my_jobs"].is_empty() else null
+	var j: Dictionary = c["jobs"][0]
+	for row in c["jobs"]:
+		if said.contains(" %s " % row["job"]):
+			j = row
+	return _say("%s Pays $%d. You in?" % [j["pitch"], j["pay"]], "offer_job", {"job": j["job"]})
+
+
+func _yes(c: Dictionary, _said: String) -> Variant:
+	for j in c["my_jobs"]:
+		if j["state"] == "offered":
+			return _say("Good. Don't let me down.", "hire", {"job": j["job"]})
+	return null
+
+
+func _debt(c: Dictionary, _said: String) -> Variant:
+	if c["owes"].is_empty():
+		return null
+	if c["player"]["opinion"] >= Dialogue.FRIENDLY:
+		return _say("Fine, tell %s we're square." % c["owes"]["to"], "pay_debt", {"threatened": false})
+	return _say("I'll pay %s when I've got it." % c["owes"]["to"], "refuse")
+
+
+func _fence(c: Dictionary, said: String) -> Variant:
+	var rows: Array = c["buys_stolen"]
+	if rows.is_empty():
+		return null
+	var row: Dictionary = rows[0]
+	for r in rows:
+		if said.contains(" %s " % r["item"]) or said.contains(" %s " % r["name"].to_lower()):
+			row = r
+	var ask := _number(said)
+	if ask > row["price"]:
+		return _say("$%d for that? $%d, take it or leave it." % [ask, row["price"]], "refuse")
+	var price: int = ask if ask > 0 else row["price"]
+	return _say("$%d for the %s. Pleasure." % [price, row["name"]], "buy_stolen", {"item": row["item"], "price": price})
+
+
+func _rent(c: Dictionary, _said: String) -> Variant:
+	if c["rent"].is_empty():
+		return null
+	var price: int = c["rent"]["price"]
+	if c["player"]["money"] < price:
+		return _say("It's $%d a week, up front." % price)
+	return _say("$%d for the week. The bed's made and the shelf is yours." % price, "rent")
 
 
 func _police(c: Dictionary, _said: String) -> Variant:
@@ -150,4 +221,11 @@ func _default(c: Dictionary) -> Dictionary:
 			return _say("Get lost.")
 		"scared", "alarmed":
 			return _say("Not now!")
+	var rep: Dictionary = c["player"]["reputation"]
+	if c["npc"]["role"] in ["fence", "crew"]:
+		return _say("Word gets around. Looking for work?" if rep["street"] >= 20 else "You lost? Ask if you want work.")
+	if rep["civic"] >= 15:
+		return _say("Good to see you. Folks say you've been helping out.")
+	if rep["street"] >= 20:
+		return _say("I know who you run with. Make it quick.")
 	return _say(GREETINGS.get(c["npc"]["role"], "Hey. Nice %s." % ("night" if c["time"] < "06" or c["time"] > "19" else "day")))

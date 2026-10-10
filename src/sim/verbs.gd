@@ -33,6 +33,10 @@ const ROWS := [
 	{"id": "eat", "key": "", "label": "Eat {held}", "target": {"self": true}, "held": {"edible": true}, "effect": "_consume"},
 	{"id": "drink", "key": "", "label": "Drink {held}", "target": {"self": true}, "held": {"drinkable": true}, "effect": "_consume"},
 	{"id": "treat", "key": "", "label": "Use {held}", "target": {"self": true}, "held": {"medical": true}, "effect": "_consume"},
+	{"id": "pick_lock", "key": "interact_alt", "label": "Pick the lock on {name}", "target": {"locked": true, "key_side": false}, "held": {"picks_locks": true},
+		"crime": "trespass", "duration": 2.5, "noise": 3.0, "effect": "_unlock"},
+	{"id": "wear", "key": "", "label": "Wear {held}", "target": {"self": true}, "held": {"wear": true}, "duration": 1.0, "effect": "_wear"},
+	{"id": "sleep", "key": "interact", "label": "Sleep until morning", "target": {"sleepable": true}, "require": {"rented": "not your bed"}, "effect": "_sleep"},
 ]
 const CONSUME := ["eat", "drink", "treat"]
 ## A hungrier receiver eats a gift at once; giving raises their regard.
@@ -314,6 +318,15 @@ static func _break(actor: Humanoid, prop: Destructible, _held: Variant) -> void:
 
 static func _ignite(_actor: Humanoid, prop: Destructible, _held: Variant) -> void:
 	prop.ignite()
+
+
+static func _wear(actor: Humanoid, _self: Node, id: String) -> void:
+	Game.world.economy.career.wear(actor, id)
+	Sfx.play("pickup", actor.global_position, -6.0, 0.7)
+
+
+static func _sleep(actor: Humanoid, _bed: Destructible, _held: Variant) -> void:
+	Game.world.economy.career.sleep(actor)
 
 
 static func _pour(actor: Humanoid, prop: Destructible, id: String) -> void:

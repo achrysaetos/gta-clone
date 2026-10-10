@@ -26,6 +26,12 @@ call_police {} - report everything you witnessed. report {crime} - report one wi
 stay_quiet {} - agree not to report what you witnessed. Only if you like the player.
 attack {} - hit the player. Only if you are hostile.
 flee {threatened} - run away. When the player threatens to hurt you, always flee with threatened true.
+offer_job {job} - when the player asks for work, propose one job from CONTEXT.jobs, using its pitch.
+hire {job} - the player says yes to a job you offered (CONTEXT.my_jobs, state offered).
+turn_in {job} - the player is back from a job of yours marked ready: pay them.
+buy_stolen {item, price} - a fence buying an item in CONTEXT.buys_stolen, price at most what is listed.
+pay_debt {threatened} - hand over what CONTEXT.owes says you owe. threatened true if the player threatened you.
+rent {} - a landlord renting the player the apartment for a week (CONTEXT.rent).
 The action must match the line: if you agree to sell, keep quiet, follow or flee, use that action.
 The game checks every action against the world and ignores impossible ones."""
 
@@ -52,6 +58,7 @@ static func reply_schema() -> Dictionary:
 			var t: int = Dialogue.ACTIONS[a]["args"][k]
 			arg_props[k] = {"type": {TYPE_INT: "integer", TYPE_BOOL: "boolean"}.get(t, "string")}
 	arg_props["item"]["enum"] = Items.DEFS.keys()
+	arg_props["job"]["enum"] = Jobs.ROWS.keys()
 	return {
 		"type": "object",
 		"properties": {

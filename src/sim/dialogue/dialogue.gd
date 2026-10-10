@@ -33,6 +33,12 @@ const ACTIONS := {
 	"stay_quiet": {"args": {}, "check": "_can_stay_quiet", "run": "_stay_quiet"},
 	"attack": {"args": {}, "check": "_can_attack", "run": "_attack"},
 	"flee": {"args": {"threatened": TYPE_BOOL}, "check": "", "run": "_flee"},
+	"offer_job": {"args": {"job": TYPE_STRING}, "check": "_can_offer_job", "run": "_offer_job"},
+	"hire": {"args": {"job": TYPE_STRING}, "check": "_can_hire", "run": "_hire"},
+	"turn_in": {"args": {"job": TYPE_STRING}, "check": "_can_turn_in", "run": "_turn_in"},
+	"buy_stolen": {"args": {"item": TYPE_STRING, "price": TYPE_INT}, "check": "_can_buy_stolen", "run": "_buy_stolen"},
+	"pay_debt": {"args": {"threatened": TYPE_BOOL}, "check": "_can_pay_debt", "run": "_pay_debt"},
+	"rent": {"args": {}, "check": "_can_rent", "run": "_rent"},
 }
 const FOLLOWERS := ["resident", "pedestrian"]
 const CRIME_WORDS := {
@@ -44,22 +50,33 @@ const CRIME_WORDS := {
 
 ## Regard the NPC holds for the actor: its own opinion when it judges people
 ## personally, its faction's standing otherwise (what hostile_to reads).
+## The player's reputation colors it (Career.regard_bonus).
 static func opinion(brain: NpcBrain, actor_id: String) -> float:
+	var bonus: float = Game.world.economy.career.regard_bonus(brain.role) if Game.player and actor_id == Game.player.persist_id else 0.0
 	if brain.body.faction in Factions.INDIVIDUAL:
-		return brain.opinions.get(actor_id, 0.0)
-	return Game.world.factions.get_standing(brain.body.faction, actor_id)
+		return brain.opinions.get(actor_id, 0.0) + bonus
+	return Game.world.factions.get_standing(brain.body.faction, actor_id) + bonus
 
 
 func context(brain: NpcBrain, player: Humanoid) -> Dictionary:
 	var body := brain.body
 	var regard := opinion(brain, player.persist_id)
 	var h: float = Game.world.hour()
+	var career: Career = Game.world.economy.career
+	var outfit := career.outfit_of(player)
 	return {
 		"npc": {"id": body.persist_id, "name": body.display_name, "role": brain.role, "faction": body.faction,
 			"mood": _mood(brain, regard), "doing": _doing(brain), "hunger": roundi(body.hunger), "money": body.money,
 			"inventory": Array(body.inventory)},
 		"player": {"id": player.persist_id, "name": player.display_name, "opinion": regard, "hostile": brain.hostile_to(player.persist_id),
-			"wanted": Game.world.law.wanted, "money": player.money, "armed": player.armed, "weapon": player.weapon},
+			"wanted": Game.world.law.wanted, "money": player.money, "armed": player.armed, "weapon": player.weapon,
+			"reputation": {"street": roundi(career.rep["street"]), "civic": roundi(career.rep["civic"])},
+			"wearing": Items.display_name(outfit) if outfit != "" else "own clothes"},
+		"jobs": career.offers(brain, player).map(func(id): return _job_row(id)),
+		"my_jobs": _my_jobs(brain, player),
+		"owes": _owes(brain),
+		"buys_stolen": _fence_offers(brain, player),
+		"rent": {"price": Goods.APARTMENT["rent"], "days": Goods.APARTMENT["days"], "paid_days_left": snappedf(career.days_left(), 0.1)} if brain.role == "landlord" else {},
 		"time": "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0)],
 		"place": _place(brain),
 		"sells": stock(brain, regard),
@@ -104,18 +121,73 @@ func _place(brain: NpcBrain) -> String:
 
 
 ## What a vendor has on its shelves: [{item, name, price, lowest, stock}].
+## Dealers (Goods.DEALERS) sell from their pockets, which never run dry.
 func stock(brain: NpcBrain, regard: float) -> Array:
 	var body := brain.body
+	var floor_ := HAGGLE_FLOOR - (FRIEND_DISCOUNT if regard >= FRIENDLY else 0.0)
+	var row := func(item: String) -> Dictionary:
+		var price: int = Items.def(item)["price"]
+		return {"item": item, "name": Items.display_name(item), "price": price, "lowest": ceili(price * floor_), "stock": 0}
+	if Goods.DEALERS.has(brain.role):
+		var out := []
+		for item in Goods.DEALERS[brain.role]:
+			var r: Dictionary = row.call(item)
+			r["stock"] = 1
+			out.append(r)
+		return out
 	if not body.is_in_group("vendor"):
 		return []
 	var rows := {}
 	for p in _shelf(body, ""):
 		if not rows.has(p.item_id):
-			var price: int = Items.def(p.item_id)["price"]
-			var floor_ := HAGGLE_FLOOR - (FRIEND_DISCOUNT if regard >= FRIENDLY else 0.0)
-			rows[p.item_id] = {"item": p.item_id, "name": Items.display_name(p.item_id), "price": price, "lowest": ceili(price * floor_), "stock": 0}
+			rows[p.item_id] = row.call(p.item_id)
 		rows[p.item_id]["stock"] += 1
 	return rows.values()
+
+
+func _job_row(id: String) -> Dictionary:
+	var r := Jobs.row(id)
+	var cut := floori(r.get("debt", 0) * r["turn_in"].get("cut", 0.0))
+	return {"job": id, "title": r["title"], "pitch": r["pitch"], "pay": r["reward"].get("money", 0) + cut}
+
+
+## This NPC's jobs with the player: offered, active (with the step reached and
+## whether it is ready to turn in), done or failed.
+func _my_jobs(brain: NpcBrain, player: Humanoid) -> Array:
+	var career: Career = Game.world.economy.career
+	var out := []
+	for id in Jobs.offered_by(brain.body.persist_id):
+		var s := career.state(id)
+		if s == "":
+			continue
+		var r := _job_row(id)
+		r["state"] = s
+		if s == "active":
+			var steps: Array = Jobs.row(id)["steps"]
+			var at: int = career.jobs[id]["step"]
+			r["ready"] = career.can_turn_in(id, brain.body.persist_id, player)
+			r["next"] = steps[at]["text"] if at < steps.size() else "come back to me"
+		out.append(r)
+	return out
+
+
+func _owes(brain: NpcBrain) -> Dictionary:
+	var job: String = Game.world.economy.career.debt_owed_by(brain.body.persist_id)
+	if job == "":
+		return {}
+	return {"job": job, "to": Game.entity(Jobs.row(job)["giver"]).display_name, "amount": Jobs.row(job)["debt"]}
+
+
+## What a fence would pay for the player's stolen goods: [{item, name, price}].
+func _fence_offers(brain: NpcBrain, player: Humanoid) -> Array:
+	if brain.role != "fence":
+		return []
+	var street: float = Game.world.economy.career.rep["street"]
+	var out := []
+	for item in player.stolen:
+		if item in player.inventory and not out.any(func(r): return r["item"] == item):
+			out.append({"item": item, "name": Items.display_name(item), "price": Goods.fence_price(item, street)})
+	return out
 
 
 ## Untaken shelf pickups the vendor's faction owns, nearest first.
@@ -227,9 +299,13 @@ static func _asked_for(item: String, line: String) -> bool:
 func _sell(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
 	var price: int = args["price"]
 	player.money -= price
-	Game.world.economy.deposit(brain.body.faction, price)
 	Sfx.play("cash", brain.body.global_position)
-	(_shelf(brain.body, args["item"])[0] as Pickup).take(player)
+	if Goods.DEALERS.has(brain.role):
+		Game.world.economy.deposit(Goods.FENCE_ACCOUNT, price)
+		player.add_item(args["item"])
+	else:
+		Game.world.economy.deposit(brain.body.faction, price)
+		(_shelf(brain.body, args["item"])[0] as Pickup).take(player)
 	return "bought %s for $%d" % [Items.display_name(args["item"]), price]
 
 
@@ -316,3 +392,81 @@ func _flee(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
 		return "threatened me"
 	brain.flee_from(player.global_position)
 	return "scared me off"
+
+
+# --- Jobs, the fence, debts and rent (docs/tracks/goals.md) -----------------------
+
+func _can_offer_job(args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
+	return args["job"] in Game.world.economy.career.offers(brain, player)
+
+
+func _offer_job(args: Dictionary, brain: NpcBrain, _player: Humanoid) -> String:
+	Game.world.economy.career.offer(args["job"], brain.body.persist_id)
+	return "offered the job \"%s\"" % Jobs.row(args["job"])["title"]
+
+
+func _can_hire(args: Dictionary, brain: NpcBrain, player: Humanoid, line: String) -> bool:
+	var career: Career = Game.world.economy.career
+	return career.offered_by(args["job"], brain.body.persist_id) and _can_offer_job(args, brain, player, line)
+
+
+func _hire(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
+	Game.world.economy.career.hire(args["job"], brain, player)
+	return "took the job \"%s\"" % Jobs.row(args["job"])["title"]
+
+
+func _can_turn_in(args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
+	return Jobs.ROWS.has(args["job"]) and Game.world.economy.career.can_turn_in(args["job"], brain.body.persist_id, player)
+
+
+func _turn_in(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
+	return Game.world.economy.career.turn_in(args["job"], brain, player)
+
+
+func _can_buy_stolen(args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
+	for row in _fence_offers(brain, player):
+		if row["item"] == args["item"]:
+			return args["price"] > 0 and args["price"] <= row["price"] and Game.world.economy.balance(Goods.FENCE_ACCOUNT) >= args["price"]
+	return false
+
+
+func _buy_stolen(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
+	var price: int = args["price"]
+	player.inventory.erase(args["item"])
+	player.stolen.erase(args["item"])
+	brain.body.inventory.append(args["item"])
+	player.money += price
+	Game.world.economy.deposit(Goods.FENCE_ACCOUNT, -price)
+	Sfx.play("cash", brain.body.global_position)
+	return "sold me a hot %s for $%d" % [Items.display_name(args["item"]), price]
+
+
+## A debtor pays a friend who asks, or anyone who threatens them; the threat
+## is the player's assault, as with flee.
+func _can_pay_debt(args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
+	return Game.world.economy.career.debt_owed_by(brain.body.persist_id) != "" \
+		and (args["threatened"] or opinion(brain, player.persist_id) >= FRIENDLY)
+
+
+func _pay_debt(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
+	var career: Career = Game.world.economy.career
+	var job := career.debt_owed_by(brain.body.persist_id)
+	var paid := career.collect(job, brain.body, player, args["threatened"])
+	Sfx.play("cash", brain.body.global_position)
+	if args["threatened"]:
+		_flee({"threatened": true}, brain, player)
+		return "shook me down for $%d" % paid
+	return "collected the $%d I owed" % paid
+
+
+func _can_rent(_args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
+	return brain.role == "landlord" and player.money >= Goods.APARTMENT["rent"] and opinion(brain, player.persist_id) > Factions.HOSTILE
+
+
+func _rent(_args: Dictionary, _brain: NpcBrain, player: Humanoid) -> String:
+	var rent: int = Goods.APARTMENT["rent"]
+	player.money -= rent
+	Game.world.economy.deposit(Goods.APARTMENT["account"], rent)
+	Game.world.economy.career.rent()
+	Sfx.play("cash", player.global_position)
+	return "paid $%d for a week in the apartment" % rent

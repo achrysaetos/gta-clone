@@ -3,7 +3,8 @@ extends Node
 ## Autonomous NPC mind: a state machine fed by perception. Roles differ only by
 ## data (ROLES), so new NPC kinds are new rows, not new branches.
 
-enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURRENDER, DETAINED, TALK, FOLLOW }
+## AWAY: a vendor whose business has closed for the night (Economy.HOURS).
+enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURRENDER, DETAINED, TALK, FOLLOW, AWAY }
 
 const SIGHT_RANGE := 24.0
 const FOV_DOT := -0.2
@@ -55,6 +56,10 @@ const ROLES := {
 	"guard": {"reports": ["theft", "car_theft", "vandalism", "trespass"] + VIOLENT, "flees": [], "cower": false, "report_time": 0.0, "standing_hit": 20.0,
 		"reaction": 0.9, "burst": 2, "burst_rest": 1.0},
 	"driver": {"reports": ["car_theft"] + VIOLENT, "flees": ["car_theft"] + VIOLENT, "cower": false, "report_time": 2.0, "standing_hit": 40.0, "wanders": true},
+	## Job givers (Jobs.ROWS). The fence and his crew call nobody short of murder.
+	"fence": {"reports": ["murder"], "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 20.0},
+	"crew": {"reports": ["murder"], "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 20.0},
+	"landlord": {"reports": VIOLENT, "flees": VIOLENT, "cower": false, "report_time": 3.0, "standing_hit": 30.0},
 }
 
 const LINES := {
@@ -166,6 +171,9 @@ func _enter(s: State) -> void:
 func _physics_process(delta: float) -> void:
 	_state_time += delta
 	if state == State.DEAD:
+		return
+	if _riding:
+		_tick_ride()
 		return
 	if body.inside:
 		_tick_inside()
@@ -326,8 +334,10 @@ func _look_for_suspects() -> void:
 	var seen := ""
 	for id in law.suspects():
 		var s := Game.entity(id) as Humanoid
-		if s and not s.dead and not s.inside and can_see_actor(s):
-			law.suspect_seen(id, s.global_position)
+		# A suspect in other clothes than the report described passes, unless
+		# this officer has kept them in sight.
+		if s and not s.dead and not s.inside and can_see_actor(s) and (law.recognizes(id, s) or state == State.PURSUE and id == _case):
+			law.suspect_seen(id, s.global_position, s)
 			if seen == "" or id == _case:
 				seen = id
 	if seen == "" or state == State.PURSUE and law.has_case(_case) and seen != _case:
@@ -459,6 +469,9 @@ func settle_into_schedule() -> void:
 
 ## Leaves the building once the schedule wants the NPC anywhere else.
 func _tick_inside() -> void:
+	if body.is_in_group("vendor") and Economy.HOURS.has(body.faction):
+		_tick_away()
+		return
 	if schedule.is_empty():
 		return
 	_get_hungry(get_physics_process_delta_time())
@@ -469,6 +482,32 @@ func _tick_inside() -> void:
 		body.set_inside(false)
 		_inside_place = ""
 		_enter(State.ROUTINE)
+
+
+## Closing time: shut and lock the business's door and go home.
+func _close_up() -> void:
+	var door := Game.entity(Economy.HOURS[body.faction]["door"]) as Door
+	if door:
+		door.set_open(false)
+		door.locked = true
+	body.set_inside(true)
+	_enter(State.AWAY)
+
+
+## Home for the night; back behind the counter, door unlocked, at opening.
+func _tick_away() -> void:
+	if not Game.world.economy.is_open(body.faction):
+		if state != State.AWAY:
+			_enter(State.AWAY)
+		return
+	var door := Game.entity(Economy.HOURS[body.faction]["door"]) as Door
+	if door:
+		door.locked = false
+	body.set_inside(false)
+	if not routine.is_empty():
+		body.global_position = routine[0]["pos"]
+	_routine_i = 0
+	_enter(State.ROUTINE)
 
 
 func _get_hungry(delta: float) -> void:
@@ -655,6 +694,9 @@ func _go_stroll_instead(_entry: Dictionary) -> void:
 
 
 func _tick_routine(delta: float) -> void:
+	if body.is_in_group("vendor") and not Game.world.economy.is_open(body.faction):
+		_close_up()
+		return
 	if not schedule.is_empty():
 		_tick_schedule(delta)
 		return
@@ -832,6 +874,9 @@ const TALK_RANGE := 3.0
 const TALK_LEAVE := 5.0
 const TALKS_KEPT := 8
 const FOLLOW_GAP := 2.2
+## A follower boards the car of the one it follows from this close.
+const BOARD_RANGE := 4.0
+var _riding: Car = null
 
 ## Gists of past conversations, oldest first: [{gist, time}].
 var talks: Array = []
@@ -918,12 +963,29 @@ func _tick_follow() -> void:
 	if _following == null or not is_instance_valid(_following) or _following.dead or _following.inside:
 		stop_following()
 		return
+	var car: Car = _following.vehicle
+	if car and body.global_position.distance_to(car.global_position) < BOARD_RANGE:
+		_riding = car
+		body.set_inside(true)
+		return
 	var d := body.global_position.distance_to(_following.global_position)
 	if d > FOLLOW_GAP:
 		_go_to(_following.global_position, Humanoid.Gait.RUN if d > 6.0 else Humanoid.Gait.WALK)
 	else:
 		body.move_dir = Vector3.ZERO
 		_face(_following.global_position)
+
+
+## A passenger rides out of sight and gets out on the side opposite the
+## driver's door when the driver it follows does.
+func _tick_ride() -> void:
+	body.global_position = _riding.global_position
+	if _following and is_instance_valid(_following) and _following.vehicle == _riding:
+		return
+	var door: Vector3 = _riding.to_local(_riding.exit_position())
+	body.set_inside(false)
+	body.global_position = _riding.to_global(Vector3(-door.x, door.y, door.z))
+	_riding = null
 
 
 ## Ends the conversation with a punch.
