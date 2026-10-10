@@ -101,10 +101,10 @@ func interact_options(actor: Humanoid) -> Array:
 
 func interact(actor: Humanoid, action: String) -> void:
 	if action != "interact" or locked_for(actor):
-		Sfx.play_at("click", global_position)
+		Sfx.play("click", global_position)
 		return
 	set_open(not is_open)
-	Sfx.play_at("door", global_position)
+	Sfx.play("door", global_position)
 
 
 func set_open(v: bool) -> void:

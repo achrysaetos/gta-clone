@@ -241,3 +241,99 @@ func test_responding_patrol_car_is_a_pursuer_blip(h: GameHarness) -> void:
 	await h.shot("hud_police_pursuit")
 	h.tree.paused = false
 	h.world.camera.target = h.player
+
+
+func test_help_card_lists_every_action(h: GameHarness) -> void:
+	var hud = h.world.hud
+	var rows: Array = hud.help_rows()
+	var covered := {}
+	for r in rows:
+		for a in r["actions"]:
+			covered[a] = true
+	for a in Game.ACTIONS:
+		h.check(covered.has(a), "help card covers %s" % a)
+	var shown := {}
+	for l in hud._help.find_children("*", "Label", true, false):
+		shown[l.text] = true
+	for r in rows:
+		h.check(shown.has(r["keys"]) and shown.has(r["label"]), "card shows %s  %s" % [r["keys"], r["label"]])
+	var by_label := {}
+	for r in rows:
+		by_label[r["label"]] = r["keys"]
+	h.check_eq(by_label.get("Punch / melee"), "F", "melee is listed on F")
+	h.check_eq(by_label.get("Weapon slots"), "1-5", "weapon slots read 1-5")
+	h.check_eq(by_label.get("Next weapon"), "X", "next weapon is listed on X")
+	h.check_eq(by_label.get("Move"), "WASD", "movement reads WASD")
+
+
+func test_help_tip_fades_on_first_input_and_h_toggles_it(h: GameHarness) -> void:
+	var hud = h.world.hud
+	hud.show_tip()
+	await h.step(2)
+	h.check(hud.help_visible(), "the tip shows when play starts")
+	await h.seconds(1.0)
+	h.check(hud.help_visible(), "the tip waits for the player")
+	h.press("move_forward")
+	await h.seconds(1.0)
+	h.release("move_forward")
+	h.check(not hud.help_visible(), "the first move hides the tip")
+	await h.shot("help_hidden")
+	await h.tap("help")
+	await h.step(2)
+	h.check(hud.help_visible(), "H brings the card back")
+	await h.shot("help_card")
+	await h.hold("move_forward", 1.0)
+	h.check(hud.help_visible(), "a card opened with H stays while playing")
+	await h.tap("help")
+	await h.step(2)
+	h.check(not hud.help_visible(), "H hides it again")
+	hud.show_tip()
+	await h.seconds(hud.TIP_SECONDS + 0.5)
+	h.check(not hud.help_visible(), "an ignored tip times out")
+
+
+func test_notification_feed(h: GameHarness) -> void:
+	var hud = h.world.hud
+	await h.step(2)
+	h.make_wanted(1)
+	await h.step(2)
+	h.check(hud.notices().has("Wanted level 1"), "a wanted change posts a notice")
+	SaveSystem.save("test_menus_notice")
+	await h.step(2)
+	h.check(hud.notices().has("Game saved"), "saving posts a notice")
+	DirAccess.remove_absolute(SaveSystem.path_for("test_menus_notice"))
+	var stock: Array = h.tree.get_nodes_in_group("interactable").filter(func(n): return n is Pickup and not n.taken)
+	var npc: Humanoid = Game.entity("npc_guard")
+	h.check(stock.size() >= 2 and npc != null, "staging: two pickups and an NPC")
+	var before: Array = hud.notices()
+	stock[0].take(npc)
+	await h.step(2)
+	var added: Array = hud.notices().filter(func(t): return t not in before)
+	h.check(added.is_empty(), "an NPC taking an item posts nothing for the player (%s)" % str(added))
+	stock[1].take(h.player)
+	await h.step(2)
+	h.check(hud.notices().has("+ " + Items.display_name(stock[1].item_id)), "the player's own pickup posts a notice")
+	h.check(hud.notices().size() <= hud.NOTICE_MAX, "the feed keeps at most %d rows" % hud.NOTICE_MAX)
+	Events.player_busted.emit()
+	await h.step(2)
+	h.check(hud.notices().any(func(t): return t.begins_with("Busted")), "busted posts a notice")
+	await h.seconds(0.3)
+	await h.shot("notices")
+
+
+func test_weapon_slot_names_the_weapon_in_hand(h: GameHarness) -> void:
+	var hud = h.world.hud
+	await h.step(2)
+	h.check_eq(hud._slot_name.text, "PISTOL", "the starting pistol is named")
+	await h.tap("weapon_1")
+	await h.step(2)
+	h.check_eq(hud._ammo.text, "Fists", "bare hands read Fists")
+	h.player.give_weapon("bat")
+	h.player.give_weapon("shotgun")
+	await h.tap("weapon_4")
+	await h.step(2)
+	h.check_eq(hud._slot_name.text, "SHOTGUN", "the slot names the shotgun")
+	await h.tap("weapon_2")
+	await h.step(2)
+	h.check_eq(hud._slot_name.text, "MELEE", "a bat is a melee weapon")
+	h.check_eq(hud._ammo.text, "Bat", "and the slot names it")

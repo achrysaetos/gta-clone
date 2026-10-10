@@ -12,6 +12,7 @@ const DIR := "res://assets/third_party/audio/"
 ##   bus       mixer bus; db base volume; pitch random pitch spread (±)
 ##   loop      the stream loops; range audible distance in meters
 ##   voices    most simultaneous plays of this cue
+##   fade      seconds a bed (see BEDS) takes to fade fully in or out
 const CUES := {
 	"gunshot": {"files": ["pistol_1", "pistol_2", "pistol_3"], "bus": "SFX", "db": 0.0, "pitch": 0.04, "range": 140.0},
 	"impact": {"files": ["impact_1", "impact_2", "impact_3"], "bus": "SFX", "db": -4.0, "pitch": 0.1, "range": 50.0},
@@ -39,7 +40,14 @@ const CUES := {
 	"ui_move": {"files": ["ui_move"], "bus": "UI", "db": -8.0, "voices": 2},
 	"ui_click": {"files": ["ui_click"], "bus": "UI", "db": -4.0},
 	"ui_back": {"files": ["ui_back"], "bus": "UI", "db": -4.0},
+	"music_day": {"files": ["music_day"], "bus": "Music", "db": -6.0, "loop": true, "fade": 3.0},
+	"music_night": {"files": ["music_night"], "bus": "Music", "db": -4.0, "loop": true, "fade": 3.0},
+	"music_chase": {"files": ["music_chase"], "bus": "Music", "db": -6.0, "loop": true, "fade": 3.0},
+	"rain": {"files": ["rain_loop"], "bus": "Ambience", "db": -3.0, "loop": true},
 }
+## Flat loops that run under everything. Each bed's gain follows the world
+## (see bed_targets), reaching it over the row's `fade` seconds or at once.
+const BEDS := ["music_day", "music_night", "music_chase", "rain"]
 ## Buses built at startup: name -> the bus it sends to. Master carries a limiter.
 const BUSES := {"Music": "Master", "SFX": "Master", "UI": "SFX", "Ambience": "SFX"}
 ## World noises the crowd reacts to audibly, and how often at most (seconds).
@@ -51,6 +59,8 @@ var _cue_of_stream := {}
 var _active := {}
 var _interiors: Array[WeakRef] = []
 var _crowd_t := -INF
+var _beds := {}
+var _bed_gain := {}
 
 
 func _ready() -> void:
@@ -62,6 +72,14 @@ func _ready() -> void:
 			_cue_of_stream[s] = name
 	get_tree().node_added.connect(_on_node_added)
 	Events.noise.connect(_on_noise)
+	for name in BEDS:
+		var p := AudioStreamPlayer.new()
+		p.name = "Bed_" + name
+		p.stream = _streams[name][0]
+		p.bus = CUES[name]["bus"]
+		add_child(p)
+		_beds[name] = p
+		_bed_gain[name] = 0.0
 	Settings.load_file()
 
 
@@ -121,14 +139,10 @@ func attach(name: String, node: Node3D, volume_db := 0.0) -> AudioStreamPlayer3D
 	return p
 
 
-## Positional one-shot; kept for callers written before play().
+## Positional one-shot. Its last caller is npc_brain.gd, owned by the ai track;
+## delete this once that line calls play().
 func play_at(name: String, pos: Vector3, volume_db := 0.0, pitch := 1.0) -> void:
 	play(name, pos, volume_db, pitch)
-
-
-## Flat one-shot; kept for callers written before play().
-func play_ui(name: String, volume_db := 0.0) -> void:
-	play(name, null, volume_db)
 
 
 ## Ground material at a point: a collider's "surface" meta wins, then any
@@ -152,13 +166,52 @@ static func ambience_mix(hour: float) -> PackedFloat32Array:
 	return PackedFloat32Array([day, 1.0 - day, 0.15 + 0.6 * day])
 
 
-func _process(_delta: float) -> void:
+## Target gain per bed: one music bed by mood (chase while wanted, else day
+## or night by the hour) and rain by how wet the streets are.
+static func bed_targets(hour: float, wanted: int, wet: float) -> Dictionary:
+	var mood := "music_chase" if wanted > 0 else ("music_day" if ambience_mix(hour)[0] >= 0.5 else "music_night")
+	var out := {"rain": wet}
+	for name in ["music_day", "music_night", "music_chase"]:
+		out[name] = 1.0 if name == mood else 0.0
+	return out
+
+
+## Current linear gain of a bed.
+func bed_gain(name: String) -> float:
+	return _bed_gain[name]
+
+
+func bed(name: String) -> AudioStreamPlayer:
+	return _beds[name]
+
+
+func _process(delta: float) -> void:
+	_mix_beds(delta)
 	if Game.world == null:
 		return
 	var city: AudioStreamSynchronized = _streams["city"]
 	var mix := ambience_mix(Game.world.hour())
 	for i in mix.size():
 		city.set_sync_stream_volume(i, linear_to_db(maxf(mix[i], 0.0001)))
+
+
+func _mix_beds(delta: float) -> void:
+	var targets := {}
+	if Game.world:
+		var weather := Game.entity("weather") as Weather
+		targets = bed_targets(Game.world.hour(), Game.world.law.wanted, weather.wet if weather else 0.0)
+	for name in BEDS:
+		var target: float = targets.get(name, 0.0)
+		var g: float = _bed_gain[name]
+		var fade: float = CUES[name].get("fade", 0.0)
+		g = move_toward(g, target, delta / fade) if fade > 0.0 else target
+		_bed_gain[name] = g
+		var p: AudioStreamPlayer = _beds[name]
+		p.volume_db = CUES[name].get("db", 0.0) + linear_to_db(maxf(g, 0.0001))
+		if g > 0.001 and not p.playing:
+			p.play()
+		elif g <= 0.001 and p.playing:
+			p.stop()
 
 
 func _pick(name: String, pos: Vector3) -> AudioStream:

@@ -101,7 +101,7 @@ func ignite() -> void:
 	burning = true
 	_fire_fx = _make_fire()
 	add_child(_fire_fx)
-	Sfx.play_at("crash", global_position, -6.0, 0.6)
+	Sfx.play("crash", global_position, -6.0, 0.6)
 
 
 func _physics_process(delta: float) -> void:
@@ -189,10 +189,10 @@ func smash(cause: Node, impulse: Vector3) -> void:
 	var dir := impulse.normalized() if impulse.length() > 0.1 else Vector3.UP
 	Fx.burst(at, dir + Vector3.UP * 0.5, k["debris"], 18, 3.0 + impulse.length() * 0.3, 0.12, 1.2)
 	if "glass" in k["effects"]:
-		Sfx.play_at("glass", at, 4.0)
+		Sfx.play("glass", at, 4.0)
 		Fx.burst(at, dir, Color(0.85, 0.95, 1.0), 30, 4.0, 0.06, 0.9)
 	else:
-		Sfx.play_at("crash", at, -2.0)
+		Sfx.play("crash", at, -2.0)
 	Events.noise.emit(at, 18.0, "glass" if "glass" in k["effects"] else "crash", cause)
 	Events.prop_broken.emit(self, cause)
 
