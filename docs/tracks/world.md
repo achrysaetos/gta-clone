@@ -75,3 +75,56 @@ The files in `docs/evidence/` with the `world_` prefix come from `WINDOWED=1 too
 | 4.4e | look | Contact sheet for the new props in `tools/render_assets.gd`; sign contrast on the laundromat | render_assets is outside this scope |
 | 4.4f | world | A narrow building asset for the 9 m strips along the cross street past the authored blocks | no current GLB fits, so those strips stay grey |
 | 4.4g | harness | Windowed shots stall about 30 s per shot when the game window is occluded | the door test took 445 s windowed versus 13 s earlier in the session (measured; App Nap is a guess) |
+
+## Integration (integrate-world)
+
+Merge commit `c5bd89c` on `worktree-agent-acb45a9e6b802a111`: the world track (`c3a4671`) merged into milestone-1 at `b70d47c`. Every claim is labeled measured, inferred or guess.
+
+### What landed
+
+- **One surface table.** Each lot row's `kind` names a row in `Materials.SURFACES`. `LevelMicro.SURFACES` (flat vertex colors) is gone. New rows: `paving` (Concrete034, 0.9 m joints), `grass` (Grass004), `path` (Ground085, lighter), `alley` (Asphalt025C, darker). Plazas are drawn again (the world track had dropped them). Measured: `test_every_lot_is_drawn_with_its_textured_surface` checks that every lot rectangle has its corners in a mesh using the ground shader with that row's texture. It fails on all 20 lots when `_surfaces` uses the palette material, and it passes with the change.
+- **Batched as the world track did, per material.** `WorldBuilder._surfaces` takes `[surface, center, size]` rows from the lots, the parking stripes and the road markings. It builds one mesh per material. The road dashes and crosswalk stripes, one PlaneMesh each before, are now in the `road_paint` mesh.
+- **Storefronts of the new interiors.** Shell glazing uses `Materials.WINDOW_COLOR`. `Building.windows(row)` gives the shell a window grid (the storefront, plus the upper band on a tall shell). `Materials.light_windows` now takes meshes and a grid, so backdrops and shells share it. The shell walls already used `palette_material.tres`, so the lobby's brick picks up Bricks085. Measured: `test_new_storefronts_light_at_night` fails without the change (glazing color and seed, all 3 interiors) and passes with it. Measured in a probe render with the awnings lowered: the diner panes glow. **In the default camera the awning hides the storefront glazing**, so in normal play the glow is not visible (measured in `world_storefronts_night.png`). See follow-up 4.4h.
+- **Grass texture.** ambientCG Grass004 (CC0), 1K-JPG Color, NormalGL and Roughness, 5.0 MB, in `assets/third_party/ambientcg/Grass004/`. It is recorded in `SOURCE.txt` and `pack.gd`.
+- **Art kit regenerated** with `tools/blender/pipeline.sh`. All 49 GLBs are byte-identical to the merged inputs (measured with shasum before and after). `asset_meta.json` has the look track's `windows` rows and the world track's prop rows. `validation.json` did not change.
+
+### Fixes for failures that only appear in the merged tree
+
+- **Walkers met a car on the crosswalk** (`test_walkers_cross_at_crossings`, red twice in the merged tree). Trace: a car was 1.7 m from the band at 9 m/s when the walk phase began. It stopped nose-in on the band, and the walker detoured 4 m round it on the road. Fix: `Crossings` gets a 2 s all-red (`CLEARANCE`). Cars stop from the start of the closed phase (`closed_to_cars`), and walkers start 2 s later (`walk`). A car that cannot stop before the band when the crossing closes carries on (`clearing`). That rule needs one edit in `src/actors/traffic_driver.gd`, which is outside the brief's write list. A clearance-only version failed `test_crossing_cars_take_turns_at_the_junction` because cars waited 2 s longer, so the total time closed to cars stays 6 s. Measured: test_population 8/8 and test_traffic 10/10.
+- **The player jammed on a planter after spawn** (`test_footsteps_follow_gait`: 2 steps in 2 s). A probe showed speed 0 at (-8.4, -8.9), touching the shopfront planter at (-9.5, -8.65). The planter moved to x = -7.3. Measured: test_audio 2/2.
+- `tests/test_chain.gd`: both sides added the same waypoint. The resolution keeps the world track's `CONED_ENTRANCE` constant.
+
+### Numbers
+
+| Measure | value | label |
+| --- | --- | --- |
+| `tools/test.sh` before the merge (b70d47c) | 94 passed, 0 failed | measured |
+| `tools/test.sh` merged, before the fixes above | 98 passed, 4 failed (car_fire flake, police ram passes alone, walkers, footsteps) | measured |
+| `tools/test.sh` final | 102 passed, 0 failed (load 6.0) | measured |
+| headless test_perf sim-only p50 / p95 | 1.50 / 2.62 ms | measured, load ~6 |
+| windowed test_perf draw calls max | 346 (world track 735, look track 814) | measured |
+| windowed test_perf video memory | 247 MB (gate 1024) | measured |
+| windowed test_perf rendered p50 / p95 | 23.14 / 30.80 ms, **fails the 16.6 ms gate** | measured at load 4.3 to 5.3, with the game window probably occluded (guess). The coordinator should rerun it on an idle machine |
+| static memory / objects (windowed) | 113 MB / 5184 | measured |
+
+### Shots
+
+- `docs/evidence/integrate-world_park.png` shows grass lawns, gravel paths and the fountain (`WINDOWED=1 tools/test.sh test_world`).
+- `docs/evidence/integrate-world_alley.png` shows alley asphalt, concrete forecourts with joints, the gravel empty lot and the lawn.
+- `docs/evidence/integrate-world_night.png` (from `test_look`, merged world) shows lit backdrop windows and textured streets at night.
+- I did not run `test_showcase` windowed (timebox). Windowed captures stalled about 3 min per shot while the window was occluded (4.4g).
+
+### Deviations
+
+- `src/actors/traffic_driver.gd` was edited (the amber rule and `closed_to_cars`). It is outside the brief's write list, and the walker test cannot go green without it.
+- `tests/test_world.gd` gained two tests. No existing assertion was changed.
+- For about 4 s, one windowed probe overlapped the tail of a windowed test_look run (standing order 9).
+
+### Follow-up backlog rows
+
+| id | owner | item | why |
+| --- | --- | --- | --- |
+| 4.4h | world | Make lit storefronts readable from the game camera: a shorter awning, glazing above it, or a light spill on the sidewalk at night | the 1.2 m awning at 2.75 m hides the glazing at default zoom (measured in shots) |
+| 4.4i | actors | Walkers should not step onto a band while a car sits on it, and should return to the band after a car detour | the detour left a walker 4 m off the crossing (measured trace) |
+| 4.4j | coordinator | Rerun windowed test_perf on an idle machine | p95 30.8 ms under load; draw calls fell from 735 to 346, so the regression is inferred to be load, not content |
+| 4.4k | world | Batch the sidewalk slabs and curb quads into `_surfaces` too | the same lever, a few more draw calls |

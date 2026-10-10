@@ -149,13 +149,23 @@ func test_new_storefronts_light_at_night(h: GameHarness) -> void:
 		var bays: Vector4 = front.get_instance_shader_parameter("window_bays")
 		var lit := range(int(bays.z)).filter(func(b): return Materials.window_lit(s, 1, b, -1))
 		h.check(not lit.is_empty(), "%s storefront has lit panes (%d of %d)" % [row["id"], lit.size(), int(bays.z)])
-	h.player.global_position = Vector3(-30, 0.15, -6.0)
-	h.world.camera.zoom = 22.0
+	h.player.global_position = Vector3(-20, 0.15, -2.0)
+	h.world.camera.zoom = 13.0
 	h.world.camera.snap()
 	await h.set_hour(21.5)
 	await h.seconds(0.5)
 	h.check(h.world.night_glow > 0.99, "windows glow at night")
+	h.tree.paused = true
 	await h.shot("world_storefronts_night")
+	h.tree.paused = false
+	h.player.global_position = Vector3(-41.9, 0.15, -6.5)
+	h.world.camera.snap()
+	await h.seconds(0.3)
+	h.tree.paused = true
+	await h.shot("world_lobby_night")
+	h.tree.paused = false
 	await h.set_hour(12.5)
 	await h.seconds(0.5)
+	h.tree.paused = true
 	await h.shot("world_storefronts_day")
+	h.tree.paused = false
