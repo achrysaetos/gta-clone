@@ -511,3 +511,79 @@ func test_detained_bodies_walk(h: GameHarness) -> void:
 	h.check(led["swing"] > 0.2, "its legs walk (foot swing %.2f m)" % led["swing"])
 	h.check(_local(suspect, "hand_l").y > head and _local(suspect, "hand_r").y > head, "hands stay raised while walking")
 
+
+
+## Gun hand height over the body as rendered, sampled each tick for `ticks`.
+func _hand_heights(h: GameHarness, ticks: int) -> Array:
+	var rig := h.player.rig
+	var heights := []
+	var read := func(): heights.append(_local(h.player, "hand_r").y)
+	rig.skeleton.skeleton_updated.connect(read)
+	await h.step(ticks)
+	rig.skeleton.skeleton_updated.disconnect(read)
+	return heights
+
+
+func test_shots_kick_and_reload(h: GameHarness) -> void:
+	await _start_on_open_road(h)
+	var rig := h.player.rig
+	h.player.give_weapon("pistol")
+	h.aim_at(h.player.global_position + Vector3(0, 1.4, -8))
+	h.press("aim")
+	await h.seconds(0.5)
+	var rest: float = (await _hand_heights(h, 2)).back()
+	var kicks := []
+	for i in 3:
+		h.tap("fire")
+		var lift: float = (await _hand_heights(h, 12)).max() - rest
+		kicks.append(snappedf(lift, 0.01))
+		await h.seconds(0.3)
+	h.note("gun hand lift after each of 3 shots: %s m" % [kicks])
+	h.check(kicks.all(func(k): return k > 0.03), "every shot kicks the gun hand up (%s m)" % [kicks])
+	h.tap("reload")
+	await h.seconds(0.3)
+	var low: float = (await _hand_heights(h, 2)).back()
+	h.note("gun hand %.2f m high aiming, %.2f m reloading" % [rest, low])
+	h.check_eq(rig.state(), "reload", "the reload pose plays while the body reloads")
+	h.check(low < rest - 0.15, "the gun comes down to reload (%.2f -> %.2f m)" % [rest, low])
+	await h.seconds(Items.weapon("pistol")["reload"] + 0.5)
+	h.check(rig.state() != "reload", "and ends with the reload")
+	h.release_all()
+	h.aim_at(null)
+
+
+## Aims the player `degrees` to the right of its facing and returns the states the rig passed through.
+func _turn_states(h: GameHarness, degrees: float, moving: bool) -> Dictionary:
+	await _start_on_open_road(h)
+	h.player.rotation.y = 0.0
+	h.player.armed = true
+	if moving:
+		h.steer(Vector3.FORWARD)
+	await h.seconds(0.6)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(degrees))
+	h.aim_at(h.player.global_position + ahead * 8.0 + Vector3.UP * 1.4)
+	h.press("aim")
+	var seen := {}
+	var steps := [0]
+	var count := func(_s): steps[0] += 1
+	h.player.rig.footstep.connect(count)
+	for i in 60:
+		await h.step()
+		seen[h.player.rig.state()] = true
+	h.player.rig.footstep.disconnect(count)
+	seen["footsteps"] = steps[0]
+	h.release_all()
+	h.aim_at(null)
+	h.player.armed = false
+	return seen
+
+
+func test_turn_in_place(h: GameHarness) -> void:
+	var wide: Dictionary = await _turn_states(h, 100.0, false)
+	var narrow: Dictionary = await _turn_states(h, 40.0, false)
+	var moving: Dictionary = await _turn_states(h, 100.0, true)
+	h.note("states: 100 deg at rest %s, 40 deg at rest %s, 100 deg moving %s" % [wide, narrow, moving])
+	h.check(wide.has("turn"), "turning 100 degrees at rest steps the feet around")
+	h.check(wide["footsteps"] >= 1, "and the feet sound as they step (%d)" % wide["footsteps"])
+	h.check(not narrow.has("turn"), "turning 40 degrees at rest does not")
+	h.check(not moving.has("turn"), "turning while moving does not")
