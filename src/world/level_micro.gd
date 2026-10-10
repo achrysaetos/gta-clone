@@ -222,6 +222,12 @@ static func data() -> Dictionary:
 			{"id": "pickup_laundry_lighter", "item": "lighter", "pos": Vector3(21.05, 1.12, -14.2), "owner": ""},
 			{"id": "pickup_home_watch", "item": "watch", "pos": Vector3(-41.0, 0.95, -18.4), "owner": "tenants"},
 			{"id": "pickup_home_medkit", "item": "medkit", "pos": Vector3(-39.2, 1.2, -19.6), "owner": ""},
+			{"id": "pickup_bat_1", "item": "bat", "pos": Vector3(-30.0, CURB + 0.05, 7.8), "owner": ""},
+			{"id": "pickup_ammo_pistol_1", "item": "ammo_pistol", "pos": Vector3(-33.0, CURB + 0.05, -8.2), "owner": ""},
+			{"id": "pickup_shotgun_1", "item": "shotgun", "pos": Vector3(22.5, CURB + 0.05, -8.2), "owner": ""},
+			{"id": "pickup_ammo_shotgun_1", "item": "ammo_shotgun", "pos": Vector3(23.7, CURB + 0.05, -8.2), "owner": ""},
+			{"id": "pickup_smg_1", "item": "smg", "pos": Vector3(40.5, CURB + 0.05, -8.2), "owner": ""},
+			{"id": "pickup_ammo_smg_1", "item": "ammo_smg", "pos": Vector3(41.7, CURB + 0.05, -8.2), "owner": ""},
 		],
 		"npcs": [
 			{"id": "npc_shopkeeper", "name": "Marta", "role": "shopkeeper", "faction": "shop", "pos": counter, "armed": false,

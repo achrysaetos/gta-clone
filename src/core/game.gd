@@ -25,6 +25,12 @@ const ACTIONS := {
 	"zoom_out": [MOUSE_BUTTON_WHEEL_DOWN],
 	"melee": [KEY_F],
 	"pause": [KEY_ESCAPE, KEY_P],
+	"weapon_1": [KEY_1],
+	"weapon_2": [KEY_2],
+	"weapon_3": [KEY_3],
+	"weapon_4": [KEY_4],
+	"weapon_5": [KEY_5],
+	"weapon_next": [KEY_X],
 }
 
 var world: Node = null
