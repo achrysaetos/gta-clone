@@ -10,6 +10,7 @@ var notes: Array[String] = []
 var shots_dir := ""
 var _held := {}
 var _trace: Array[String] = []
+var _saves: Array[int] = []
 
 
 func _init(p_tree: SceneTree) -> void:
@@ -25,6 +26,8 @@ func boot(seed_value := 1337) -> void:
 
 func teardown() -> void:
 	release_all()
+	for task in _saves:
+		WorkerThreadPool.wait_for_task_completion(task)
 	# Lambdas tests (and the world) connected to autoload signals outlive the
 	# world they capture; drop them so the next test starts clean.
 	for sig in Events.get_signal_list():
@@ -176,14 +179,19 @@ func note(msg: String) -> void:
 	notes.append(msg)
 
 
+## Renders the current state synchronously and encodes it off the main thread.
+## It never waits for the main loop's own frame: that frame arrives only after
+## the window presents, which macOS throttles while the window is covered, and
+## physics keeps ticking while a test waits for it.
 func shot(name_: String) -> void:
-	if shots_dir == "" or DisplayServer.get_name() == "headless":
+	if shots_dir == "" or not windowed():
 		return
-	await tree.process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false)
 	var img := tree.root.get_texture().get_image()
-	img.save_png("%s/%s.png" % [shots_dir, name_])
-	note("screenshot %s/%s.png" % [shots_dir, name_])
+	var path := "%s/%s.png" % [shots_dir, name_]
+	# A lambda keeps the image alive; a bound method Callable would not.
+	_saves.append(WorkerThreadPool.add_task(func(): img.save_png(path)))
+	note("screenshot " + path)
 
 
 ## Drives the player's vehicle toward a point with a simple steering

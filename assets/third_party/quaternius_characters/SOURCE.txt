@@ -17,6 +17,8 @@ To rebuild: unpack the files listed above into one directory <src> and run
 then `godot --headless --path . --import`.
 
 Files here:
-  character_male.glb, character_female.glb  one skinned mesh, one material, 11 clips each
+  character_male.glb, character_female.glb  one skeleton, three body meshes (regular, heavy, athletic; the
+                                             superhero mesh reshaped by the script), one material, 17 clips
+                                             (15 from UAL, Surrender and Cuffed authored from Idle)
   character_*_detail.png                     grayscale skin/hair detail atlas (extracted by Godot's importer)
-  character_meta.json                        clip lengths, clip ground speeds, region ids, waist/collar heights (read through AssetMeta)
+  character_meta.json                        clip lengths, ground speeds, footfalls, aim arm angles, region ids, waist/collar heights (read through AssetMeta)

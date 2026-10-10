@@ -3,7 +3,7 @@ the validator must prove about the exported GLB."""
 from dataclasses import dataclass, field
 from typing import Callable
 
-from assets import buildings, character, furniture, ground, interior, props, vehicles
+from assets import buildings, character, furniture, ground, interior, props, vehicles, weapons
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,14 @@ SPECS = [
               notes="parts placed at assembled positions; each node origin is its joint pivot"),
     AssetSpec("pistol", character.pistol, tris=400, mats=3, nodes=("Pistol",), colliders=(0, 0),
               min_z=None, center_xy=False, notes="origin at grip"),
+    AssetSpec("shotgun", weapons.shotgun, tris=600, mats=3, nodes=("Shotgun",), colliders=(0, 0),
+              min_z=None, center_xy=False, size=(0.05, 0.93, 0.13), size_tol=0.06, notes="pickup; barrel toward +Y"),
+    AssetSpec("smg", weapons.smg, tris=500, mats=3, nodes=("SMG",), colliders=(0, 0),
+              min_z=None, center_xy=False, size=(0.045, 0.47, 0.19), size_tol=0.06, notes="pickup; barrel toward +Y"),
+    AssetSpec("bat", weapons.bat, tris=400, mats=3, nodes=("Bat",), colliders=(0, 0),
+              min_z=None, center_xy=False, size=(0.07, 0.80, 0.075), size_tol=0.06, notes="pickup; barrel end toward +Y"),
+    AssetSpec("ammo_box", weapons.ammo_box, tris=300, mats=4, nodes=("AmmoBox",), colliders=(0, 0),
+              size=(0.21, 0.14, 0.115), size_tol=0.03, notes="pickup"),
     # architecture
     AssetSpec("corner_shop", buildings.corner_shop, tris=6000, mats=14,
               nodes=("WallFront", "WallBack", "WallLeft", "WallRight", "Floor", "Window", "Sign", "Awning",

@@ -11,13 +11,15 @@ const PALETTE_PATH := "res://assets/generated/palette_material.tres"
 ## tex: ambientCG id. tile: meters per repeat. tint multiplies the photo color.
 ## normal: normal-map strength. paint: marking color drawn over the texture. joints: paving joint spacing.
 ## porosity: how much water darkens it. puddles: share of puddle-prone area.
+## saturation: 1 keeps the photo's colour, 0 greys it.
+## overlay: a second ambientCG set laid in noise patches over overlay_share of the area.
 const SURFACES := {
 	"asphalt": {"tex": "Asphalt025C", "tile": 3.5, "tint": Color(0.95, 0.95, 1.0), "puddles": 1.0},
 	"parking": {"tex": "Asphalt025C", "tile": 3.0, "tint": Color(1.08, 1.05, 1.02), "puddles": 1.0},
 	"road_paint": {"tex": "Asphalt025C", "tile": 3.5, "paint": Color("e4e0d4"), "porosity": 0.5},
 	"sidewalk": {"tex": "Concrete034", "tile": 5.0, "tint": Color(0.86, 0.83, 0.78), "normal": 0.15, "joints": 1.5, "puddles": 0.4},
 	"curb": {"tex": "Concrete034", "tile": 4.0, "tint": Color(0.95, 0.93, 0.88), "normal": 0.3},
-	"lot": {"tex": "Ground085", "tile": 4.0, "tint": Color(0.78, 0.76, 0.74), "puddles": 0.6},
+	"lot": {"tex": "Ground085", "tile": 4.0, "tint": Color(0.9, 0.88, 0.85), "saturation": 0.4, "puddles": 0.6, "overlay": "Grass004", "overlay_share": 0.45, "overlay_tint": Color(0.8, 0.84, 0.66)},
 	"plaza": {"tex": "PavingStones128", "tile": 4.0, "tint": Color(0.9, 0.88, 0.84), "normal": 0.5, "puddles": 0.3},
 	"paving": {"tex": "Concrete034", "tile": 4.0, "tint": Color(0.92, 0.89, 0.84), "normal": 0.2, "joints": 0.9, "puddles": 0.4},
 	"grass": {"tex": "Grass004", "tile": 2.5, "tint": Color(0.92, 0.95, 0.85), "normal": 0.6, "porosity": 0.5, "puddles": 0.15},
@@ -31,6 +33,7 @@ const DETAIL_CLASSES := {
 	"brick": {"colors": ["9a5a46", "7a4638"], "tex": "Bricks085", "tile": 2.4},
 	"plaster": {"colors": ["d6cdbd", "c9b79a"], "tex": "Plaster001", "tile": 3.0},
 	"concrete": {"colors": ["b8b0a2", "8f897e", "9a948a"], "tex": "Concrete034", "tile": 5.0},
+	"foliage": {"colors": ["5f7d45", "4b6638"], "tex": "Grass004", "tile": 1.6},
 }
 const WINDOW_COLOR := "3b4a55"
 const SIGN_COLOR := "e8b83a"
@@ -60,6 +63,11 @@ static func surface(name_: String) -> ShaderMaterial:
 	m.set_shader_parameter("joint_spacing", s.get("joints", 0.0))
 	m.set_shader_parameter("porosity", s.get("porosity", 1.0))
 	m.set_shader_parameter("puddles", s.get("puddles", 0.0))
+	m.set_shader_parameter("saturation", s.get("saturation", 1.0))
+	if s.has("overlay"):
+		m.set_shader_parameter("overlay_tex", load(TEX + s["overlay"] + "/" + s["overlay"] + "_1K-JPG_Color.jpg"))
+		m.set_shader_parameter("overlay_share", s["overlay_share"])
+		m.set_shader_parameter("overlay_tint", s.get("overlay_tint", Color.WHITE))
 	_cache[name_] = m
 	return m
 

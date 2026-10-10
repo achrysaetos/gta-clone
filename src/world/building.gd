@@ -156,6 +156,18 @@ static func shell(row: Dictionary) -> Node3D:
 	var sign_w := minf(w * 0.75, 0.42 * row["sign"].length() + 0.8)
 	var sign_y := (awning_y + 0.2 + h - 0.3) / 2
 	front.append([Vector3(0, sign_y, -d / 2 - 0.06), Vector3(sign_w, minf(0.8, h - 0.5 - awning_y - 0.2), 0.12), _lin(row["sign_bg"])])
+	# The awning hides the lit glazing from the overhead camera, so at night
+	# the shop shows itself by the light it throws on the sidewalk.
+	var spill := OmniLight3D.new()
+	spill.name = "ShopSpill"
+	spill.add_to_group("shop_light")
+	spill.light_color = Color(row.get("light", Color(1.0, 0.9, 0.75)))
+	spill.light_energy = 0.0
+	spill.omni_range = maxf(4.5, w * 0.6)
+	spill.omni_attenuation = 1.4
+	spill.shadow_enabled = false
+	spill.position = Vector3(0, 1.4, -d / 2 - 0.9)
+	root.add_child(spill)
 	var front_mesh := boxes_mesh(root, "WallFront", front)
 	var label := Label3D.new()
 	label.name = "SignText"

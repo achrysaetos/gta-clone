@@ -5,6 +5,8 @@ shader_type spatial;
 // panes light up at night: a pane's grid cell (face, bay, floor) and the
 // building's seed decide whether it is lit, the same way Materials.window_lit does.
 
+#include "res://src/world/shaders/projection.gdshaderinc"
+
 global uniform float wetness;
 global uniform float night_glow;
 
@@ -14,19 +16,26 @@ uniform sampler2D plaster_albedo : source_color, filter_linear_mipmap, repeat_en
 uniform sampler2D plaster_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D concrete_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D concrete_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D foliage_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D foliage_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 // Palette colors (linear) per detail class, up to four each; unused slots are -1.
 uniform vec3 brick_colors[4];
 uniform vec3 plaster_colors[4];
 uniform vec3 concrete_colors[4];
+uniform vec3 foliage_colors[4];
 // Mean color of each detail texture, so the detail keeps the palette hue.
 uniform vec3 brick_avg = vec3(0.5);
 uniform vec3 plaster_avg = vec3(0.5);
 uniform vec3 concrete_avg = vec3(0.5);
+uniform vec3 foliage_avg = vec3(0.5);
 uniform vec3 window_color;
 uniform vec3 sign_color;
 uniform float brick_tile = 2.4;
 uniform float plaster_tile = 3.0;
 uniform float concrete_tile = 3.0;
+uniform float foliage_tile = 1.5;
+// Metres a crown leans at 3 m above its base in calm weather; rain doubles it.
+uniform float wind_sway = 0.03;
 uniform float upper_share = 0.38;
 uniform float storefront_share = 0.8;
 uniform bool sign_emits = false;
@@ -42,13 +51,6 @@ varying vec3 wpos;
 varying vec3 wnrm;
 varying vec3 lpos;
 varying vec3 lnrm;
-
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	lpos = VERTEX;
-	lnrm = NORMAL;
-}
 
 uint pcg(uint v) {
 	uint state = v * 747796405u + 2891336453u;
@@ -68,42 +70,47 @@ bool in_class(vec3 c, vec3 refs[4]) {
 	return false;
 }
 
-// Detail normal in the frame of the axis-aligned world projection, so meshes
-// need no tangents that match it.
-vec3 projected_normal(vec3 nm, vec3 wn, float strength) {
-	vec3 tn = nm * 2.0 - 1.0;
-	tn.xy *= strength;
-	vec3 an = abs(wn);
-	vec3 t = an.y > max(an.x, an.z) ? vec3(1.0, 0.0, 0.0) : (an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
-	vec3 b = an.y > max(an.x, an.z) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-	return normalize(t * tn.x + b * tn.y + wn * max(tn.z, 0.05));
+void vertex() {
+	if (in_class(COLOR.rgb, foliage_colors)) {
+		float lift = clamp(VERTEX.y - 1.2, 0.0, 3.0);
+		vec2 base = MODEL_MATRIX[3].xz;
+		float t = TIME * 1.3 + dot(base, vec2(0.37, 0.21));
+		float flutter = sin(TIME * 4.7 + dot(VERTEX, vec3(3.1, 2.3, 2.7))) * 0.25;
+		vec2 lean = vec2(sin(t) + 0.4 * sin(t * 2.3), cos(t * 0.8)) * (1.0 + flutter);
+		VERTEX.xz += lean * lift * wind_sway * (1.0 + wetness);
+	}
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	lpos = VERTEX;
+	lnrm = NORMAL;
 }
 
 void fragment() {
 	vec3 c = COLOR.rgb;
 	float rough = COLOR.a;
-	vec3 an = abs(wnrm);
-	vec2 p = an.y > max(an.x, an.z) ? wpos.xz : (an.x > an.z ? wpos.zy : wpos.xy);
+	vec2 p = projected_uv(wpos, wnrm);
 	vec3 alb = c;
-	vec3 nm = vec3(0.5, 0.5, 1.0);
+	vec2 slope = vec2(0.0);
 	float tile = 0.0;
 	bool brick = in_class(c, brick_colors);
 	bool plaster = !brick && in_class(c, plaster_colors);
 	bool concrete = !brick && !plaster && in_class(c, concrete_colors);
-	if (brick || plaster || concrete) {
-		vec2 uv = p / (brick ? brick_tile : (plaster ? plaster_tile : concrete_tile));
+	bool foliage = !brick && !plaster && !concrete && in_class(c, foliage_colors);
+	if (brick || plaster || concrete || foliage) {
+		vec2 uv = p / (brick ? brick_tile : (plaster ? plaster_tile : (concrete ? concrete_tile : foliage_tile)));
 		vec3 d;
 		vec3 avg;
 		if (brick) {
-			d = texture(brick_albedo, uv).rgb; avg = brick_avg; nm = texture(brick_normal, uv).rgb;
+			d = texture(brick_albedo, uv).rgb; avg = brick_avg; slope = normal_slope(texture(brick_normal, uv).rgb);
 		} else if (plaster) {
-			d = texture(plaster_albedo, uv).rgb; avg = plaster_avg; nm = texture(plaster_normal, uv).rgb;
+			d = texture(plaster_albedo, uv).rgb; avg = plaster_avg; slope = normal_slope(texture(plaster_normal, uv).rgb) * 0.3;
+		} else if (concrete) {
+			d = texture(concrete_albedo, uv).rgb; avg = concrete_avg; slope = normal_slope(texture(concrete_normal, uv).rgb) * 0.3;
 		} else {
-			d = texture(concrete_albedo, uv).rgb; avg = concrete_avg; nm = texture(concrete_normal, uv).rgb;
+			d = texture(foliage_albedo, uv).rgb; avg = foliage_avg; slope = normal_slope(texture(foliage_normal, uv).rgb) * 0.7;
 		}
 		float lum = dot(d, vec3(0.333)) / max(dot(avg, vec3(0.333)), 0.02);
-		alb = c * clamp(mix(1.0, lum, brick ? 0.9 : 0.4), 0.35, 1.8);
-		nm = mix(vec3(0.5, 0.5, 1.0), nm, brick ? 1.0 : 0.3);
+		alb = c * clamp(mix(1.0, lum, brick ? 0.9 : (foliage ? 0.7 : 0.4)), 0.35, 1.8);
 	}
 	vec3 emit = vec3(0.0);
 	bool window = near(c, window_color);
@@ -135,6 +142,6 @@ void fragment() {
 	rough = mix(rough, 0.15, wetness * (0.3 + 0.7 * up));
 	ALBEDO = alb;
 	ROUGHNESS = rough;
-	NORMAL = normalize((VIEW_MATRIX * vec4(projected_normal(nm, normalize(wnrm), 0.8), 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(projected_normal(slope, normalize(wnrm), 0.8), 0.0)).xyz);
 	EMISSION = emit;
 }

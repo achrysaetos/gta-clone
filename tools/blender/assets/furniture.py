@@ -6,6 +6,7 @@ import math
 from mathutils import Matrix
 
 from lib.mesh import MeshBuilder, collider
+from assets.props import foliage_crown
 
 
 def booth():
@@ -238,11 +239,10 @@ def park_tree():
         a = math.radians(ang)
         tilt = Matrix.Translation((0, 0, 1.9)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(math.radians(40), 4, "X")
         mb.cyl((0, 0, 0), 0.08, length, "Bark", seg=6, r_top=0.04, matrix=tilt)
-    crowns = [((0, 0, 3.6), 2.2, "Foliage", (1, 1, 0.75)), ((1.3, 0.6, 3.1), 1.5, "FoliageDark", (1, 1, 0.75)),
-              ((-1.2, -0.7, 3.2), 1.6, "FoliageDark", (1, 1, 0.75)), ((-0.5, 1.2, 3.9), 1.3, "Foliage", (1, 1, 0.8)),
-              ((0.8, -1.1, 3.8), 1.2, "Foliage", (1, 1, 0.8))]
-    for c, r, m, s in crowns:
-        mb.sphere(c, r, m, subdiv=1, scale=s)
+    foliage_crown(mb, [((0, 0, 3.6), 1.9, "Foliage", (1, 1, 0.75)), ((1.3, 0.6, 3.1), 1.3, "FoliageDark", (1, 1, 0.75)),
+                       ((-1.2, -0.7, 3.2), 1.4, "FoliageDark", (1, 1, 0.75)), ((-0.5, 1.2, 3.9), 1.15, "Foliage", (1, 1, 0.8)),
+                       ((0.8, -1.1, 3.8), 1.05, "Foliage", (1, 1, 0.8)), ((0.2, 0.1, 4.6), 1.1, "Foliage", (1, 1, 0.8)),
+                       ((-1.6, 0.6, 3.0), 0.9, "FoliageDark", (1, 1, 0.75))], seed=2)
     mb.finish("ParkTree")
     collider("Trunk", (-0.2, -0.2, 0), (0.2, 0.2, 2.4))
     return {}

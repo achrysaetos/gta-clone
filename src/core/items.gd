@@ -9,6 +9,40 @@ const DEFS := {
 	"watch": {"name": "Gold Watch", "price": 120, "mesh": "watch_box", "color": Color("3f7f86")},
 	## Owned cash is the owner's till (Economy); unowned cash is a fixed sum.
 	"cash": {"name": "Cash", "price": 0, "mesh": "cash_bundle", "color": Color("6fa85a"), "money": 60, "till": true},
+	## Taking a weapon item arms the taker (Humanoid.give_weapon); taking an
+	## ammo item adds rounds to that weapon's reserve, owned or not.
+	"bat": {"name": "Baseball Bat", "price": 30, "mesh": "bat", "color": Color("b07a45"), "weapon": "bat"},
+	"pistol": {"name": "Pistol", "price": 150, "mesh": "pistol", "color": Color("3a3d42"), "weapon": "pistol"},
+	"shotgun": {"name": "Shotgun", "price": 400, "mesh": "shotgun", "color": Color("5a4636"), "weapon": "shotgun"},
+	"smg": {"name": "SMG", "price": 600, "mesh": "smg", "color": Color("2d3138"), "weapon": "smg"},
+	"ammo_pistol": {"name": "Pistol Ammo", "price": 20, "mesh": "ammo_box", "color": Color("c9a23a"), "ammo": "pistol", "rounds": 24},
+	"ammo_shotgun": {"name": "Shells", "price": 30, "mesh": "ammo_box", "color": Color("b8432f"), "ammo": "shotgun", "rounds": 12},
+	"ammo_smg": {"name": "SMG Ammo", "price": 40, "mesh": "ammo_box", "color": Color("4f7fa8"), "ammo": "smg", "rounds": 60},
+}
+
+## What a body can hold in its hands, by id. Every row has: name, slot (the
+## number key that selects it), kind ("melee" swings at whoever stands within
+## reach and arc; "gun" fires `pellets` hitscan rays), damage (per pellet),
+## interval (seconds between attacks while fire is held), noise (radius NPCs
+## hear it from), knockback (m/s added to a body it hits) and harm (the
+## Law.HARM key a hit counts as).
+## Guns also have: mag, spare (reserve rounds when first given), reload
+## (seconds), range, spread (radians of random error at a standstill) and
+## pitch (of the gunshot sound).
+const WEAPONS := {
+	"fists": {"name": "Fists", "slot": 1, "kind": "melee", "damage": 14.0, "interval": 0.45, "noise": 8.0,
+		"knockback": 3.5, "harm": "melee", "reach": 1.4, "arc": 0.45},
+	"bat": {"name": "Bat", "slot": 2, "kind": "melee", "damage": 34.0, "interval": 0.7, "noise": 10.0,
+		"knockback": 7.0, "harm": "weapon", "reach": 2.1, "arc": 0.3},
+	"pistol": {"name": "Pistol", "slot": 3, "kind": "gun", "damage": 34.0, "interval": 0.17, "noise": 38.0,
+		"knockback": 0.0, "harm": "weapon", "pellets": 1, "mag": 12, "spare": 36, "reload": 1.15, "range": 45.0,
+		"spread": 0.015, "pitch": 1.0},
+	"shotgun": {"name": "Shotgun", "slot": 4, "kind": "gun", "damage": 12.0, "interval": 0.9, "noise": 48.0,
+		"knockback": 5.0, "harm": "weapon", "pellets": 8, "mag": 6, "spare": 18, "reload": 2.2, "range": 22.0,
+		"spread": 0.09, "pitch": 0.7},
+	"smg": {"name": "SMG", "slot": 5, "kind": "gun", "damage": 17.0, "interval": 0.075, "noise": 40.0,
+		"knockback": 0.0, "harm": "weapon", "pellets": 1, "mag": 30, "spare": 60, "reload": 1.6, "range": 38.0,
+		"spread": 0.045, "pitch": 1.25},
 }
 
 
@@ -18,3 +52,7 @@ static func def(id: String) -> Dictionary:
 
 static func display_name(id: String) -> String:
 	return DEFS[id]["name"]
+
+
+static func weapon(id: String) -> Dictionary:
+	return WEAPONS[id]

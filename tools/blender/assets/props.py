@@ -1,7 +1,8 @@
 """Breakable street props and their broken variants."""
 import math
 
-from mathutils import Matrix
+import bmesh
+from mathutils import Matrix, Vector, noise
 
 from lib.mesh import MeshBuilder, collider
 
@@ -145,6 +146,24 @@ def traffic_cone():
     return {}
 
 
+def foliage_crown(mb, clusters, seed):
+    """A soft, lumpy crown: smooth-shaded icospheres pushed in and out by noise,
+    so the silhouette reads as leaf clumps instead of facets. clusters are
+    (center, radius, material, scale)."""
+    for i, (c, r, mat, s) in enumerate(clusters):
+        tmp = bmesh.new()
+        bmesh.ops.create_icosphere(tmp, subdivisions=2, radius=r)
+        off = Vector((seed * 7.13 + i * 3.31, seed * 1.71 + i * 0.57, i * 5.93))
+        for v in tmp.verts:
+            n = v.co.normalized()
+            lump = noise.noise(n * 2.1 + off) * 0.24 + noise.noise(n * 4.7 + off) * 0.08
+            v.co = n * r * (1.0 + lump)
+        bmesh.ops.transform(tmp, matrix=Matrix.Translation(c) @ Matrix.Diagonal((*s, 1)), verts=tmp.verts)
+        for f in tmp.faces:
+            f.smooth = True
+        mb._merge_keep_smooth(tmp, mat, None)
+
+
 def street_tree():
     mb = MeshBuilder()
     g = 0.6
@@ -158,10 +177,9 @@ def street_tree():
     mb.cyl((0, 0, 0.03), 0.13, 2.6, "Bark", seg=7, r_top=0.08)
     mb.cyl((0, 0, 2.2), 0.06, 1.1, "Bark", seg=6, r_top=0.03, matrix=Matrix.Translation((0, 0, 0)) @
            Matrix.Rotation(math.radians(25), 4, "X"))
-    crowns = [((0, 0, 3.7), 1.8, "Foliage", (1, 1, 0.85)), ((0.95, 0.45, 3.2), 1.2, "FoliageDark", (1, 1, 0.8)),
-              ((-0.9, -0.5, 3.35), 1.25, "FoliageDark", (1, 1, 0.8)), ((-0.2, 0.75, 4.6), 1.1, "Foliage", (1, 1, 0.8))]
-    for c, r, m, s in crowns:
-        mb.sphere(c, r, m, subdiv=1, scale=s)
+    foliage_crown(mb, [((0, 0, 3.75), 1.5, "Foliage", (1, 1, 0.85)), ((0.95, 0.45, 3.25), 1.05, "FoliageDark", (1, 1, 0.85)),
+                       ((-0.9, -0.5, 3.35), 1.1, "FoliageDark", (1, 1, 0.85)), ((-0.2, 0.75, 4.55), 0.95, "Foliage", (1, 1, 0.85)),
+                       ((0.55, -0.7, 4.3), 0.85, "Foliage", (1, 1, 0.9)), ((-0.6, 0.3, 2.85), 0.8, "FoliageDark", (1, 1, 0.8))], seed=1)
     mb.finish("StreetTree")
     collider("Trunk", (-0.15, -0.15, 0), (0.15, 0.15, 2.6))
     return {}
