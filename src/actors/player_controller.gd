@@ -3,6 +3,9 @@ extends Node
 ## Turns player input into intents on the Humanoid (on foot) or its vehicle.
 ## Tests drive it through the same input actions, plus aim_override for aim.
 
+## Number keys 1..SLOTS select the weapon in that Items.WEAPONS slot.
+const SLOTS := 5
+
 var body: Humanoid
 var focus: Node = null
 ## When set, replaces mouse aim. Used by automated tests.
@@ -38,9 +41,10 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_pressed("fire") and body.armed:
 		body.fire_at(body.aim_point)
 	if Input.is_action_just_pressed("melee") or Input.is_action_just_pressed("fire") and not body.armed:
-		body.punch()
+		body.swing()
 	if Input.is_action_just_pressed("reload"):
 		body.reload()
+	_switch_weapon()
 	if Input.is_action_just_pressed("use_item"):
 		var used := body.use_best_item()
 		if used != "":
@@ -50,6 +54,17 @@ func _physics_process(_delta: float) -> void:
 		if Input.is_action_just_pressed(action) and focus:
 			focus.interact(body, action)
 			break
+
+
+func _switch_weapon() -> void:
+	var held := body.weapon
+	for slot in range(1, SLOTS + 1):
+		if Input.is_action_just_pressed("weapon_%d" % slot):
+			body.select_slot(slot)
+	if Input.is_action_just_pressed("weapon_next"):
+		body.cycle_weapon(1)
+	if body.weapon != held:
+		Events.toast.emit(Items.weapon(body.weapon)["name"])
 
 
 func _drive() -> void:
