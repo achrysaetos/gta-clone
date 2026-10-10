@@ -2,8 +2,9 @@ class_name HumanoidRig
 extends Node3D
 ## Skinned Quaternius character driven by an AnimationTree.
 ## The body only says how fast it moves and which pose it holds; the tree picks
-## and blends clips. Everyone shares two meshes and two materials, and differs
-## only in instance uniforms, so a person costs one draw call per pass.
+## and blends clips. Everyone of a sex shares one skeleton scene, three body
+## meshes (builds) and one material, and differs only in instance uniforms, so
+## a person costs one draw call per pass.
 
 signal footstep(strength: float)
 
@@ -12,13 +13,14 @@ const SHADER := preload("res://assets/characters/character.gdshader")
 
 ## Full-body states of the "state" transition node, and the clip each one plays.
 ## "move" is the speed-blended locomotion below.
-const STATES := {"move": "", "seated": "Sitting_Idle", "driving": "Driving", "dead": "Death01"}
+const STATES := {"move": "", "seated": "Sitting_Idle", "driving": "Driving", "dead": "Death01",
+	"surrender": "Surrender", "cuffed": "Cuffed"}
 ## Car.seat_transform() is higher than the driving clip's seated pelvis expects;
 ## this drop keeps the head under the sedan roof (characters_driving_close shot).
 const STATE_DROP := {"driving": 0.38}
 
 ## Locomotion layers, slowest first: clip, and the body speed band (m/s) over
-## which it fades in over the previous layer. Clip ground speeds come from AssetMeta.
+## which it fades in over the previous layer. Clip ground speeds and footfalls come from AssetMeta.
 const GAITS := [
 	{"name": "idle", "clip": "Idle", "band": Vector2.ZERO},
 	{"name": "walk", "clip": "Walk", "band": Vector2(0.15, 0.6)},
@@ -30,6 +32,13 @@ const RATE_LIMITS := Vector2(0.5, 2.2)
 const XFADE := 0.25
 ## Bones from which the aim pose and hit reaction take over; legs keep walking.
 const UPPER_BODY_ROOT := "spine_02"
+## Shoulder height the aim pitch is measured from.
+const SHOULDER_HEIGHT := 1.4
+## Punch clips alternate; both play sped up to fit Humanoid.FISTS interval.
+const PUNCHES := ["Punch_Jab", "Punch_Cross"]
+const PUNCH_RATE := 1.8
+## A blow tips the trunk toward where it travels: peak angle (rad), rise and total time (s).
+const LEAN := {"angle": 0.4, "rise": 0.07, "time": 0.45, "bone": "spine_01"}
 ## The tree advances only when the body ticks it, so people inside buildings cost
 ## nothing. Other people advance every NEAR_STRIDE physics ticks (30 Hz), and
 ## beyond FAR_DISTANCE from the player (about the screen edge at default zoom)
@@ -39,36 +48,100 @@ const FAR_STRIDE := 4
 const FAR_DISTANCE := 24.0
 const SCALE_PARAMS: Array[StringName] = [&"", &"parameters/walk/scale", &"parameters/run/scale", &"parameters/sprint/scale"]
 const MIX_PARAMS: Array[StringName] = [&"", &"parameters/walk_mix/blend_amount", &"parameters/run_mix/blend_amount", &"parameters/sprint_mix/blend_amount"]
+const SEEK_PARAMS: Array[StringName] = [&"", &"parameters/walk_seek/seek_request", &"parameters/run_seek/seek_request", &"parameters/sprint_seek/seek_request"]
+const POSITION_PARAMS: Array[StringName] = [&"", &"parameters/walk_clip/current_position", &"parameters/run_clip/current_position", &"parameters/sprint_clip/current_position"]
 ## Parameters snap to this step so a steady walk writes nothing to the tree.
 const PARAM_STEP := 0.02
 
-## Seeded wardrobe. Index into these with a hash of the palette so a person
-## looks the same after a reload without saving anything.
-const LOOKS := {
-	"male": {"hair": [0, 1, 1, 2], "beard": [false, false, true]},
-	"female": {"hair": [1, 2, 3, 4], "beard": [false]},
+## Body builds; repeats weight the hash, so most residents are regular.
+const BUILDS := ["regular", "regular", "regular", "heavy", "heavy", "athletic"]
+const HAIR := {"male": [0, 1, 1, 2], "female": [1, 2, 3, 4]}
+## A hat leaves room only for a cropped style.
+const HAIR_UNDER_HAT := {"male": 0, "female": 4}
+const BEARD := {"male": [false, false, true], "female": [false]}
+## Garment kinds the shader draws over shirt and trousers, and hats (index into the GLB's hats + 1).
+const GARMENTS := {"plain": 0, "jacket": 1, "vest": 2, "apron": 3, "dress": 4}
+const HATS := {"": 0, "cap": 1, "chef": 2}
+## What residents wear: sleeve end (0 vest .. 1 long), trouser end (0.55 shorts .. 1 long; 0 under a skirt).
+const WARDROBE := [
+	{"sleeve": 0.3, "legs": 1.0},
+	{"sleeve": 1.0, "legs": 1.0},
+	{"sleeve": 1.0, "legs": 1.0, "garment": "jacket"},
+	{"sleeve": 0.3, "legs": 0.55},
+	{"sleeve": 0.05, "legs": 1.0},
+	{"sleeve": 1.0, "legs": 1.0, "garment": "jacket", "sex": "male"},
+	{"sleeve": 0.3, "legs": 0.0, "skirt": true, "sex": "female"},
+	{"sleeve": 0.05, "legs": 0.0, "skirt": true, "garment": "dress", "sex": "female"},
+	{"sleeve": 0.3, "legs": 0.0, "skirt": true, "garment": "dress", "sex": "female"},
+]
+## Shirts under an open jacket.
+const UNDERSHIRTS := [Color("e9e4d8"), Color("2b2b2b"), Color("9aa38f"), Color("c2463a")]
+## Work clothes, chosen by faction first, then by role. The palette keeps the person's
+## own skin and hair; a uniform's colors override shirt, trousers and shoes.
+const UNIFORMS := {
+	"police": {"sleeve": 1.0, "legs": 1.0, "garment": "vest", "hat": "cap", "build": "athletic",
+		"shirt": Color("26324a"), "pants": Color("1a2030"), "shoes": Color("111111"), "accent": Color("d4e83a"), "hat_color": Color("1a2030")},
+	"cook": {"sleeve": 0.3, "legs": 1.0, "garment": "apron", "hat": "chef",
+		"shirt": Color("f2efe6"), "pants": Color("2e2e33"), "accent": Color("f6f4ee"), "hat_color": Color("f8f6f0")},
+	"shopkeeper": {"sleeve": 1.0, "legs": 1.0, "garment": "apron", "accent": Color("2f6a4a")},
 }
-const SLEEVES := [1.0, 0.3, 0.3, 1.0, 0.05]
-const LEGS := [1.0, 1.0, 1.0, 0.55]
+const FACTION_UNIFORM := {"security": "police", "diner": "cook"}
+const ROLE_UNIFORM := {"guard": "police", "shopkeeper": "shopkeeper"}
 
 static var _materials := {}
 static var _tree: AnimationNodeBlendTree
 
 var gun: Node3D
 var body := "male"
+var build_name := "regular"
 var mesh: MeshInstance3D
 var tree: AnimationTree
-var _phase := 0.0
+var skeleton: Skeleton3D
+var _lean: HitLean
 var _pending := 0.0
 var _tick := 0
 ## The state last requested of the "state" transition; the tree reaches it on its next advance.
 var _state := ""
-## Per GAITS row: the clip's AssetMeta entry (length, ground speed).
+## Per GAITS row: the clip's AssetMeta entry (length, ground speed, footfalls).
 var _clips: Array[Dictionary] = []
+var _aim: Dictionary
 var _params := {}
+var _punch := 0
+## Per GAITS row, where in its clip (0..1) the gait was at the last advance; -1 while
+## it has no weight, so a gait fading in is tracked before it takes over.
+var _foot_t: Array[float] = [-1.0, -1.0, -1.0, -1.0]
+var _walking := false
 
 
-static func look_for(palette: Dictionary) -> Dictionary:
+## Leans the trunk after a blow. Runs after the tree's pose, only while a lean plays.
+## The lean follows the blow's world direction while the knockback turns the body.
+class HitLean extends SkeletonModifier3D:
+	var bone := -1
+	var dir := Vector3.RIGHT
+	var t := 0.0
+
+	func _process_modification_with_delta(delta: float) -> void:
+		t += delta
+		if t >= LEAN["time"]:
+			active = false
+			return
+		var e: float = t / LEAN["rise"] if t < LEAN["rise"] else 1.0 - (t - LEAN["rise"]) / (LEAN["time"] - LEAN["rise"])
+		var sk := get_skeleton()
+		var axis := Vector3.UP.cross(sk.global_basis.inverse() * dir).normalized()
+		var pose := sk.get_bone_global_pose(bone)
+		sk.set_bone_global_pose(bone, Transform3D(Basis(axis, LEAN["angle"] * e) * pose.basis, pose.origin))
+
+
+## Which uniform a person wears ("" for their own clothes).
+static func uniform_of(person: Node) -> String:
+	var faction: String = person.get("faction") if person.get("faction") != null else ""
+	if FACTION_UNIFORM.has(faction):
+		return FACTION_UNIFORM[faction]
+	var brain := person.get_node_or_null("Brain")
+	return ROLE_UNIFORM.get(brain.role, "") if brain else ""
+
+
+static func look_for(palette: Dictionary, uniform := "") -> Dictionary:
 	var keys := palette.keys()
 	keys.sort()
 	var seed_text := ""
@@ -76,32 +149,64 @@ static func look_for(palette: Dictionary) -> Dictionary:
 		seed_text += "%s=%s;" % [k, palette[k].to_html() if palette[k] is Color else str(palette[k])]
 	var h := seed_text.hash()
 	var b: String = palette.get("body", "female" if (h >> 3) % 2 == 1 else "male")
-	var choices: Dictionary = LOOKS[b]
+	var outfit: Dictionary
+	if uniform != "":
+		outfit = UNIFORMS[uniform]
+	else:
+		var fits := WARDROBE.filter(func(row): return row.get("sex", b) == b)
+		outfit = fits[(h >> 13) % fits.size()]
+	var hat: String = outfit.get("hat", "")
+	var colors := {}
+	for slot in ["skin", "shirt", "pants", "shoes", "hair"]:
+		if palette.has(slot):
+			colors[slot] = palette[slot]
+	for slot in ["shirt", "pants", "shoes"]:
+		if outfit.has(slot):
+			colors[slot] = outfit[slot]
 	return {
 		"body": b,
-		"hair": palette.get("hair_style", choices["hair"][(h >> 5) % choices["hair"].size()]),
-		"beard": choices["beard"][(h >> 9) % choices["beard"].size()],
-		"sleeve": SLEEVES[(h >> 13) % SLEEVES.size()],
-		"legs": LEGS[(h >> 17) % LEGS.size()],
+		"build": outfit.get("build", BUILDS[(h >> 21) % BUILDS.size()]),
+		"hair": HAIR_UNDER_HAT[b] if hat != "" else palette.get("hair_style", HAIR[b][(h >> 5) % HAIR[b].size()]),
+		"beard": BEARD[b][(h >> 9) % BEARD[b].size()],
+		"sleeve": outfit["sleeve"],
+		"legs": outfit["legs"],
+		"garment": outfit.get("garment", "plain"),
+		"skirt": outfit.get("skirt", false),
+		"hat": hat,
+		"accent": outfit.get("accent", UNDERSHIRTS[(h >> 17) % UNDERSHIRTS.size()]),
+		"hat_color": outfit.get("hat_color", Color.BLACK),
+		"colors": colors,
 	}
 
 
 func build(palette: Dictionary) -> void:
-	var look := look_for(palette)
+	var look := look_for(palette, uniform_of(get_parent()))
 	body = look["body"]
-	var clips: Dictionary = AssetMeta.get_asset("character")[body]["clips"]
+	build_name = look["build"]
+	var meta: Dictionary = AssetMeta.get_asset("character")[body]
 	for g in GAITS:
-		_clips.append(clips[g["clip"]])
+		var clip: Dictionary = meta["clips"][g["clip"]].duplicate()
+		clip["contacts"] = meta["contacts"].get(g["clip"], [])
+		_clips.append(clip)
+	_aim = meta["aim"]
 	var model: Node3D = (load(DIR + "character_%s.glb" % body) as PackedScene).instantiate()
 	# The clips walk toward glTF +Z; bodies face -Z.
 	model.rotation.y = PI
+	skeleton = model.find_child("Skeleton3D", true, false)
+	for b in meta["builds"]:
+		var m: MeshInstance3D = skeleton.get_node("Body_" + b)
+		if b == build_name:
+			mesh = m
+		else:
+			m.free()
 	add_child(model)
-	mesh = model.find_child("Body", true, false)
 	mesh.material_override = _material(body)
-	for slot in ["skin", "shirt", "pants", "shoes", "hair"]:
-		if palette.has(slot):
-			mesh.set_instance_shader_parameter(slot + "_color", palette[slot])
+	for slot in look["colors"]:
+		mesh.set_instance_shader_parameter(slot + "_color", look["colors"][slot])
 	mesh.set_instance_shader_parameter("style", Vector4(look["hair"], look["sleeve"], look["legs"], 1.0 if look["beard"] else 0.0))
+	mesh.set_instance_shader_parameter("outfit", Vector4(GARMENTS[look["garment"]], HATS[look["hat"]], 1.0 if look["skirt"] else 0.0, 0.0))
+	mesh.set_instance_shader_parameter("accent_color", look["accent"])
+	mesh.set_instance_shader_parameter("hat_color", look["hat_color"])
 
 	var player: AnimationPlayer = model.find_child("AnimationPlayer", false, false)
 	tree = AnimationTree.new()
@@ -110,13 +215,18 @@ func build(palette: Dictionary) -> void:
 	tree.root_node = NodePath("..")
 	tree.add_animation_library("", player.get_animation_library(""))
 	player.free()
-	tree.tree_root = _tree_root(model.find_child("Skeleton3D", true, false))
+	tree.tree_root = _tree_root(skeleton)
 	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	tree.active = true
+	tree.set(&"parameters/punch_rate/scale", PUNCH_RATE)
 	# Spread the reduced-rate advances of a crowd over different ticks.
 	_tick = get_instance_id() % FAR_STRIDE
 
-	var skeleton: Skeleton3D = model.find_child("Skeleton3D", true, false)
+	_lean = HitLean.new()
+	_lean.bone = skeleton.find_bone(LEAN["bone"])
+	_lean.active = false
+	skeleton.add_child(_lean)
+
 	var hand := BoneAttachment3D.new()
 	hand.bone_name = "hand_r"
 	skeleton.add_child(hand)
@@ -139,28 +249,28 @@ static func _material(b: String) -> ShaderMaterial:
 
 ## One blend tree shared by every character (both bodies have the same bones);
 ## parameters live on each AnimationTree.
-static func _tree_root(skeleton: Skeleton3D) -> AnimationNodeBlendTree:
+static func _tree_root(sk: Skeleton3D) -> AnimationNodeBlendTree:
 	if _tree:
 		return _tree
 	var upper: Array[NodePath] = []
-	var root_bone := skeleton.find_bone(UPPER_BODY_ROOT)
-	for i in skeleton.get_bone_count():
+	var root_bone := sk.find_bone(UPPER_BODY_ROOT)
+	for i in sk.get_bone_count():
 		var b := i
 		while b != -1 and b != root_bone:
-			b = skeleton.get_bone_parent(b)
+			b = sk.get_bone_parent(b)
 		if b == root_bone:
-			upper.append(NodePath("Armature/Skeleton3D:" + skeleton.get_bone_name(i)))
+			upper.append(NodePath("Armature/Skeleton3D:" + sk.get_bone_name(i)))
 
 	var bt := AnimationNodeBlendTree.new()
 	var x := 0.0
 	var prev := ""
 	for g in GAITS:
-		var clip := AnimationNodeAnimation.new()
-		clip.animation = g["clip"]
-		bt.add_node(g["name"] + "_clip", clip, Vector2(x, 0))
+		_clip(bt, g["name"] + "_clip", g["clip"])
+		bt.add_node(g["name"] + "_seek", AnimationNodeTimeSeek.new(), Vector2(x + 100, 0))
+		bt.connect_node(g["name"] + "_seek", 0, g["name"] + "_clip")
 		var rate := AnimationNodeTimeScale.new()
 		bt.add_node(g["name"], rate, Vector2(x + 200, 0))
-		bt.connect_node(g["name"], 0, g["name"] + "_clip")
+		bt.connect_node(g["name"], 0, g["name"] + "_seek")
 		if prev != "":
 			var mix := AnimationNodeBlend2.new()
 			bt.add_node(g["name"] + "_mix", mix, Vector2(x + 400, 0))
@@ -171,14 +281,18 @@ static func _tree_root(skeleton: Skeleton3D) -> AnimationNodeBlendTree:
 			prev = g["name"]
 		x += 600
 
-	var aim_clip := AnimationNodeAnimation.new()
-	aim_clip.animation = "Pistol_Aim_Neutral"
-	bt.add_node("aim_clip", aim_clip)
+	# Blend3 inputs: -1 aims down, 0 level, +1 up.
+	var pitch := AnimationNodeBlend3.new()
+	bt.add_node("aim_pitch", pitch)
+	for i in 3:
+		var clip: String = ["Pistol_Aim_Down", "Pistol_Aim_Neutral", "Pistol_Aim_Up"][i]
+		_clip(bt, clip, clip)
+		bt.connect_node("aim_pitch", i, clip)
 	var aim := AnimationNodeBlend2.new()
 	_filter(aim, upper)
 	bt.add_node("aim", aim)
 	bt.connect_node("aim", 0, prev)
-	bt.connect_node("aim", 1, "aim_clip")
+	bt.connect_node("aim", 1, "aim_pitch")
 
 	var state := AnimationNodeTransition.new()
 	state.xfade_time = XFADE
@@ -189,25 +303,41 @@ static func _tree_root(skeleton: Skeleton3D) -> AnimationNodeBlendTree:
 		if s == "move":
 			bt.connect_node("state", i, "aim")
 		else:
-			var clip := AnimationNodeAnimation.new()
-			clip.animation = STATES[s]
-			bt.add_node(s + "_clip", clip)
+			_clip(bt, s + "_clip", STATES[s])
 			bt.connect_node("state", i, s + "_clip")
 		i += 1
 
-	var hit_clip := AnimationNodeAnimation.new()
-	hit_clip.animation = "Hit_Chest"
-	bt.add_node("hit_clip", hit_clip)
-	var hit := AnimationNodeOneShot.new()
-	hit.fadein_time = 0.05
-	hit.fadeout_time = 0.15
-	_filter(hit, upper)
-	bt.add_node("hit", hit)
-	bt.connect_node("hit", 0, "state")
-	bt.connect_node("hit", 1, "hit_clip")
+	var hand := AnimationNodeTransition.new()
+	bt.add_node("punch_hand", hand)
+	for p in PUNCHES.size():
+		hand.add_input(PUNCHES[p])
+		_clip(bt, PUNCHES[p], PUNCHES[p])
+		bt.connect_node("punch_hand", p, PUNCHES[p])
+	bt.add_node("punch_rate", AnimationNodeTimeScale.new())
+	bt.connect_node("punch_rate", 0, "punch_hand")
+	_one_shot(bt, "punch", "state", "punch_rate", upper)
+
+	_clip(bt, "hit_clip", "Hit_Chest")
+	_one_shot(bt, "hit", "punch", "hit_clip", upper)
 	bt.connect_node("output", 0, "hit")
 	_tree = bt
 	return bt
+
+
+static func _clip(bt: AnimationNodeBlendTree, node: String, clip: String) -> void:
+	var a := AnimationNodeAnimation.new()
+	a.animation = clip
+	bt.add_node(node, a)
+
+
+static func _one_shot(bt: AnimationNodeBlendTree, node: String, base: String, shot: String, upper: Array[NodePath]) -> void:
+	var o := AnimationNodeOneShot.new()
+	o.fadein_time = 0.05
+	o.fadeout_time = 0.15
+	_filter(o, upper)
+	bt.add_node(node, o)
+	bt.connect_node(node, 0, base)
+	bt.connect_node(node, 1, shot)
 
 
 static func _filter(node: AnimationNode, paths: Array[NodePath]) -> void:
@@ -235,8 +365,19 @@ static func gait_weights(speed: float) -> Array[float]:
 	return w
 
 
+## The full-body pose a person's situation calls for (a key of STATES).
+static func pose_for(person: Humanoid) -> String:
+	if person.restrained:
+		return "cuffed"
+	var brain := person.get_node_or_null("Brain")
+	if brain and brain.state == NpcBrain.State.SURRENDER:
+		return "surrender"
+	return "move"
+
+
 ## speed: horizontal speed m/s. pose: a key of STATES other than "dead".
-func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "move") -> void:
+## aim_point: what an aimed gun points at; it pitches the arms.
+func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "move", aim_point := Vector3.ZERO) -> void:
 	if _state != "dead":
 		_request(pose)
 	position.y = -STATE_DROP.get(pose, 0.0)
@@ -248,9 +389,12 @@ func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "mov
 		# Blend2 chains: layer i covers everything below it by w[i] / (w[0] + .. + w[i]).
 		below += w[i]
 		_set_param(MIX_PARAMS[i], snappedf(w[i] / below if below > 0.0 else 0.0, PARAM_STEP))
-	_set_param(&"parameters/aim/blend_amount", 1.0 if aiming and armed and pose == "move" else 0.0)
+	var aimed := aiming and armed and pose == "move"
+	_set_param(&"parameters/aim/blend_amount", 1.0 if aimed else 0.0)
+	if aimed:
+		_set_param(&"parameters/aim_pitch/blend_amount", snappedf(aim_blend(aim_point), PARAM_STEP))
 	gun.visible = armed
-	_step_feet(delta, speed, w, pose)
+	_sync_gaits(w)
 	_pending += delta
 	_tick += 1
 	var focus: Node3D = Game.player
@@ -260,6 +404,18 @@ func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "mov
 	if _tick % stride == 0:
 		tree.advance(_pending)
 		_pending = 0.0
+		_step_feet(speed, w, pose)
+
+
+## Aim pitch blend (-1 down .. 1 up) for a target, from the arm angles measured in each aim clip.
+func aim_blend(aim_point: Vector3) -> float:
+	var from := global_position + Vector3.UP * SHOULDER_HEIGHT
+	var d := aim_point - from
+	var pitch := rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))
+	var level: float = _aim["neutral"]
+	if pitch >= level:
+		return clampf((pitch - level) / (_aim["up"] - level), 0.0, 1.0)
+	return -clampf((level - pitch) / (level - _aim["down"]), 0.0, 1.0)
 
 
 ## Tree parameters are written only on change; most ticks change none.
@@ -269,22 +425,50 @@ func _set_param(path: StringName, value: float) -> void:
 		tree.set(path, value)
 
 
-
-func _step_feet(delta: float, speed: float, w: Array[float], pose: String) -> void:
-	if pose != "move" or speed < 0.5:
-		# The push-off when setting out is the first footfall.
-		_phase = 0.49
+## A gait fading in starts in step with the gait it blends with: its left
+## footfall lines up with theirs, so blended legs move together.
+func _sync_gaits(w: Array[float]) -> void:
+	var from := -1
+	for i in range(1, GAITS.size()):
+		if _foot_t[i] >= 0.0 and (from == -1 or w[i] > w[from]):
+			from = i
+	if from == -1:
 		return
+	for i in range(1, GAITS.size()):
+		if w[i] > 0.0 and _foot_t[i] < 0.0:
+			var t := fposmod(_foot_t[from] - _left_footfall(from) + _left_footfall(i), 1.0)
+			tree.set(SEEK_PARAMS[i], t * _clips[i]["length"])
+
+
+func _left_footfall(gait: int) -> float:
+	for c in _clips[gait]["contacts"]:
+		if c["foot"] == "l":
+			return c["t"]
+	return 0.0
+
+
+## Emits footstep when the dominant gait's clip passes a footfall measured in Blender.
+func _step_feet(speed: float, w: Array[float], pose: String) -> void:
+	var moving := pose == "move" and speed >= 0.5
 	var top := 1
 	for i in range(1, GAITS.size()):
 		if w[i] > w[top]:
 			top = i
-	var clip: Dictionary = _clips[top]
-	var rate := clampf(speed / clip["speed"], RATE_LIMITS.x, RATE_LIMITS.y)
-	var prev_half := int(_phase * 2.0)
-	_phase = fmod(_phase + delta * rate / clip["length"], 1.0)
-	if int(_phase * 2.0) != prev_half:
-		footstep.emit(clampf(speed / 7.0, 0.2, 1.0))
+	var strength := clampf(speed / 7.0, 0.2, 1.0)
+	if moving and not _walking:
+		# The push-off when setting out is the first footfall.
+		footstep.emit(strength)
+	_walking = moving
+	for i in range(1, GAITS.size()):
+		var was := _foot_t[i]
+		_foot_t[i] = tree.get(POSITION_PARAMS[i]) / _clips[i]["length"] if moving and w[i] > 0.0 else -1.0
+		if i != top or was < 0.0 or _foot_t[i] < 0.0:
+			continue
+		var t := _foot_t[i]
+		for c in _clips[i]["contacts"]:
+			var at: float = c["t"]
+			if (at > was and at <= t) if t >= was else (at > was or at <= t):
+				footstep.emit(strength)
 
 
 func _request(s: String) -> void:
@@ -319,6 +503,28 @@ func state() -> String:
 
 func flinch() -> void:
 	tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+## Humanoid.hurt: the trunk tips the way the blow travels; the chest recoil
+## clip only reads for a blow from the front.
+func on_hurt(_amount: float, dir: Vector3, _kind: String) -> void:
+	var d := Vector3(dir.x, 0.0, dir.z)
+	if _state == "dead" or d.length_squared() < 0.0001:
+		return
+	_lean.dir = d.normalized()
+	_lean.t = 0.0
+	_lean.active = true
+	if dir.dot(-get_parent().global_basis.z) > 0.3:
+		tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+
+
+## Humanoid.attacked: a swing throws the other fist each time.
+func on_attacked(kind: String) -> void:
+	if kind != "melee":
+		return
+	tree.set(&"parameters/punch_hand/transition_request", PUNCHES[_punch])
+	_punch = (_punch + 1) % PUNCHES.size()
+	tree.set(&"parameters/punch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func die() -> void:
