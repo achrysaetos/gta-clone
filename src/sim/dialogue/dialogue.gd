@@ -153,7 +153,7 @@ func _name_of(id: String) -> String:
 
 ## The boundary: whatever a backend returned becomes a well-formed reply whose
 ## action holds right now, or a say_only carrying the reason in "degraded".
-func validate(raw: Variant, brain: NpcBrain, player: Humanoid) -> Dictionary:
+func validate(raw: Variant, brain: NpcBrain, player: Humanoid, player_line: String) -> Dictionary:
 	if not raw is Dictionary:
 		return _degrade(_fallback_line(brain), "reply is not an object")
 	var line: Variant = raw.get("line")
@@ -174,7 +174,7 @@ func validate(raw: Variant, brain: NpcBrain, player: Humanoid) -> Dictionary:
 			return _degrade(line, "%s: bad arg %s" % [action, key])
 		args[key] = v
 	var check: String = ACTIONS[action]["check"]
-	if check != "" and not call(check, args, brain, player):
+	if check != "" and not call(check, args, brain, player, player_line):
 		return _degrade(line, "%s: precondition failed" % action)
 	return {"line": line, "action": action, "args": args}
 
@@ -204,7 +204,9 @@ func execute(reply: Dictionary, brain: NpcBrain, player: Humanoid, player_line: 
 	return row.get("gist", "said \"%s\"" % player_line.strip_edges().left(40))
 
 
-func _can_sell(args: Dictionary, brain: NpcBrain, player: Humanoid) -> bool:
+func _can_sell(args: Dictionary, brain: NpcBrain, player: Humanoid, line: String) -> bool:
+	if not _asked_for(args["item"], line):
+		return false
 	var regard := opinion(brain, player.persist_id)
 	if regard <= Factions.HOSTILE:
 		return false
@@ -212,6 +214,14 @@ func _can_sell(args: Dictionary, brain: NpcBrain, player: Humanoid) -> bool:
 		if row["item"] == args["item"]:
 			return args["price"] >= row["lowest"] and args["price"] <= row["price"] and player.money >= args["price"]
 	return false
+
+
+## A sale needs the player to have named the item: a model may not sell what
+## nobody asked to buy.
+static func _asked_for(item: String, line: String) -> bool:
+	var said := ScriptedBackend._normalize(line)
+	var words: Array = [item.replace("_", " ")] + Array(Items.display_name(item).to_lower().split(" ")).filter(func(w): return w.length() > 3)
+	return words.any(func(w): return said.contains(" %s " % w))
 
 
 func _sell(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
@@ -223,7 +233,7 @@ func _sell(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
 	return "bought %s for $%d" % [Items.display_name(args["item"]), price]
 
 
-func _can_give(args: Dictionary, brain: NpcBrain, player: Humanoid) -> bool:
+func _can_give(args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
 	return args["item"] in brain.body.inventory and opinion(brain, player.persist_id) >= FRIENDLY
 
 
@@ -233,7 +243,7 @@ func _give(args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
 	return "got %s from me" % Items.display_name(args["item"])
 
 
-func _can_lie(args: Dictionary, brain: NpcBrain, _player: Humanoid) -> bool:
+func _can_lie(args: Dictionary, brain: NpcBrain, _player: Humanoid, _line: String) -> bool:
 	return brain.memory.any(func(m): return m["subject"] == args["about"] or m["kind"].ends_with("_" + args["about"]))
 
 
@@ -241,7 +251,7 @@ func _lie(args: Dictionary, _brain: NpcBrain, _player: Humanoid) -> String:
 	return "asked about %s; I said I saw nothing" % args["about"]
 
 
-func _can_follow(_args: Dictionary, brain: NpcBrain, player: Humanoid) -> bool:
+func _can_follow(_args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
 	return brain.role in FOLLOWERS and not brain.following() and opinion(brain, player.persist_id) >= FRIENDLY
 
 
@@ -250,7 +260,7 @@ func _follow(_args: Dictionary, brain: NpcBrain, player: Humanoid) -> String:
 	return "asked me to come along"
 
 
-func _can_stop_following(_args: Dictionary, brain: NpcBrain, _player: Humanoid) -> bool:
+func _can_stop_following(_args: Dictionary, brain: NpcBrain, _player: Humanoid, _line: String) -> bool:
 	return brain.following()
 
 
@@ -259,7 +269,7 @@ func _stop_following(_args: Dictionary, brain: NpcBrain, _player: Humanoid) -> S
 	return "sent me home"
 
 
-func _holds_crimes(_args: Dictionary, brain: NpcBrain, _player: Humanoid) -> bool:
+func _holds_crimes(_args: Dictionary, brain: NpcBrain, _player: Humanoid, _line: String) -> bool:
 	return not brain.held_crimes().is_empty()
 
 
@@ -268,7 +278,7 @@ func _call_police(_args: Dictionary, brain: NpcBrain, _player: Humanoid) -> Stri
 	return "watched me call the police"
 
 
-func _can_report(args: Dictionary, brain: NpcBrain, _player: Humanoid) -> bool:
+func _can_report(args: Dictionary, brain: NpcBrain, _player: Humanoid, _line: String) -> bool:
 	return brain.held_crimes().any(func(c): return c["type"] == args["crime"])
 
 
@@ -277,8 +287,8 @@ func _report(args: Dictionary, brain: NpcBrain, _player: Humanoid) -> String:
 	return "watched me report the %s" % args["crime"]
 
 
-func _can_stay_quiet(args: Dictionary, brain: NpcBrain, player: Humanoid) -> bool:
-	return _holds_crimes(args, brain, player) and opinion(brain, player.persist_id) >= QUIET_MIN
+func _can_stay_quiet(args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
+	return _holds_crimes(args, brain, player, "") and opinion(brain, player.persist_id) >= QUIET_MIN
 
 
 func _stay_quiet(_args: Dictionary, brain: NpcBrain, _player: Humanoid) -> String:
@@ -287,7 +297,7 @@ func _stay_quiet(_args: Dictionary, brain: NpcBrain, _player: Humanoid) -> Strin
 	return "asked me to keep quiet about the %s" % ", ".join(types)
 
 
-func _can_attack(_args: Dictionary, brain: NpcBrain, player: Humanoid) -> bool:
+func _can_attack(_args: Dictionary, brain: NpcBrain, player: Humanoid, _line: String) -> bool:
 	return opinion(brain, player.persist_id) <= Factions.HOSTILE and not brain.body.restrained
 
 

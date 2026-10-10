@@ -61,7 +61,7 @@ arg fails validation. Thresholds are constants on `Dialogue`.
 | name | args | precondition | effect (existing system) | crime |
 |---|---|---|---|---|
 | say_only | {} | always | none | no |
-| sell | {item: String, price: int} | NPC is a vendor with an untaken shelf pickup of `item`; `price >= lowest` (list price x HAGGLE_FLOOR, better with good opinion); player can pay; NPC not hostile | player.money -= price, Economy.deposit(faction, price), Pickup.take(player) | no |
+| sell | {item: String, price: int} | the player's line names the item; NPC is a vendor with an untaken shelf pickup of `item`; `price >= lowest` (list price x HAGGLE_FLOOR, better with good opinion); player can pay; NPC not hostile | player.money -= price, Economy.deposit(faction, price), Pickup.take(player) | no |
 | give | {item: String} | item in NPC inventory; opinion >= FRIENDLY | moves the item: NPC inventory -> player.add_item | no |
 | refuse | {} | always | none | no |
 | lie | {about: String} | NPC has a memory whose crime or subject is `about` | none; the gist records the lie | no |
@@ -91,11 +91,21 @@ gets a role default.
   (threat, keep quiet, buy/haggle, who did you see, follow, stop, police, give,
   greet), each a list of keywords. Replies are grounded only in the context.
 - `HttpBackend`: OpenAI-compatible `/v1/chat/completions` (llama.cpp
-  `llama-server` style) with a JSON-schema `response_format`. `Talk` selects it
-  only when `FAULTLINE_LLM_URL` (env) or `faultline/dialogue/llm_url` (project
-  setting) is set and `GET /v1/models` answers 200. Nothing is installed or
-  downloaded; the suite never contacts a real server (the transport test
-  answers from an in-process TCPServer).
+  `llama-server`) with a JSON-schema `response_format` built from
+  `Dialogue.ACTIONS` (action is an enum, `item` an enum of `Items.DEFS`
+  ids), `chat_template_kwargs.enable_thinking = false`, and any leaked
+  `<think>` block or code fence stripped before parsing. The fixed
+  instructions go in the system message so the server's prompt cache reuses
+  them; the user message carries a compacted context (empty fields dropped,
+  rumors and talks cut to 3, rumors and stock phrased as sentences for a 4B
+  model). The request is polled across frames, so the game keeps running; the
+  chat box shows "thinking..." and the NPC a "..." bubble. A timeout (20 s),
+  a dead server or an unreadable reply answers that turn with the scripted
+  backend; after a transport failure the server is skipped for 30 s. `Talk`
+  selects it only when `FAULTLINE_LLM_URL` (env) or
+  `faultline/dialogue/llm_url` (project setting) is set and `GET /v1/models`
+  answers. The suite never contacts a real server: the transport test answers
+  from an in-process TCPServer.
 - `DialogueTape`: records turns `{context, line, reply}` to JSON, and replays
   them in order as a backend, so a recorded conversation reruns
   deterministically.

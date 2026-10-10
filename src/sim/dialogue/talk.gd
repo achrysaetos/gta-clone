@@ -79,11 +79,12 @@ func say(line: String) -> Dictionary:
 	var player: Humanoid = Game.player
 	box.add_line("You", line)
 	box.set_waiting(true)
+	_bubble(brain.body, "...")
 	var raw: Variant = await backend.reply(dialogue.context(brain, player), line)
 	if partner != brain:
 		return {}
 	box.set_waiting(false)
-	var reply := dialogue.validate(raw, brain, player)
+	var reply := dialogue.validate(raw, brain, player, line)
 	brain.remember_talk(dialogue.execute(reply, brain, player, line))
 	var who := brain.body.display_name
 	_bubble(brain.body, reply["line"])

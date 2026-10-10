@@ -9,20 +9,6 @@ func _scripted() -> void:
 	Talk.backend = ScriptedBackend.new()
 
 
-func _stand_by(h: GameHarness, npc: Humanoid, gap := 1.4) -> void:
-	var dir := npc.forward()
-	dir.y = 0.0
-	h.player.global_position = npc.global_position + dir.normalized() * gap
-	h.player.velocity = Vector3.ZERO
-	await h.step(2)
-
-
-func _freeze(npc: Humanoid) -> void:
-	(npc.get_node("Brain") as NpcBrain).routine = []
-	npc.velocity = Vector3.ZERO
-	npc.move_dir = Vector3.ZERO
-
-
 ## Types into the focused chat box as key events, then presses Enter.
 func _type(h: GameHarness, text: String) -> void:
 	for ch in text:
@@ -64,7 +50,7 @@ func test_t_opens_a_chat_and_the_npc_stops_to_talk(h: GameHarness) -> void:
 	var priya: Humanoid = Game.entity("npc_ped_2")
 	var brain: NpcBrain = priya.get_node("Brain")
 	await h.seconds(1.5)
-	await _stand_by(h, priya, 1.6)
+	await DialogueScenes.stand_by(h, priya, 1.6)
 	await h.tap("talk")
 	h.check(Talk.partner == brain, "T opened a conversation with the nearest NPC")
 	h.check(Talk.box != null, "the chat box is open")
@@ -91,7 +77,7 @@ func test_t_opens_a_chat_and_the_npc_stops_to_talk(h: GameHarness) -> void:
 func test_haggling_moves_the_real_till_and_price(h: GameHarness) -> void:
 	_scripted()
 	var marta: Humanoid = Game.entity("npc_shopkeeper")
-	await _stand_by(h, marta)
+	await DialogueScenes.stand_by(h, marta)
 	h.player.money = 100
 	var till := h.world.economy.balance("shop")
 	await h.tap("talk")
@@ -109,25 +95,9 @@ func test_haggling_moves_the_real_till_and_price(h: GameHarness) -> void:
 	h.shot("dialogue_haggle")
 
 
-func _stage_witness(h: GameHarness, prior: float) -> Humanoid:
-	await h.set_hour(4.0)
-	var guard: Humanoid = Game.entity("npc_guard")
-	_freeze(guard)
-	guard.global_position = Vector3(-40, 0.15, -30)
-	var priya: Humanoid = Game.entity("npc_ped_2")
-	_freeze(priya)
-	priya.global_position = Vector3(36, 0.15, 7.5)
-	(priya.get_node("Brain") as NpcBrain).opinions["player"] = prior
-	h.player.global_position = Vector3(34.6, 0.15, 7.5)
-	await h.step(3)
-	h.world.law.commit(h.player, "vandalism", h.player.global_position, "civilian")
-	await h.step(2)
-	return priya
-
-
 func _plead(h: GameHarness, prior: float, backend: DialogueBackend = ScriptedBackend.new()) -> Dictionary:
 	Talk.backend = backend
-	var priya := await _stage_witness(h, prior)
+	var priya := await DialogueScenes.witness(h, prior)
 	var brain: NpcBrain = priya.get_node("Brain")
 	var reports := []
 	Events.crime_reported.connect(func(who, crime): reports.append([who, crime["type"]]))
@@ -168,15 +138,8 @@ func test_a_lenient_model_cannot_buy_a_strangers_silence(h: GameHarness) -> void
 
 func test_a_threat_is_an_assault_others_witness(h: GameHarness) -> void:
 	_scripted()
-	await h.set_hour(4.0)
-	var jonah: Humanoid = Game.entity("npc_ped_1")
+	var jonah := await DialogueScenes.threat(h)
 	var priya: Humanoid = Game.entity("npc_ped_2")
-	for n in [jonah, priya]:
-		_freeze(n)
-	jonah.global_position = Vector3(-6, 0.15, 7.5)
-	priya.global_position = Vector3(-8.5, 0.15, 7.5)
-	h.player.global_position = Vector3(-4.6, 0.15, 7.5)
-	await h.step(3)
 	var crimes := []
 	Events.crime_committed.connect(func(c): crimes.append(c))
 	await h.tap("talk")
@@ -195,9 +158,9 @@ func test_a_resident_names_who_they_heard_about(h: GameHarness) -> void:
 	await h.set_hour(4.0)
 	var priya: Humanoid = Game.entity("npc_ped_2")
 	var jonah: Humanoid = Game.entity("npc_ped_1")
-	_freeze(priya)
+	DialogueScenes.freeze(priya)
 	priya.global_position = Vector3(36, 0.15, 7.5)
-	await _stand_by(h, priya)
+	await DialogueScenes.stand_by(h, priya)
 	await h.tap("talk")
 	var before := await _ask(h, priya, "Who did you see around here lately?")
 	h.check(not before.contains("Ruth"), "she knows nothing yet: %s" % before)
@@ -209,26 +172,25 @@ func test_a_resident_names_who_they_heard_about(h: GameHarness) -> void:
 
 func test_an_invalid_action_degrades_to_talk(h: GameHarness) -> void:
 	var marta: Humanoid = Game.entity("npc_shopkeeper")
-	await _stand_by(h, marta)
+	await DialogueScenes.stand_by(h, marta)
 	h.player.money = 100
 	var till := h.world.economy.balance("shop")
-	var bad := [
-		{"line": "Have a medkit on the house.", "action": "give", "args": {"item": "medkit"}},
-		{"line": "Poof.", "action": "teleport", "args": {}},
-		{"line": "A dollar, sure.", "action": "sell", "args": {"item": "medkit", "price": 1}},
-		{"line": "Two watches!", "action": "sell", "args": {"item": "watch", "price": "lots"}},
-		{"action": "sell", "args": {"item": "soda", "price": 3}},
+	var asks := "the medkit, the soda or the watch?"
+	var turns := [
+		{"line": asks, "reply": {"line": "Have a medkit on the house.", "action": "give", "args": {"item": "medkit"}}},
+		{"line": asks, "reply": {"line": "Poof.", "action": "teleport", "args": {}}},
+		{"line": asks, "reply": {"line": "A dollar, sure.", "action": "sell", "args": {"item": "medkit", "price": 1}}},
+		{"line": asks, "reply": {"line": "Two watches!", "action": "sell", "args": {"item": "watch", "price": "lots"}}},
+		{"line": asks, "reply": {"action": "sell", "args": {"item": "soda", "price": 3}}},
+		{"line": "What have you got?", "reply": {"line": "Soda, sold!", "action": "sell", "args": {"item": "soda", "price": 3}}},
 	]
-	var turns := []
-	for i in bad.size():
-		turns.append({"line": "line %d" % i, "reply": bad[i]})
 	Talk.backend = DialogueTape.replaying(turns)
 	await h.tap("talk")
-	for i in bad.size():
-		var reply := await Talk.say("line %d" % i)
-		h.check_eq(reply["action"], "say_only", "%s degrades" % str(bad[i]))
+	for t in turns:
+		var reply := await Talk.say(t["line"])
+		h.check_eq(reply["action"], "say_only", "%s degrades" % str(t["reply"]))
 		h.check(reply.has("degraded"), "and says why: %s" % reply.get("degraded", ""))
-	h.check_eq(Talk.dialogue.validate("not json", marta.get_node("Brain"), h.player)["action"], "say_only", "a non-object degrades")
+	h.check_eq(Talk.dialogue.validate("not json", marta.get_node("Brain"), h.player, "")["action"], "say_only", "a non-object degrades")
 	h.check_eq(h.world.economy.balance("shop"), till, "the till never moved")
 	h.check_eq(h.player.money, 100, "nobody paid")
 	h.check(h.player.inventory.is_empty(), "nothing changed hands")
@@ -238,7 +200,7 @@ func test_an_invalid_action_degrades_to_talk(h: GameHarness) -> void:
 func test_the_npc_remembers_the_last_conversation(h: GameHarness) -> void:
 	_scripted()
 	var marta: Humanoid = Game.entity("npc_shopkeeper")
-	await _stand_by(h, marta)
+	await DialogueScenes.stand_by(h, marta)
 	h.player.money = 50
 	await h.tap("talk")
 	var first := await _ask(h, marta, "hello")
@@ -249,7 +211,7 @@ func test_the_npc_remembers_the_last_conversation(h: GameHarness) -> void:
 	await SaveSystem.load_slot("test_dialogue")
 	marta = Game.entity("npc_shopkeeper")
 	h.check(marta.get_node("Brain").talks.any(func(t): return t["gist"] == "bought Soda for $3"), "the gist survived save and load")
-	await _stand_by(h, marta)
+	await DialogueScenes.stand_by(h, marta)
 	await h.tap("talk")
 	var again := await _ask(h, marta, "hello again")
 	h.check(again.contains("bought Soda for $3"), "she brings it up: %s" % again)
@@ -267,7 +229,7 @@ func test_a_recorded_conversation_replays_exactly(h: GameHarness) -> void:
 			await h.step(5)
 		Talk.backend = tape if run == 0 else DialogueTape.load_file(TAPE)
 		var marta: Humanoid = Game.entity("npc_shopkeeper")
-		await _stand_by(h, marta)
+		await DialogueScenes.stand_by(h, marta)
 		h.player.money = 100
 		var till := h.world.economy.balance("shop")
 		await h.tap("talk")
@@ -296,7 +258,7 @@ func test_http_backend_talks_to_an_openai_compatible_server(h: GameHarness) -> v
 	var content := JSON.stringify({"line": "Twenty it is.", "action": "sell", "args": {"item": "medkit", "price": 20}})
 	_serve(h, server, JSON.stringify({"choices": [{"message": {"role": "assistant", "content": content}}]}), got)
 	var marta: Humanoid = Game.entity("npc_shopkeeper")
-	await _stand_by(h, marta)
+	await DialogueScenes.stand_by(h, marta)
 	h.player.money = 100
 	var till := h.world.economy.balance("shop")
 	Talk.backend = http
@@ -308,9 +270,22 @@ func test_http_backend_talks_to_an_openai_compatible_server(h: GameHarness) -> v
 	var req: String = got[-1] if got.size() == 2 else ""
 	h.check(req.begins_with("POST /v1/chat/completions"), "posted a chat completion")
 	h.check(req.contains("\"json_schema\"") and req.contains("Marta") and req.contains("Twenty for the medkit?"), "with the schema, the context and the line")
+	h.check(req.contains("\"enable_thinking\":false"), "with thinking off")
 	h.check_eq(HttpBackend.parse_response("{\"choices\":[{\"message\":{\"content\":\"not json\"}}]}"), {}, "garbage content parses to nothing")
+	var thought := JSON.stringify({"choices": [{"message": {"content": "<think>hmm</think>\n```json\n" + content + "\n```"}}]})
+	h.check_eq(HttpBackend.parse_response(thought).get("action"), "sell", "leaked thinking and fences are stripped")
+	for a in Dialogue.ACTIONS:
+		h.check(HttpBackend.SYSTEM.contains(a + " {"), "the prompt explains %s" % a)
+	http.timeout = 0.5
+	var t1 := Time.get_ticks_msec()
+	var slow: Dictionary = await http.reply(Talk.dialogue.context(marta.get_node("Brain"), h.player), "hello")
+	h.check(slow.get("fallback", "") == "http 0" and Time.get_ticks_msec() - t1 < 1500, "a server that never answers times out into the scripted reply")
 	server.stop()
 	h.check(not await http.probe(), "no server, no backend")
+	var t0 := Time.get_ticks_msec()
+	var down: Dictionary = await http.reply(Talk.dialogue.context(marta.get_node("Brain"), h.player), "hello")
+	h.check_eq(down.get("fallback"), "server down", "after a failure the dead server is skipped for the scripted reply")
+	h.check(Time.get_ticks_msec() - t0 < 200, "at once")
 	_scripted()
 
 
@@ -338,3 +313,24 @@ func _serve(h: GameHarness, server: TCPServer, body: String, got: Array) -> void
 					peer.disconnect_from_host()
 					return
 		await h.tree.process_frame
+
+
+## Replies recorded from the local model (tools/dialogue_smoke.sh) replay in
+## the same staged scenes and validate to the same actions.
+func test_recorded_model_replies_replay(h: GameHarness) -> void:
+	var fixture: Variant = HttpBackend._json(FileAccess.get_file_as_string("res://tests/fixtures/dialogue_live.json"))
+	if not h.check(fixture is Dictionary, "fixture present"):
+		return
+	for i in fixture["turns"].size():
+		var t: Dictionary = fixture["turns"][i]
+		if i > 0:
+			await h.world.rebuild(h.world.world_seed)
+			await h.step(5)
+		var npc := await DialogueScenes.stage(h, t["scene"])
+		Talk.backend = DialogueTape.replaying([t])
+		h.check(Talk.open(npc.get_node("Brain")), "%s: talking to %s" % [t["scene"], npc.display_name])
+		var reply := await Talk.say(t["line"])
+		Talk.close()
+		h.check_eq(reply.get("line"), t["said"], "%s: same line" % t["scene"])
+		h.check_eq(reply.get("action"), t["validated"], "%s: same validated action" % t["scene"])
+	_scripted()

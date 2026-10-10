@@ -38,7 +38,7 @@ func _ready() -> void:
 	_log = VBoxContainer.new()
 	_log.add_theme_constant_override("separation", 4)
 	col.add_child(_log)
-	_waiting = UiTheme.label("...", 22, UiTheme.DIM, false, 0)
+	_waiting = UiTheme.label("thinking...", 22, UiTheme.DIM, false, 0)
 	_waiting.visible = false
 	col.add_child(_waiting)
 	input = LineEdit.new()
