@@ -4,13 +4,22 @@ The World Interpreter turns what the player does or says into changes to one wor
 
 ## Status
 
-Phase 0 has landed. Types, signatures and row tables are frozen. Function bodies are stubs that fail an assertion, except these:
+Phase 0 froze the types, signatures and row tables. Track K's Phase 1 and 2 units (K1, K2) have landed:
 
-- `Interp` is registered under `Economy` with persist id `interp`. It saves `{}` and ticks only when it has runs, so it never reaches a stub during play.
-- `ModelBackend.complete` returns `{}`, which means "no answer".
-- `IR.Outcome.ok()` and `Interp.of()` work.
+- `Store` holds the world, and `Interp` is its only writer. `Interp.of()` seeds the store from the live world on first use: people, named places with their doors and keepers, and the notebooks Marta sells.
+- Every op runs. `go` and `act` park a run in BODY until the body arrives. `ask` refuses until `Consent` lands in Phase 3.
+- `Interp.dry_run` checks a plan on an `Overlay`. A `missing_input` fault carries a `buy_offer` remedy that names the nearest seller.
+- Runs, the store diff and learned macros save and load. A run in BODY resumes at the same step.
+- Seed macros are `deliver_note`, `spread_claim`, `buy_offer` and the 12 deeds.
 
-`tests/test_ir_scaffold.gd` checks the row tables and the registration without calling a stub.
+The deviations from the contract are listed in [interpreter.md](interpreter.md) under "Implementation reconciliation". `tests/test_ir_scaffold.gd`, `tests/test_ir_properties.gd` and `tests/test_ir_body.gd` cover the kernel.
+
+## Driving a run
+
+- A caller builds a program with `Macros.instantiate(IR.call_of(id, args))` or `IR.Program.parse(raw, scope)`, checks it with `Interp.of().dry_run(actor, program)`, and starts it with `submit(actor, program, origin)`.
+- A body reads `body_intent(run_id)` each frame. `GO` gives a position to walk to; `ACT` gives a target in reach. The interpreter notices arrival by distance, or the body calls `report_ready(run_id)`.
+- `run(run_id)` returns the run while it is live and for the last 64 finished runs. Its `fault.explain(store)` gives the reason in world terms.
+- Senses read `store.journal_since(cursor)`, and `Events.world_changed` carries each frame's deltas.
 
 ## Where things live
 

@@ -28,5 +28,7 @@ const DEFS := {
 	&"no_route":             {"template": "There's no way to get to {to}.", "remedy": {}},
 	&"verb_unavailable":     {"template": "You can't {verb} {target} right now.", "remedy": {}},
 	&"unmet":                {"template": "{why}", "remedy": {}},
+	&"bad_program":          {"template": "That plan doesn't hold together: {why}.", "remedy": {}},
+	&"cancelled":            {"template": "Called off: {why}.", "remedy": {}},
 	&"goal_unmet":           {"template": "Every step went through, but {goal} still isn't true.", "remedy": {}},
 }
