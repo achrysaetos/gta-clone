@@ -14,10 +14,12 @@ const MUZZLE_HEIGHT := 1.38
 ## so a crowd in a doorway shuffles past rather than deadlocking.
 const BODY_MASK := Layers.WORLD | Layers.VEHICLE | Layers.PROP
 const PERSONAL_SPACE := 0.7
-const GUN := {"damage": 34.0, "interval": 0.17, "mag": 12, "reload": 1.15, "range": 45.0, "noise": 38.0}
-
-## Fists: punches land within reach and arc (dot with facing), knock back.
-const FISTS := {"damage": 14.0, "interval": 0.45, "reach": 1.4, "arc": 0.45, "knockback": 3.5, "noise": 8.0}
+## The pistol row, for callers written before the weapon table.
+const GUN: Dictionary = Items.WEAPONS["pistol"]
+## Seconds after switching weapons before the new one can be used.
+const SWITCH_TIME := 0.25
+## Extra spread per m/s of the shooter's own speed.
+const MOVING_SPREAD := 0.008
 ## Camera trauma added for the player: firing, landing a punch, being hit
 ## (scaled by damage between hurt_min and hurt_max).
 const SHAKE := {"fire": 0.1, "punch": 0.18, "hurt_min": 0.18, "hurt_max": 0.45}
@@ -53,9 +55,37 @@ var money := 0
 ## 0 = fed, 100 = starving. Rises with time; eating lowers it.
 var hunger := 20.0
 var inventory: Array[String] = []
-var armed := false
-var ammo := 12
-var reserve := 36
+## In hand (an Items.WEAPONS key), and everything carried in slot order.
+var weapon := "fists"
+var weapons: Array[String] = ["fists"]
+## Loaded and spare rounds by weapon id. Spare rounds are kept for weapons not
+## carried, so ammo picked up before its gun is not lost.
+var rounds := {}
+var reserves := {}
+## Holding a gun. Setting it true puts a gun in hand (a pistol if none is
+## carried); setting it false takes every gun away, as an arrest does.
+var armed: bool:
+	get:
+		return Items.WEAPONS[weapon]["kind"] == "gun"
+	set(v):
+		if v and not armed:
+			var guns := weapons.filter(func(w): return Items.WEAPONS[w]["kind"] == "gun")
+			give_weapon(guns[0] if not guns.is_empty() else "pistol")
+		elif not v:
+			weapons.assign(weapons.filter(func(w): return Items.WEAPONS[w]["kind"] != "gun"))
+			if armed:
+				weapon = "fists"
+## Rounds loaded in, and spare for, the weapon in hand.
+var ammo: int:
+	get:
+		return rounds.get(weapon, 0)
+	set(v):
+		rounds[weapon] = v
+var reserve: int:
+	get:
+		return reserves.get(weapon, 0)
+	set(v):
+		reserves[weapon] = v
 var vehicle: Node = null
 ## Set while an outcome (arrest) is playing; controllers must not act.
 var restrained := false
@@ -94,6 +124,8 @@ func _ready() -> void:
 	add_child(rig)
 	rig.build(palette)
 	rig.footstep.connect(_on_footstep)
+	hurt.connect(rig.on_hurt)
+	attacked.connect(rig.on_attacked)
 	_rng.seed = hash(persist_id) ^ (Game.world.world_seed if Game.world else 0)
 	if persist_id != "":
 		Game.register(self)
@@ -142,7 +174,7 @@ func _physics_process(delta: float) -> void:
 		var want := atan2(-face.x, -face.z)
 		rotation.y = lerp_angle(rotation.y, want, clampf(TURN_RATE * delta, 0, 1))
 	var moved := get_real_velocity()
-	rig.animate(delta, Vector2(moved.x, moved.z).length(), aiming, armed and not dead)
+	rig.animate(delta, Vector2(moved.x, moved.z).length(), aiming, armed and not dead, HumanoidRig.pose_for(self), aim_point)
 
 
 func _separation() -> Vector3:
@@ -209,48 +241,79 @@ func can_fire() -> bool:
 	return armed and not dead and vehicle == null and _cooldown <= 0.0 and _reloading <= 0.0
 
 
-## Hitscan shot toward point. Returns the hit result dictionary (empty on miss).
+## Fires the gun in hand toward point: one hitscan ray per pellet. Returns the
+## first pellet's hit result (empty on a miss or when nothing fired).
 func fire_at(point: Vector3) -> Dictionary:
-	if not can_fire():
+	if not can_fire() or not armed:
 		return {}
+	var w := Items.weapon(weapon)
 	if ammo <= 0:
-		_cooldown = GUN["interval"] * 2.0
+		_cooldown = w["interval"] * 2.0
 		reload()
 		Sfx.play("click", global_position)
 		return {}
 	ammo -= 1
-	_cooldown = GUN["interval"]
+	_cooldown = w["interval"]
 	var from := muzzle_position()
-	var dir := (point - from)
-	dir.y = clampf(dir.y, -dir.length() * 0.3, dir.length() * 0.3)
-	dir = dir.normalized()
-	var spread := 0.015 + Vector3(velocity.x, 0, velocity.z).length() * 0.008
-	dir = (dir + Vector3(_rng.randf_range(-spread, spread), _rng.randf_range(-spread, spread) * 0.3, _rng.randf_range(-spread, spread))).normalized()
-	var to := from + dir * GUN["range"]
-	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SHOT_MASK, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	var end: Vector3 = hit.position if hit else to
-	Fx.tracer(from, end)
-	Fx.muzzle(from, dir)
-	Sfx.play("gunshot", from, 2.0)
-	Events.noise.emit(from, GUN["noise"], "gunshot", self)
+	var aim := (point - from)
+	aim.y = clampf(aim.y, -aim.length() * 0.3, aim.length() * 0.3)
+	aim = aim.normalized()
+	var spread: float = w["spread"] + Vector3(velocity.x, 0, velocity.z).length() * MOVING_SPREAD
+	var first := {}
+	# Pellets that hit the same body add up to one blow, so a point-blank
+	# shotgun blast staggers and knocks back once, hard.
+	var blows := {}
+	for i in w["pellets"]:
+		var dir := (aim + Vector3(_rng.randf_range(-spread, spread), _rng.randf_range(-spread, spread) * 0.3, _rng.randf_range(-spread, spread))).normalized()
+		var hit := _trace_pellet(from, dir, w["range"], blows)
+		if i == 0:
+			first = hit
+	Fx.muzzle(from, aim)
+	Sfx.play("gunshot", from, 2.0, w["pitch"])
+	Events.noise.emit(from, w["noise"], "gunshot", self)
 	attacked.emit("gun")
 	if self == Game.player:
-		Fx.shake(SHAKE["fire"])
-	if hit:
-		var target: Object = hit.collider
-		Fx.impact(hit.position, hit.normal, surface_of(target))
-		if target.has_method("take_damage"):
-			target.take_damage(GUN["damage"], self, hit.position, dir)
-		if not target is Humanoid:
-			Sfx.play("impact", hit.position, -6.0)
-		var occupant := _occupant_in_line(target, hit.position, dir)
-		if occupant:
-			Fx.impact(occupant.global_position + occupant.global_basis.y * SEATED_CHEST, -dir, "flesh")
-			occupant.take_damage(GUN["damage"], self, hit.position, dir)
+		Fx.shake(SHAKE["fire"] * sqrt(float(w["pellets"])))
+	for target in blows:
+		var blow: Dictionary = blows[target]
+		var amount: float = w["damage"] * blow["pellets"]
+		if target is Humanoid:
+			target.take_damage(amount, self, blow["at"], blow["dir"], w["harm"])
+			target.velocity += Vector3(blow["dir"].x, 0, blow["dir"].z).normalized() * w["knockback"]
+		else:
+			target.take_damage(amount, self, blow["at"], blow["dir"])
 	if ammo == 0:
 		reload()
+	return first
+
+
+## Casts one pellet, draws it, and books what it struck into `blows`
+## (target -> {pellets, at, dir}).
+func _trace_pellet(from: Vector3, dir: Vector3, reach: float, blows: Dictionary) -> Dictionary:
+	var to := from + dir * reach
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.SHOT_MASK, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	Fx.tracer(from, hit.position if hit else to)
+	if not hit:
+		return hit
+	var target: Object = hit.collider
+	Fx.impact(hit.position, hit.normal, surface_of(target))
+	if not target is Humanoid:
+		Sfx.play("impact", hit.position, -6.0)
+	if target.has_method("take_damage"):
+		_book(blows, target, hit.position, dir)
+	var occupant := _occupant_in_line(target, hit.position, dir)
+	if occupant:
+		Fx.impact(occupant.global_position + occupant.global_basis.y * SEATED_CHEST, -dir, "flesh")
+		_book(blows, occupant, hit.position, dir)
 	return hit
+
+
+static func _book(blows: Dictionary, target: Object, at: Vector3, dir: Vector3) -> void:
+	if blows.has(target):
+		blows[target]["pellets"] += 1
+	else:
+		blows[target] = {"pellets": 1, "at": at, "dir": dir}
 
 
 ## What a shot or blow hitting `target` looks like (an Fx.SURFACES key).
@@ -262,13 +325,15 @@ static func surface_of(target: Object) -> String:
 	return "stone"
 
 
-## Throws a punch at whoever stands within reach in front. Returns who was hit.
-func punch() -> Humanoid:
+## Swings the melee weapon in hand (fists while holding a gun) at whoever
+## stands within its reach in front. Returns who was hit.
+func swing() -> Humanoid:
 	if dead or restrained or vehicle or _cooldown > 0.0:
 		return null
-	_cooldown = FISTS["interval"]
+	var w := Items.weapon("fists" if armed else weapon)
+	_cooldown = w["interval"]
 	attacked.emit("melee")
-	var target := _melee_target()
+	var target := _melee_target(w["reach"], w["arc"])
 	if target == null:
 		return null
 	var dir := target.global_position - global_position
@@ -276,29 +341,71 @@ func punch() -> Humanoid:
 	dir = dir.normalized()
 	var at := target.global_position + Vector3.UP * 1.35
 	Fx.impact(at, -dir, "flesh")
-	Sfx.play("impact", at, -2.0, 1.4)
-	target.take_damage(FISTS["damage"], self, at, dir, "melee")
-	target.velocity += dir * FISTS["knockback"]
-	Events.noise.emit(at, FISTS["noise"], "scuffle", self)
+	Sfx.play("impact", at, -2.0, 1.4 if weapon == "fists" else 0.9)
+	target.take_damage(w["damage"], self, at, dir, w["harm"])
+	target.velocity += dir * w["knockback"]
+	Events.noise.emit(at, w["noise"], "scuffle", self)
 	if self == Game.player:
 		Fx.shake(SHAKE["punch"])
 	return target
 
 
-## The nearest standing person within reach and inside the swing's arc.
-func _melee_target() -> Humanoid:
+## The nearest standing person within reach and inside the swing's arc (dot
+## with facing).
+func _melee_target(reach: float, arc: float) -> Humanoid:
 	var best: Humanoid = null
-	var best_d: float = FISTS["reach"]
+	var best_d := reach
 	for other in get_tree().get_nodes_in_group("humanoid"):
 		if other == self or other.dead or other.inside or other.vehicle:
 			continue
 		var to: Vector3 = other.global_position - global_position
 		to.y = 0.0
 		var d := to.length()
-		if d < best_d and (d < 0.3 or forward().dot(to / d) > FISTS["arc"]):
+		if d < best_d and (d < 0.3 or forward().dot(to / d) > arc):
 			best = other
 			best_d = d
 	return best
+
+
+## Adds a weapon and puts it in hand at once (no switch time). A gun arrives
+## loaded with its spare rounds; one already carried yields only the spare
+## rounds.
+func give_weapon(id: String) -> void:
+	var w := Items.weapon(id)
+	if w["kind"] == "gun":
+		if not id in weapons:
+			rounds[id] = rounds.get(id, w["mag"])
+		reserves[id] = reserves.get(id, 0) + w["spare"]
+	if not id in weapons:
+		weapons.append(id)
+		weapons.sort_custom(func(a, b): return Items.WEAPONS[a]["slot"] < Items.WEAPONS[b]["slot"])
+	if id != weapon:
+		weapon = id
+		_reloading = 0.0
+
+
+## Puts a carried weapon in hand. Returns false if it is not carried.
+func select_weapon(id: String) -> bool:
+	if not id in weapons or dead:
+		return false
+	if id != weapon:
+		weapon = id
+		_reloading = 0.0
+		_cooldown = maxf(_cooldown, SWITCH_TIME)
+	return true
+
+
+## Puts the carried weapon with this slot number in hand.
+func select_slot(slot: int) -> bool:
+	for id in weapons:
+		if Items.WEAPONS[id]["slot"] == slot:
+			return select_weapon(id)
+	return false
+
+
+## Steps through carried weapons in slot order, wrapping around.
+func cycle_weapon(step: int) -> void:
+	select_weapon(weapons[posmod(weapons.find(weapon) + step, weapons.size())])
 
 
 ## The seated occupant a shot entering `target` (a car) at `entry` passes
@@ -315,13 +422,13 @@ func _occupant_in_line(target: Object, entry: Vector3, dir: Vector3) -> Humanoid
 
 
 func reload() -> void:
-	if _reloading > 0.0 or reserve <= 0 or ammo == GUN["mag"]:
+	if not armed or _reloading > 0.0 or reserve <= 0 or ammo == Items.weapon(weapon)["mag"]:
 		return
-	_reloading = GUN["reload"]
+	_reloading = Items.weapon(weapon)["reload"]
 
 
 func _finish_reload() -> void:
-	var take := mini(GUN["mag"] - ammo, reserve)
+	var take := mini(Items.weapon(weapon)["mag"] - ammo, reserve)
 	ammo += take
 	reserve -= take
 
@@ -389,6 +496,10 @@ func add_item(id: String) -> void:
 	var d := Items.def(id)
 	if d.has("money"):
 		money += d["money"]
+	elif d.has("weapon"):
+		give_weapon(d["weapon"])
+	elif d.has("ammo"):
+		reserves[d["ammo"]] = reserves.get(d["ammo"], 0) + d["rounds"]
 	else:
 		inventory.append(id)
 
@@ -421,7 +532,8 @@ func exit_vehicle() -> void:
 func save_state() -> Dictionary:
 	return {
 		"pos": SaveSystem.arr(global_position), "rot": rotation.y, "hp": hp, "dead": dead,
-		"money": money, "hunger": snappedf(hunger, 0.1), "inventory": inventory.duplicate(), "armed": armed, "ammo": ammo, "reserve": reserve,
+		"money": money, "hunger": snappedf(hunger, 0.1), "inventory": inventory.duplicate(),
+		"weapon": weapon, "weapons": weapons.duplicate(), "rounds": rounds.duplicate(), "reserves": reserves.duplicate(),
 		"vehicle": vehicle.persist_id if vehicle else "",
 		"brain": get_node("Brain").save_state() if has_node("Brain") else {},
 		"inside": inside,
@@ -438,9 +550,14 @@ func load_state(d: Dictionary) -> void:
 	money = int(d["money"])
 	hunger = d.get("hunger", hunger)
 	inventory.assign(d["inventory"])
-	armed = d["armed"]
-	ammo = int(d["ammo"])
-	reserve = int(d["reserve"])
+	weapons.assign(d["weapons"])
+	weapon = d["weapon"]
+	rounds.clear()
+	reserves.clear()
+	for id in d["rounds"]:
+		rounds[id] = int(d["rounds"][id])
+	for id in d["reserves"]:
+		reserves[id] = int(d["reserves"][id])
 	if d["dead"] and not dead:
 		die(null, false)
 	if d.get("inside", false) != inside:

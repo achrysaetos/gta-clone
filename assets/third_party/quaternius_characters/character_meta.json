@@ -1,7 +1,26 @@
 {
   "character": {
     "female": {
+      "aim": {
+        "down": -77.27,
+        "neutral": 0.93,
+        "up": 70.55
+      },
+      "builds": {
+        "athletic": {
+          "tris": 13425
+        },
+        "heavy": {
+          "tris": 13425
+        },
+        "regular": {
+          "tris": 13425
+        }
+      },
       "clips": {
+        "Cuffed": {
+          "length": 0.417
+        },
         "Death01": {
           "length": 2.4
         },
@@ -18,7 +37,13 @@
           "length": 0.933,
           "speed": 5.357
         },
+        "Pistol_Aim_Down": {
+          "length": 0.167
+        },
         "Pistol_Aim_Neutral": {
+          "length": 0.167
+        },
+        "Pistol_Aim_Up": {
           "length": 0.167
         },
         "Pistol_Idle": {
@@ -27,12 +52,24 @@
         "Pistol_Shoot": {
           "length": 0.633
         },
+        "Punch_Cross": {
+          "length": 1.0
+        },
+        "Punch_Jab": {
+          "length": 0.867
+        },
         "Sitting_Idle": {
           "length": 1.667
         },
         "Sprint": {
           "length": 0.667,
           "speed": 8.25
+        },
+        "Surrender": {
+          "length": 0.417
+        },
+        "Sword_Attack": {
+          "length": 1.533
         },
         "Walk": {
           "length": 1.333,
@@ -40,6 +77,38 @@
         }
       },
       "collar": 0.7474,
+      "contacts": {
+        "Jog_Fwd": [
+          {
+            "foot": "l",
+            "t": 0.0455
+          },
+          {
+            "foot": "r",
+            "t": 0.5455
+          }
+        ],
+        "Sprint": [
+          {
+            "foot": "l",
+            "t": 0.0
+          },
+          {
+            "foot": "r",
+            "t": 0.5
+          }
+        ],
+        "Walk": [
+          {
+            "foot": "r",
+            "t": 0.4688
+          },
+          {
+            "foot": "l",
+            "t": 0.9688
+          }
+        ]
+      },
       "hairs": [
         "Hair_Buzzed",
         "Hair_SimpleParted",
@@ -48,7 +117,11 @@
         "Hair_BuzzedFemale",
         "Hair_Beard"
       ],
-      "height": 1.79,
+      "hats": [
+        "cap",
+        "chef"
+      ],
+      "height": 1.917,
       "regions": {
         "brows": 6,
         "eyes": 7,
@@ -57,13 +130,32 @@
         "shirt": 1,
         "shoes": 3,
         "skin": 0,
+        "skirt": 5,
         "trunk": 4
       },
-      "tris": 13101,
       "waist": 0.5066
     },
     "male": {
+      "aim": {
+        "down": -77.6,
+        "neutral": 0.58,
+        "up": 70.11
+      },
+      "builds": {
+        "athletic": {
+          "tris": 12817
+        },
+        "heavy": {
+          "tris": 12817
+        },
+        "regular": {
+          "tris": 12818
+        }
+      },
       "clips": {
+        "Cuffed": {
+          "length": 0.417
+        },
         "Death01": {
           "length": 2.4
         },
@@ -80,7 +172,13 @@
           "length": 0.933,
           "speed": 5.357
         },
+        "Pistol_Aim_Down": {
+          "length": 0.167
+        },
         "Pistol_Aim_Neutral": {
+          "length": 0.167
+        },
+        "Pistol_Aim_Up": {
           "length": 0.167
         },
         "Pistol_Idle": {
@@ -89,6 +187,12 @@
         "Pistol_Shoot": {
           "length": 0.633
         },
+        "Punch_Cross": {
+          "length": 1.0
+        },
+        "Punch_Jab": {
+          "length": 0.867
+        },
         "Sitting_Idle": {
           "length": 1.667
         },
@@ -96,12 +200,50 @@
           "length": 0.667,
           "speed": 8.25
         },
+        "Surrender": {
+          "length": 0.417
+        },
+        "Sword_Attack": {
+          "length": 1.533
+        },
         "Walk": {
           "length": 1.333,
           "speed": 0.975
         }
       },
       "collar": 0.7652,
+      "contacts": {
+        "Jog_Fwd": [
+          {
+            "foot": "l",
+            "t": 0.0455
+          },
+          {
+            "foot": "r",
+            "t": 0.5455
+          }
+        ],
+        "Sprint": [
+          {
+            "foot": "l",
+            "t": 0.0
+          },
+          {
+            "foot": "r",
+            "t": 0.5
+          }
+        ],
+        "Walk": [
+          {
+            "foot": "r",
+            "t": 0.4688
+          },
+          {
+            "foot": "l",
+            "t": 0.9688
+          }
+        ]
+      },
       "hairs": [
         "Hair_Buzzed",
         "Hair_SimpleParted",
@@ -110,7 +252,11 @@
         "Hair_BuzzedFemale",
         "Hair_Beard"
       ],
-      "height": 1.84,
+      "hats": [
+        "cap",
+        "chef"
+      ],
+      "height": 1.961,
       "regions": {
         "brows": 6,
         "eyes": 7,
@@ -119,9 +265,9 @@
         "shirt": 1,
         "shoes": 3,
         "skin": 0,
+        "skirt": 5,
         "trunk": 4
       },
-      "tris": 12493,
       "waist": 0.5146
     }
   }
