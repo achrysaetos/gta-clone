@@ -43,7 +43,7 @@ func ignite(by: Node) -> void:
 	time = 0.0
 	_tick = 0.0
 	_show_flames()
-	Sfx.play_at("crash", car().global_position, -4.0, 0.6)
+	Sfx.play("crash", car().global_position, -4.0, 0.6)
 
 
 func _physics_process(delta: float) -> void:

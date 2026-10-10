@@ -53,7 +53,7 @@ func _ready() -> void:
 	ambience.volume_db = -16.0
 	ambience.autoplay = true
 	add_child(ambience)
-	Events.wanted_changed.connect(func(level): Sfx.play_ui("alert" if level > 0 else "relief", -8.0))
+	Events.wanted_changed.connect(func(level): Sfx.play("alert" if level > 0 else "relief", null, -8.0))
 	Events.died.connect(_on_died)
 	Events.player_busted.connect(_on_busted)
 	_build_content()

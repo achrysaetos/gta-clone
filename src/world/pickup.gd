@@ -103,7 +103,7 @@ func interact(actor: Humanoid, action: String) -> void:
 		elif owner_faction != "":
 			actor.money -= Items.def(item_id)["price"]
 			Game.world.economy.deposit(owner_faction, Items.def(item_id)["price"])
-			Sfx.play_at("cash", global_position)
+			Sfx.play("cash", global_position)
 		take(actor)
 		return
 
@@ -113,7 +113,7 @@ func take(actor: Humanoid) -> void:
 		actor.money += Game.world.economy.take_all(owner_faction)
 	else:
 		actor.add_item(item_id)
-	Sfx.play_at("pickup", global_position)
+	Sfx.play("pickup", global_position)
 	Events.toast.emit("+ " + Items.display_name(item_id))
 	_set_taken(true)
 

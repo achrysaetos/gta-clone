@@ -114,8 +114,8 @@ static func explosion(at: Vector3) -> void:
 	var tw := l.create_tween()
 	tw.tween_property(l, "light_energy", 0.0, 0.7)
 	tw.tween_callback(l.queue_free)
-	Sfx.play_at("crash", at, 10.0, 0.45)
-	Sfx.play_at("gunshot", at, 8.0, 0.35)
+	Sfx.play("crash", at, 10.0, 0.45)
+	Sfx.play("gunshot", at, 8.0, 0.35)
 
 
 static func scorch() -> Decal:
