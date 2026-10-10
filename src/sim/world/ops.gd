@@ -588,9 +588,14 @@ static func _source(view: Store, step: IR.Step, actor: int, slots: Dictionary, i
 		var f := arg(step, "from", actor, slots)
 		return f if view.cat_is(f, input) and _units(view, f) >= n and view.state_of(f) != &"retired" else -1
 	for e in view.contents(actor):
-		if view.cat_is(e, input) and _units(view, e) >= n and view.state_of(e) != &"retired":
+		if view.cat_is(e, input) and _units(view, e) >= n and view.state_of(e) != &"retired" and not _written(view, e):
 			return e
 	return -1
+
+
+## A thing with writing on it (a letter) is not blank stock to make from.
+static func _written(view: Store, e: int) -> bool:
+	return view.get_c(e, &"text").get("body", "") != "" or view.get_c(e, &"text").get("carries", -1) >= 0
 
 
 static func _units(view: Store, e: int) -> int:

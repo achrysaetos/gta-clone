@@ -161,6 +161,11 @@ func advance(budget: int) -> void:
 			_step(r)
 		if Time.get_ticks_usec() - t0 >= budget:
 			break
+	if not _dirty.is_empty():
+		for id in ids:
+			var r: IR.Run = _runs.get(id)
+			if r != null and r.state == IR.Run.State.WAITING:
+				_check_wait(r)
 	if not _dirty.is_empty() or _frame % 60 == 0:
 		_settle_commitments()
 	_dirty.clear()

@@ -47,11 +47,40 @@ static func fixture(seed_value: int) -> Store:
 	return s
 
 
+## Detached interpreters live outside the tree; release() frees them.
+static var _made: Array[Interp] = []
+
+
 static func detached(store: Store) -> Interp:
 	var i := Interp.new()
+	_made.append(i)
 	i.store = store
 	i._seeded = true
 	return i
+
+
+## Walks the player through a run's body steps until it ends. true when it
+## finished with its goal met.
+static func follow(h: GameHarness, interp: Interp, id: int, timeout := 60.0) -> bool:
+	var frames := int(timeout * 60)
+	while frames > 0:
+		var r := interp.run(id)
+		if r == null or r.state == IR.Run.State.DONE or r.state == IR.Run.State.FAILED:
+			break
+		var b := interp.body_intent(id)
+		if b.kind != IR.BodyIntent.Kind.IDLE and b.pos.is_finite():
+			await h.walk_to(b.pos, 20.0, 1.2)
+			frames -= 1200
+		await h.step()
+		frames -= 1
+	var end := interp.run(id)
+	return end != null and end.state == IR.Run.State.DONE
+
+
+static func release() -> void:
+	for i in _made:
+		i.free()
+	_made.clear()
 
 
 ## A random program the parser accepts: handles name fixture entities as
