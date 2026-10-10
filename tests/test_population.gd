@@ -108,3 +108,73 @@ func test_walkers_cross_at_crossings(h: GameHarness) -> void:
 			if not at_crossing:
 				jaywalks[n.persist_id] = "%s" % str(Vector2(p.x, p.z).snapped(Vector2(0.1, 0.1)))
 	h.check(jaywalks.is_empty(), "no walking resident on the road away from a crossing: %s" % str(jaywalks))
+
+
+func _interior(id: String) -> AABB:
+	for row in LevelMicro.data()["interiors"]:
+		if row["id"] == id:
+			return Building.footprint(row)
+	return AABB()
+
+
+## Runs the clock from just before `row` of the resident's schedule until the
+## resident has been inside `box`, or the slot is over.
+func _visits(h: GameHarness, n: Humanoid, row: Dictionary, box: AABB) -> bool:
+	await h.set_hour(fposmod(row["at"] - 0.05, 24.0))
+	for i in int(1.5 / 24.0 * World.DAY_SECONDS * 60):
+		await h.step()
+		if box.has_point(n.global_position + Vector3.UP * 0.5):
+			return true
+	h.note("%s at %s, %.2f h" % [n.display_name, str(n.global_position), h.world.hour()])
+	return false
+
+
+func test_residents_eat_at_the_diner_and_live_in_the_lobby(h: GameHarness) -> void:
+	var places := {}
+	for n in _residents(h):
+		for row in n.get_node("Brain").schedule:
+			places[row["place"]] = places.get(row["place"], 0) + 1
+	h.note("schedule rows per place: %s" % str(places))
+	for p in ["home_lobby", "diner", "bench_diner_1", "bench_laundromat"]:
+		h.check(places.has(p), "some resident's schedule uses %s" % p)
+	var diner := _interior("diner")
+	var diners := {}
+	await h.set_hour(11.9)
+	for i in int(1.2 / 24.0 * World.DAY_SECONDS * 60):
+		await h.step()
+		if i % 10 == 0:
+			for n in _residents(h):
+				if not n.inside and diner.has_point(n.global_position + Vector3.UP * 0.5):
+					diners[n.display_name] = true
+	h.note("in the diner over lunch: %s" % str(diners.keys()))
+	h.check(diners.size() >= 2, "residents walk into the diner at lunch (%d)" % diners.size())
+	for n in _residents(h):
+		var sched: Array = n.get_node("Brain").schedule
+		var home_rows := sched.filter(func(r): return r["place"] == "home_lobby" and r["at"] > 0.0)
+		if home_rows.is_empty():
+			continue
+		h.check(await _visits(h, n, home_rows[0], _interior("lobby")), "%s walked home into the lobby" % n.display_name)
+		for i in 5 * 60:
+			if n.inside:
+				break
+			await h.step()
+		h.check(n.inside and _interior("lobby").has_point(n.global_position + Vector3.UP * 0.5), "%s is indoors at home in the lobby" % n.display_name)
+		break
+
+
+func test_no_resident_stays_stuck_outdoors(h: GameHarness) -> void:
+	for hour in [12.5, 20.5]:
+		await h.set_hour(hour)
+		await h.seconds(20.0)
+		var stuck := {}
+		for n in _residents(h):
+			stuck[n] = n.global_position
+		for period in 3:
+			await h.seconds(10.0)
+			for n in stuck.keys():
+				if n.inside or n.sitting or n.global_position.distance_to(stuck[n]) > 0.3:
+					stuck.erase(n)
+				else:
+					stuck[n] = n.global_position
+		var where: Array = stuck.keys().map(func(n): return "%s@%s" % [n.display_name, str(Vector2(n.global_position.x, n.global_position.z).snapped(Vector2(0.1, 0.1)))])
+		h.check(stuck.is_empty(), "%.1f h: no resident stood still outdoors for 30 s: %s" % [hour, str(where)])

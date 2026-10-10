@@ -11,7 +11,8 @@ const PANTS := ["2e3440", "3a4a5c", "ddd6c8", "5b4a3a", "1d2333", "6a6f5a"]
 const HAIR := ["1a1310", "3b2a1e", "8a6a3a", "b7a58a", "2a1d17", "d8d0c0"]
 
 ## Archetype -> schedule template: [hour, activity, place-kind]. Place kinds
-## resolve to a concrete place per resident ("home", "work", or a named pool).
+## resolve to a concrete place per resident ("home", "work", "shop" picks one
+## of the places marked "food", or a named pool).
 const ARCHETYPES := {
 	"worker": [[0.0, "home", "home"], [7.5, "work", "work"], [12.0, "shop", "shop"], [12.6, "sit", "bench"], [13.2, "work", "work"],
 		[17.5, "stroll", "stroll"], [19.0, "shop", "shop"], [19.5, "home", "home"]],
@@ -26,12 +27,14 @@ static func generate(rng: RandomNumberGenerator, places: Dictionary, count: int)
 	var homes := _keys_with(places, "home_")
 	var works := _keys_with(places, "work_")
 	var benches := _keys_with(places, "bench_")
+	var foods := places.keys().filter(func(k): return places[k].get("food", false))
+	foods.sort()
 	var archetypes := ARCHETYPES.keys()
 	var out := []
 	for i in count:
 		var arch: String = archetypes[[0, 0, 0, 1, 2][rng.randi() % 5]]
 		var resolve := {"home": homes[rng.randi() % homes.size()], "work": works[rng.randi() % works.size()],
-			"bench": benches[rng.randi() % benches.size()], "shop": "shop", "stroll": "stroll"}
+			"bench": benches[rng.randi() % benches.size()], "shop": foods[rng.randi() % foods.size()], "stroll": "stroll"}
 		var jitter := rng.randf_range(-0.4, 0.4)
 		var schedule := []
 		for row in ARCHETYPES[arch]:

@@ -7,8 +7,28 @@ const WALK := 6.0
 const HALF_WIDTH := 1.6
 
 
+## All-red seconds at the start of the closed phase: cars already stop, walkers
+## still wait, so a car too close to stop when the phase turns clears the band
+## before anyone steps out.
+const CLEARANCE := 2.0
+
+
 static func walk(c: Dictionary) -> bool:
-	return fposmod(Game.sim_time + c["at"] * 1.37, CYCLE) < WALK
+	var p := _phase(c)
+	return p >= CLEARANCE and p < WALK
+
+
+static func closed_to_cars(c: Dictionary) -> bool:
+	return _phase(c) < WALK
+
+
+## In the all-red: a car that can no longer stop before the band carries on.
+static func clearing(c: Dictionary) -> bool:
+	return _phase(c) < CLEARANCE
+
+
+static func _phase(c: Dictionary) -> float:
+	return fposmod(Game.sim_time + c["at"] * 1.37, CYCLE)
 
 
 ## True if p is on the crossing's striped band within the road.

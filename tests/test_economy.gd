@@ -38,10 +38,11 @@ func test_robbing_the_register_takes_the_till(h: GameHarness) -> void:
 func test_hungry_resident_detours_to_the_shop(h: GameHarness) -> void:
 	await h.set_hour(15.0)
 	var walker: Humanoid = null
+	var shop: Vector3 = LevelMicro.data()["places"]["shop"]["pos"]
 	for n in _res(h):
 		if not n.inside and n.get_node("Brain").schedule[Population.current(n.get_node("Brain").schedule, 15.0)]["do"] == "stroll":
-			walker = n
-			break
+			if walker == null or n.global_position.distance_to(shop) < walker.global_position.distance_to(shop):
+				walker = n
 	h.check(walker != null, "found a strolling resident")
 	if walker == null:
 		return
@@ -57,9 +58,10 @@ func test_hungry_resident_detours_to_the_shop(h: GameHarness) -> void:
 	h.check(h.world.economy.balance("shop") > till, "paid the shop")
 
 
-func test_no_food_when_the_shopkeeper_is_gone(h: GameHarness) -> void:
+func test_no_food_when_every_vendor_is_gone(h: GameHarness) -> void:
 	await h.set_hour(15.0)
-	(Game.entity("npc_shopkeeper") as Humanoid).die(null, false)
+	for v in h.tree.get_nodes_in_group("vendor"):
+		v.die(null, false)
 	for n in _res(h):
 		n.hunger = 90.0
 	var till := h.world.economy.balance("shop")

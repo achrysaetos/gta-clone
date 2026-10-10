@@ -292,15 +292,19 @@ func _probe() -> float:
 	return minf(_pedestrian_ahead(reach), _red_crossing_ahead(reach))
 
 
-## Distance to the band of a crossing in its walk phase. A car already on
-## the band carries on rather than stopping on the stripes.
+## Distance to the band of a crossing closed to cars. A car already on the
+## band, or one too close to stop when it closes, carries on rather than
+## stopping on the stripes.
 func _red_crossing_ahead(reach: float) -> float:
+	var v := car.speed()
 	for c in crossings:
-		if Crossings.in_band(c, car.global_position) or not Crossings.walk(c):
+		if Crossings.in_band(c, car.global_position) or not Crossings.closed_to_cars(c):
 			continue
 		var d := 0.0
 		while d < reach:
 			if Crossings.in_band(c, _route_point(s + HALF_LENGTH + d)):
+				if Crossings.clearing(c) and d < v * v / (2.0 * HARD_DECEL):
+					break
 				return d
 			d += PROBE_STEP / 2.0
 	return INF

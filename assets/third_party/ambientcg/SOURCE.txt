@@ -6,6 +6,7 @@ Asphalt025C         https://ambientcg.com/view?id=Asphalt025C             Color,
 Concrete034         https://ambientcg.com/view?id=Concrete034             Color, NormalGL, Roughness
 Ground085           https://ambientcg.com/view?id=Ground085               Color, NormalGL, Roughness
 PavingStones128     https://ambientcg.com/view?id=PavingStones128         Color, NormalGL, Roughness
+Grass004            https://ambientcg.com/view?id=Grass004                Color, NormalGL, Roughness (added 2026-10-10, integrate-world)
 Bricks085           https://ambientcg.com/view?id=Bricks085               Color, NormalGL
 Plaster001          https://ambientcg.com/view?id=Plaster001              Color, NormalGL
 AsphaltDamageSet001 https://ambientcg.com/view?id=AsphaltDamageSet001     decals/damage_*.png (Color + Opacity, cropped per patch)

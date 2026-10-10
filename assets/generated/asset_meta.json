@@ -41,10 +41,20 @@
       ]
     }
   },
+  "back_door": {
+    "wall_plane": "z=0.06 behind the origin (Godot)"
+  },
   "barrier": {
     "length_axis": "X (Godot)"
   },
+  "bed": {
+    "head": "-Z (Godot)"
+  },
   "bench": {
+    "front": "-Z (Godot)"
+  },
+  "booth": {
+    "seat_height": 0.46,
     "front": "-Z (Godot)"
   },
   "car_hatch": {
@@ -591,6 +601,7 @@
     "customer_side": "-Z (Godot)",
     "register_screen_faces": "+Z (Godot, cashier)"
   },
+  "crates": {},
   "crosswalk_tile": {
     "size": [
       8,
@@ -599,6 +610,7 @@
     "surface_y": 0.02,
     "stripes_along": "Z (Godot)"
   },
+  "diner_table": {},
   "door": {
     "origin": "hinge edge, bottom",
     "leaf_extends": "+X (Godot)",
@@ -611,6 +623,17 @@
   "dumpster": {
     "front": "-Z (Godot)"
   },
+  "fire_escape": {
+    "depth": 1.2,
+    "landings": [
+      3.2,
+      6.2,
+      9.2
+    ]
+  },
+  "fountain": {
+    "radius": 2.2
+  },
   "fridge": {
     "size": [
       1.2,
@@ -619,6 +642,7 @@
     ],
     "front": "-Z (Godot)"
   },
+  "hedge": {},
   "hydrant": {},
   "hydrant_broken": {
     "spray_origin_godot": [
@@ -641,6 +665,7 @@
     "lies_toward": "-Z (Godot)",
     "length": 4.72
   },
+  "mailboxes": {},
   "medkit": {
     "real_scale": 1.3
   },
@@ -668,6 +693,8 @@
       ]
     }
   },
+  "park_tree": {},
+  "picnic_table": {},
   "pistol": {
     "origin": "grip",
     "muzzle_godot": [
@@ -676,6 +703,7 @@
       -0.153
     ]
   },
+  "planter": {},
   "road_tile": {
     "size": [
       8,
@@ -704,9 +732,12 @@
   "soda_can": {
     "real_scale": 1.3
   },
+  "sofa": {},
+  "stool": {},
   "street_tree": {},
   "traffic_cone": {},
   "trash_bin": {},
+  "washer": {},
   "watch_box": {
     "real_scale": 1.3
   },
