@@ -233,7 +233,11 @@ func test_responding_patrol_car_is_a_pursuer_blip(h: GameHarness) -> void:
 			break
 	h.check(near_car.call(), "still a pursuer as it closes in")
 	h.check(h.world.hud.minimap.live_blips().all(func(b): return b["kind"] != "pursuer" or b["pos"].distance_to(h.player.global_position) < Minimap.METERS * 2.0), "units parked off the map are not pursuers")
+	h.note("patrol car %.0f m from the player" % unit.car.global_position.distance_to(h.player.global_position))
+	h.world.camera.target = unit.car
 	h.world.camera.zoom = 22.0
+	h.world.camera.snap()
 	h.tree.paused = true
 	await h.shot("hud_police_pursuit")
 	h.tree.paused = false
+	h.world.camera.target = h.player

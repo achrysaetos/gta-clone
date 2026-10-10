@@ -92,3 +92,40 @@ All are recorded per file in `assets/third_party/audio/SOURCE.txt` and `assets/t
 | 4.6d | camera owner | Move rotate step and zoom sensitivity into `IsoCamera` and delete the HUD intercept | test_camera_settings_apply still green |
 | 4.6e | ui-audio | Listening pass on skid, siren seam, crowd murmur and stingers; source a CC0 music bed for the Music bus | cues judged by ear; music plays on the title |
 | 4.6f | gates | Re-measure test_perf on a quiet machine against bceddf8 | branch p95 within 4 ms with the HUD on |
+
+## Integration
+
+Merged by integrate-ui onto milestone-1 at b70d47c (merge commit 991dd0f). The only textual conflict was `src/core/game.gd` ACTIONS, resolved by keeping both `melee` and `pause`.
+
+### Semantic failures and their root causes
+
+- `test_audio:test_footsteps_follow_the_ground` failed with 0 shop footsteps. The test steered the player left from the shop spawn, into a shelf 1 m away. The old rig counted footsteps from the intended speed, so it kept stepping while pressed against the shelf. The characters rig counts from real velocity and goes quiet. The rig is right and the staging was wrong. The test now runs down the open aisle (-Z) and hears 2 wood steps (measured).
+- `test_menus:test_hud_shows_wanted_and_pursuers` failed on "no pursuer blips once the heat is off". The police port made `Law.wanted` a read-only per-suspect getter, so `law.wanted = 0` did nothing. The test now calls `law.clear()`. No assertion changed.
+- `test_car_fire` flaked (measured: 3 of 8 and 2 of 14 runs failed on "and throws them back" and "someone witnessed the arson"). Instrumented runs showed identical wreck time and car pose but different bystander positions after the blast. Weapon spread used the global `randf`, which Godot seeds randomly at startup. Each `Humanoid` now has its own RNG seeded from `hash(persist_id) ^ world_seed`. After the fix, 10 instrumented runs printed bit-identical traces and 10 clean runs passed (measured). `tests/test_firefight.gd:test_the_same_shots_land_in_the_same_places` fails without the fix.
+
+### Also landed
+
+- The radar skips hidden bodies. Law sends every security member after a suspect, including officers parked hidden off the map, so a pursuer blip sat at the garage. Pursuer blips at 2 stars went from 3 to 2 (measured). The new `test_responding_patrol_car_is_a_pursuer_blip` covers it and fails without the fix.
+- Police cars were not added to a `pursuer` group. Their officers' brains are already `engaged()` while responding, so the radar shows the patrol car without it (measured: the new test passes with no group change).
+- Cars play the skid cue past 3 m/s of sideways slip or on a moving handbrake (`test_tires_skid_only_when_sliding`, fails without the wiring). Police sirens play the CC0 siren cue. The synthesized `CarFx.siren_stream` is deleted. Neither was judged by ear.
+
+### Measured
+
+- `tools/test.sh`: 112 passed, 0 failed at load 4-5 before the last commits. The commit hooks saw only `test_perf:test_frame_budget_while_driving` fail at load 4-7. One full-suite run printed sim-only frame p50 2.15 ms, p95 3.60 ms, max 4.51 ms. The coordinator should rerun test_perf on an idle machine.
+- HUD frame cost: HUD 0.020 ms, radar blips 0.027 ms, ambience mix 0.001 ms per frame.
+
+- `WINDOWED=1 tools/test.sh test_menus --shots evidence/shots`: 10 passed, 0 failed. A first windowed attempt stalled in `test_title_new_game_and_quit_to_title` until the 600 s alarm while another agent's windowed Godot was open. The rerun on a free screen passed (inferred cause: occluded window stops frame_post_draw).
+- `for i in $(seq 10); do tools/test.sh test_car_fire; done`: 10 of 10 passed.
+
+### Shots
+
+- `docs/evidence/integrate-ui_hud_wanted_radar.png`. Two stars, "Security! Freeze!", and red pursuer blips on the radar beside blue car blips.
+- `docs/evidence/integrate-ui_police_pursuit.png`. The camera follows the responding patrol car at the central junction with its light bar lit. It was 82 m from the player after 10 s, held up at the junction beside a van (see 4.6g).
+
+### Follow-up backlog rows
+
+| id | track | item | acceptance |
+|---|---|---|---|
+| 4.6g | vehicles/police | A patrol car that comes up behind a traffic car in its lane deadlocks. The traffic car yields to the siren by stopping in the lane, the patrol car stops behind it, backs out after 3 s, and returns. Seen with car_traffic_2 at x=97.5 on the east road, the patrol car shuttling between x=104 and x=111 for 20 s with the suspect on foot near (6, -1). | a responding unit gets past a yielding car within 5 s |
+| 4.6h | ui-audio | Listening pass on the skid threshold (3 m/s) and the CC0 siren seam now that both play in game | judged by ear |
+| 4.6i | fx | `Fx._glow` sets `cast_shadow` on a material, which logs "SpatialMaterial remapped parameter not found" for every tracer and muzzle flash | no warning per shot |
