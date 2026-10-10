@@ -67,9 +67,15 @@ void fragment() {
 		rough = mix(rough, 0.95, m);
 	}
 	if (paint_color.a > 0.0) {
-		float keep = smoothstep(0.25, 0.45, texture(macro_noise, p * 0.9).r + n_hi * 0.3);
-		alb = mix(alb, paint_color.rgb, keep * paint_color.a);
+		// Lightly worn: thin spots keep most of the paint, and the asphalt's grain
+		// shows through faintly. Full wear-through against near-black asphalt read
+		// as black blotches.
+		float wear = texture(macro_noise, p * 0.9).r + n_hi * 0.3;
+		float keep = mix(0.7, 1.0, smoothstep(0.3, 0.5, wear));
+		float grit = mix(0.82, 1.0, smoothstep(0.03, 0.15, dot(alb, vec3(0.333))));
+		alb = mix(alb, paint_color.rgb * grit, keep * paint_color.a);
 		rough = mix(rough, 0.6, keep);
+		slope *= 1.0 - 0.7 * keep;
 	}
 	if (joint_spacing > 0.0) {
 		vec2 g = abs(fract(p / joint_spacing + 0.5) - 0.5) * joint_spacing;
