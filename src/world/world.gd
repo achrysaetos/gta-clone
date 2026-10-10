@@ -117,6 +117,7 @@ func _build_content() -> void:
 		NycBuilder.bake_tiles(nav, ext)
 	else:
 		WorldBuilder.build(_content, nav, data, rng)
+		Interiors.build_micro(_content, nav, data)
 		GroundDetail.scatter(_content, data, world_seed)
 		nav.bake_navigation_mesh(false)
 	_spawn_player(data["player"])

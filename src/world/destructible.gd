@@ -21,11 +21,27 @@ const KINDS := {
 		"capacity": 20, "hide": true, "climb": true, "push": true},
 	"chair": {"hp": 20.0, "break_speed": 2.5, "slowdown": 0.97, "size": Vector3(0.4, 0.78, 0.4), "effects": [], "debris": Color(0.5, 0.36, 0.22), "fuel": 15.0,
 		"mesh": "stool", "mass": 5.0, "sit": true, "wedge": true},
-	## The rented apartment's bed (sleep) and shelf stash (Goods.APARTMENT).
-	"bed": {"hp": 200.0, "break_speed": 30.0, "slowdown": 0.3, "size": Vector3(1.1, 0.6, 2.1), "effects": [], "debris": Color(0.5, 0.45, 0.4), "fuel": 60.0,
-		"sleep": true},
+	## Beds sleep (the rented apartment, Goods.APARTMENT); the stash is that apartment's shelf.
 	"stash": {"hp": 300.0, "break_speed": 30.0, "slowdown": 0.3, "size": Vector3(2.0, 1.6, 0.5), "effects": [], "debris": Color(0.45, 0.32, 0.2),
 		"mesh": "shelf", "capacity": 12},
+	# Generated interiors (src/world/interiors): sizes match the GLBs' footprints.
+	"bed": {"hp": 60.0, "break_speed": 6.0, "slowdown": 0.8, "size": Vector3(1.5, 0.55, 2.1), "effects": [], "debris": Color(0.55, 0.42, 0.3), "fuel": 60.0,
+		"sleep": true},
+	"sofa": {"hp": 50.0, "break_speed": 5.0, "slowdown": 0.85, "size": Vector3(2.0, 0.85, 0.85), "effects": [], "debris": Color(0.25, 0.5, 0.52), "fuel": 50.0,
+		"sit": true, "push": true},
+	"wardrobe": {"hp": 70.0, "break_speed": 6.0, "slowdown": 0.8, "size": Vector3(1.0, 2.0, 0.6), "effects": [], "debris": Color(0.52, 0.38, 0.26), "fuel": 40.0,
+		"hide": true, "capacity": 6},
+	"fridge": {"hp": 120.0, "break_speed": 8.0, "slowdown": 0.7, "size": Vector3(1.2, 2.0, 0.8), "effects": [], "debris": Color(0.85, 0.86, 0.84), "capacity": 8},
+	"shelf": {"hp": 40.0, "break_speed": 4.0, "slowdown": 0.85, "size": Vector3(2.0, 1.6, 0.5), "effects": ["litter"], "debris": Color(0.5, 0.4, 0.3), "fuel": 30.0,
+		"capacity": 10},
+	"desk": {"hp": 40.0, "break_speed": 4.0, "slowdown": 0.85, "size": Vector3(1.1, 0.76, 0.7), "effects": [], "debris": Color(0.85, 0.84, 0.8), "fuel": 20.0,
+		"mesh": "diner_table", "climb": true, "capacity": 3},
+	"counter": {"hp": 80.0, "break_speed": 6.0, "slowdown": 0.8, "size": Vector3(2.4, 1.0, 0.7), "effects": [], "debris": Color(0.6, 0.55, 0.5), "fuel": 25.0,
+		"climb": true, "capacity": 6},
+	"mailboxes": {"hp": 90.0, "break_speed": 6.0, "slowdown": 0.8, "size": Vector3(1.2, 1.6, 0.4), "effects": [], "debris": Color(0.4, 0.42, 0.45), "capacity": 12},
+	"planter": {"hp": 50.0, "break_speed": 4.0, "slowdown": 0.85, "size": Vector3(1.6, 0.45, 0.6), "effects": [], "debris": Color(0.4, 0.38, 0.35), "push": true},
+	"crates": {"hp": 30.0, "break_speed": 3.0, "slowdown": 0.9, "size": Vector3(1.2, 1.02, 1.0), "effects": ["litter"], "debris": Color(0.7, 0.55, 0.35), "fuel": 35.0,
+		"climb": true, "push": true, "capacity": 8},
 }
 ## Damage a thrown prop deals per kg per m/s of impact speed.
 const THROW_DAMAGE := 0.5
