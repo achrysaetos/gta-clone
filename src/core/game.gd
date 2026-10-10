@@ -33,6 +33,8 @@ const ACTIONS := {
 	"weapon_next": [KEY_X],
 	"talk": [KEY_T],
 	"journal": [KEY_J],
+	"phone": [KEY_TAB],
+	"phone_select": [KEY_ENTER, KEY_KP_ENTER],
 }
 
 var world: Node = null

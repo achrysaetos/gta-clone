@@ -16,3 +16,6 @@ signal player_busted()
 signal toast(text: String)
 ## A vehicle blew up at `position`; `cause` is whoever wrecked it, or null.
 signal exploded(vehicle: Node, position: Vector3, cause: Node)
+## A text for the player's phone. from: the sender's persist id ("" for a
+## service), name: what the phone shows, kind: a tag such as "bank".
+signal phone_message(from: String, name: String, text: String, kind: String)

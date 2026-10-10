@@ -42,6 +42,15 @@ const KINDS := {
 	"planter": {"hp": 50.0, "break_speed": 4.0, "slowdown": 0.85, "size": Vector3(1.6, 0.45, 0.6), "effects": [], "debris": Color(0.4, 0.38, 0.35), "push": true},
 	"crates": {"hp": 30.0, "break_speed": 3.0, "slowdown": 0.9, "size": Vector3(1.2, 1.02, 1.0), "effects": ["litter"], "debris": Color(0.7, 0.55, 0.35), "fuel": 35.0,
 		"climb": true, "push": true, "capacity": 8},
+	## dailylife: a cash machine against a wall (Economy bank accounts). No art
+	## kit piece exists, so `parts` builds it from boxes: [size, center, color].
+	"atm": {"hp": 150.0, "break_speed": 10.0, "slowdown": 0.6, "size": Vector3(0.8, 1.7, 0.55), "effects": ["glass"], "debris": Color(0.3, 0.33, 0.36),
+		"atm": true, "parts": [
+			[Vector3(0.8, 1.7, 0.55), Vector3(0, 0.85, 0), Color("3a4048")],
+			[Vector3(0.6, 0.42, 0.04), Vector3(0, 1.28, -0.285), Color("6fc0d8")],
+			[Vector3(0.66, 0.08, 0.2), Vector3(0, 1.0, -0.36), Color("23262b")],
+			[Vector3(0.8, 0.16, 0.57), Vector3(0, 1.62, 0), Color("c2463a")],
+		]},
 }
 ## Damage a thrown prop deals per kg per m/s of impact speed.
 const THROW_DAMAGE := 0.5
@@ -163,7 +172,13 @@ func verb_props(actor: Humanoid) -> Dictionary:
 		"sittable": whole and k.get("sit", false),
 		"pushable": whole and k.get("push", false) and occupant == "",
 		"sleepable": whole and k.get("sleep", false),
-		"rented": Game.world.economy.career.rented(),
+		"rented": Game.world.economy.property.has_home(),
+		"atm": whole and k.get("atm", false),
+		"bank": Game.world.economy.balance(Economy.bank_of(actor)),
+		"cash": actor.money,
+		"atm_note": Economy.ATM_NOTE,
+		"bank_funds": Game.world.economy.balance(Economy.bank_of(actor)) > 0,
+		"cash_on_hand": actor.money > 0,
 	}
 
 
@@ -306,6 +321,8 @@ func _load_visual(name_: String, optional := false) -> Node3D:
 		return n
 	if optional:
 		return null
+	if KINDS[kind].has("parts"):
+		return _parts(KINDS[kind]["parts"])
 	var m := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = KINDS[kind]["size"]
@@ -319,6 +336,22 @@ func _load_visual(name_: String, optional := false) -> Node3D:
 		mat.roughness = 0.05
 	m.material_override = mat
 	return m
+
+
+## A visual built from colored boxes, for kinds with no art kit piece.
+static func _parts(parts: Array) -> Node3D:
+	var root := Node3D.new()
+	for p in parts:
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = p[0]
+		m.mesh = bm
+		m.position = p[1]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = p[2]
+		m.material_override = mat
+		root.add_child(m)
+	return root
 
 
 func take_damage(amount: float, source: Node, _at: Vector3, dir: Vector3) -> void:
