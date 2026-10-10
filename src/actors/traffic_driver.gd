@@ -364,7 +364,7 @@ func _throttle(want: float, v: float) -> void:
 
 
 func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
-	if kind != "gunshot" or source == body or not driving():
+	if kind not in ["gunshot", "explosion"] or source == body or not driving():
 		return
 	var d := car.global_position.distance_to(at)
 	if d > radius:

@@ -31,6 +31,12 @@ const DETAIN_TIME := 6.0
 ## within the last SHOT_MEMORY seconds; below it, it arrests.
 const LETHAL_STARS := 3
 const SHOT_MEMORY := 30.0
+## A blast this close knocks the body about: the brain lets go of it for
+## KNOCK_TIME. Anyone who heard it runs from the blast, not from whoever set
+## it off, for BLAST_FEAR seconds.
+const KNOCK_RANGE := CarFire.BLAST_RADIUS + 1.0
+const KNOCK_TIME := 0.6
+const BLAST_FEAR := 4.0
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
 ## reports_on_own_faction: any crime against its own faction is reported.
@@ -91,6 +97,8 @@ var _grievances := {}
 var _case := ""
 ## Security: actor id -> sim time this officer last heard them fire.
 var _heard_fire := {}
+var _knocked_until := -INF
+var _blast_until := -INF
 
 
 func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array = [], p_places := {}, p_stroll: Array = [], p_crossings: Array = []) -> void:
@@ -157,6 +165,9 @@ func _physics_process(delta: float) -> void:
 	if body.inside:
 		_tick_inside()
 		return
+	if Game.sim_time < _knocked_until:
+		body.move_dir = Vector3.ZERO
+		return
 	_perceive_t -= delta
 	if _perceive_t <= 0.0:
 		_perceive_t = PERCEIVE_INTERVAL
@@ -209,8 +220,9 @@ func _on_crime(crime: Dictionary) -> void:
 		_hold_against(crime["actor_id"], _grievance(crime))
 	if state in [State.SURRENDER, State.DETAINED]:
 		return
-	_threat = actor
-	_threat_pos = actor.global_position
+	if role == "guard" or Game.sim_time >= _blast_until:
+		_threat = actor
+		_threat_pos = actor.global_position
 	if role == "guard":
 		Events.crime_reported.emit(body, crime)
 		if state not in [State.PURSUE]:
@@ -244,6 +256,15 @@ func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
 		return
 	if role == "guard" and kind == "gunshot" and source is Humanoid:
 		_heard_fire[source.persist_id] = Game.sim_time
+	if kind == "explosion":
+		if body.global_position.distance_to(at) < KNOCK_RANGE:
+			_knocked_until = Game.sim_time + KNOCK_TIME
+		if role != "guard" and body.vehicle == null and state not in [State.SURRENDER, State.DETAINED]:
+			_threat = null
+			_threat_pos = at
+			_blast_until = Game.sim_time + BLAST_FEAR
+			_enter(State.COWER if _cfg["cower"] else State.FLEE)
+			return
 	if kind in ["gunshot", "fire"] and role != "guard" and state in [State.ROUTINE, State.REPORT]:
 		_threat = source
 		_threat_pos = at
