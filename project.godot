@@ -21,6 +21,7 @@ Game="*res://src/core/game.gd"
 Events="*res://src/core/events.gd"
 Sfx="*res://src/fx/sfx.gd"
 SaveSystem="*res://src/core/save_system.gd"
+Talk="*res://src/sim/dialogue/talk.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

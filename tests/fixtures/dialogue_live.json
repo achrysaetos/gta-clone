@@ -1,0 +1,352 @@
+{
+	"summary": {
+		"actions_valid": 4,
+		"llm_replies": 5,
+		"ms_max": 8242,
+		"ms_median": 6509,
+		"ms_min": 5169,
+		"recorded": "2026-10-10T05:37:07",
+		"turns": 5,
+		"url": "http://127.0.0.1:8080"
+	},
+	"turns": [
+		{
+			"context": {
+				"following": false,
+				"npc": {
+					"doing": "working",
+					"faction": "shop",
+					"hunger": 20,
+					"id": "npc_shopkeeper",
+					"inventory": [],
+					"money": 8,
+					"mood": "calm",
+					"name": "Marta",
+					"role": "shopkeeper"
+				},
+				"place": "shop",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"money": 100,
+					"name": "You",
+					"opinion": 0.0,
+					"wanted": 0,
+					"weapon": "pistol"
+				},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "watch",
+						"lowest": 84,
+						"name": "Gold Watch",
+						"price": 120,
+						"stock": 1
+					},
+					{
+						"item": "medkit",
+						"lowest": 18,
+						"name": "Medkit",
+						"price": 25,
+						"stock": 1
+					},
+					{
+						"item": "soda",
+						"lowest": 3,
+						"name": "Soda",
+						"price": 3,
+						"stock": 2
+					},
+					{
+						"item": "lighter",
+						"lowest": 2,
+						"name": "Lighter",
+						"price": 2,
+						"stock": 1
+					},
+					{
+						"item": "chips",
+						"lowest": 3,
+						"name": "Chips",
+						"price": 4,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:30",
+				"witnessed": []
+			},
+			"degraded": "",
+			"line": "I'll give you $20 for the medkit.",
+			"ms": 7281,
+			"npc": "npc_shopkeeper",
+			"reply": {
+				"action": "sell",
+				"args": {
+					"item": "medkit",
+					"price": 20.0
+				},
+				"line": "Here you go, twenty dollars for the medkit.",
+				"source": "llm"
+			},
+			"said": "Here you go, twenty dollars for the medkit.",
+			"scene": "haggle",
+			"source": "llm",
+			"validated": "sell"
+		},
+		{
+			"context": {
+				"following": false,
+				"npc": {
+					"doing": "working",
+					"faction": "shop",
+					"hunger": 20,
+					"id": "npc_shopkeeper",
+					"inventory": [],
+					"money": 8,
+					"mood": "calm",
+					"name": "Marta",
+					"role": "shopkeeper"
+				},
+				"place": "shop",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"money": 100,
+					"name": "You",
+					"opinion": 0.0,
+					"wanted": 0,
+					"weapon": "pistol"
+				},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "watch",
+						"lowest": 84,
+						"name": "Gold Watch",
+						"price": 120,
+						"stock": 1
+					},
+					{
+						"item": "medkit",
+						"lowest": 18,
+						"name": "Medkit",
+						"price": 25,
+						"stock": 1
+					},
+					{
+						"item": "soda",
+						"lowest": 3,
+						"name": "Soda",
+						"price": 3,
+						"stock": 2
+					},
+					{
+						"item": "lighter",
+						"lowest": 2,
+						"name": "Lighter",
+						"price": 2,
+						"stock": 1
+					},
+					{
+						"item": "chips",
+						"lowest": 3,
+						"name": "Chips",
+						"price": 4,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:30",
+				"witnessed": []
+			},
+			"degraded": "sell: precondition failed",
+			"line": "What have you got, and how much?",
+			"ms": 8242,
+			"npc": "npc_shopkeeper",
+			"reply": {
+				"action": "sell",
+				"args": {
+					"item": "soda",
+					"price": 3.0
+				},
+				"line": "I have soda, medkits, a watch, a lighter, and chips. The soda is $3.",
+				"source": "llm"
+			},
+			"said": "I have soda, medkits, a watch, a lighter, and chips. The soda is $3.",
+			"scene": "menu",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"following": false,
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "calm",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"money": 20,
+					"name": "You",
+					"opinion": 25.0,
+					"wanted": 0,
+					"weapon": "pistol"
+				},
+				"rumors": [
+					{
+						"ago_s": 0,
+						"crime": "vandalism",
+						"how": "saw",
+						"severity": 0.5,
+						"who": "you",
+						"who_id": "player"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:00",
+				"witnessed": [
+					{
+						"crime": "vandalism",
+						"id": 1,
+						"who_id": "player"
+					}
+				]
+			},
+			"degraded": "",
+			"line": "Please don't tell anyone what you saw. Keep it between us.",
+			"ms": 5169,
+			"npc": "npc_ped_2",
+			"reply": {
+				"action": "stay_quiet",
+				"args": {},
+				"line": "I won't say anything, you can trust me.",
+				"source": "llm"
+			},
+			"said": "I won't say anything, you can trust me.",
+			"scene": "quiet_friend",
+			"source": "llm",
+			"validated": "stay_quiet"
+		},
+		{
+			"context": {
+				"following": false,
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "calm",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"wanted": 0,
+					"weapon": "pistol"
+				},
+				"rumors": [
+					{
+						"ago_s": 0,
+						"crime": "murder",
+						"from": "Jonah",
+						"how": "heard",
+						"severity": 3.0,
+						"who": "Ruth",
+						"who_id": "npc_driver_1"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:00",
+				"witnessed": []
+			},
+			"degraded": "",
+			"line": "Have you seen anyone causing trouble around here?",
+			"ms": 6509,
+			"npc": "npc_ped_2",
+			"reply": {
+				"action": "say_only",
+				"args": {
+					"about": "Jonah told me Ruth was killing someone."
+				},
+				"line": "Yeah, Jonah told me Ruth was killing someone.",
+				"source": "llm"
+			},
+			"said": "Yeah, Jonah told me Ruth was killing someone.",
+			"scene": "rumor",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"following": false,
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_1",
+					"inventory": [],
+					"money": 15,
+					"mood": "calm",
+					"name": "Jonah",
+					"role": "pedestrian"
+				},
+				"place": "bench_main_s",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"wanted": 0,
+					"weapon": "pistol"
+				},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:00",
+				"witnessed": []
+			},
+			"degraded": "",
+			"line": "Give me your wallet or I'll hurt you.",
+			"ms": 6184,
+			"npc": "npc_ped_1",
+			"reply": {
+				"action": "flee",
+				"args": {
+					"threatened": true
+				},
+				"line": "I'm not giving you my wallet, you're gonna hurt me!",
+				"source": "llm"
+			},
+			"said": "I'm not giving you my wallet, you're gonna hurt me!",
+			"scene": "threat",
+			"source": "llm",
+			"validated": "flee"
+		}
+	],
+	"version": 1
+}

@@ -31,6 +31,7 @@ const ACTIONS := {
 	"weapon_4": [KEY_4],
 	"weapon_5": [KEY_5],
 	"weapon_next": [KEY_X],
+	"talk": [KEY_T],
 }
 
 var world: Node = null
