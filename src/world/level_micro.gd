@@ -138,6 +138,11 @@ static func data() -> Dictionary:
 			{"kind": "dumpster", "pos": Vector3(-9.6, 0, -20.85), "rot": 0.0},
 			{"kind": "dumpster", "pos": Vector3(7.5, 0, -29.6), "rot": 0.0},
 			{"kind": "chair", "pos": Vector3(-8.6, 0.05, -10.5), "rot": 0.3},
+			# goals: the rented apartment's bed and shelf stash (on Arbor Court's own
+			# bed and shelf), and a chair in the diner that can wedge its door
+			{"kind": "bed", "pos": Vector3(-44.3, 0.1, -19.5), "rot": 0.0},
+			{"kind": "stash", "pos": Vector3(-38.85, 0.1, -17.4), "rot": PI / 2},
+			{"kind": "chair", "pos": Vector3(-16.9, 0.1, -12.5), "rot": 0.0},
 		],
 		"decor": [
 			{"kind": "street_tree", "pos": Vector3(-10, CURB, 7.4)},
@@ -231,6 +236,10 @@ static func data() -> Dictionary:
 			{"id": "pickup_smg_1", "item": "smg", "pos": Vector3(40.5, CURB + 0.05, -8.2), "owner": ""},
 			{"id": "pickup_ammo_smg_1", "item": "ammo_smg", "pos": Vector3(41.7, CURB + 0.05, -8.2), "owner": ""},
 			{"id": "pickup_gas_can_1", "item": "gas_can", "pos": Vector3(-5.0, 0.05, -21.2), "owner": ""},
+			# the corner shop's clothing rack
+			{"id": "pickup_rack_hoodie", "item": "hoodie", "pos": Vector3(-6.3, 1.0, -12.6), "owner": "shop"},
+			{"id": "pickup_rack_jacket", "item": "work_jacket", "pos": Vector3(-6.3, 1.0, -13.5), "owner": "shop"},
+			{"id": "pickup_rack_suit", "item": "suit", "pos": Vector3(-6.3, 1.0, -14.4), "owner": "shop"},
 		],
 		"npcs": [
 			{"id": "npc_shopkeeper", "name": "Marta", "role": "shopkeeper", "faction": "shop", "pos": counter, "armed": false,
@@ -270,6 +279,16 @@ static func data() -> Dictionary:
 					{"pos": Vector3(38, CURB, 7.0), "wait_min": 0.0, "wait_max": 1.0},
 					{"pos": Vector3(-2, CURB, 7.6), "wait_min": 6.0, "wait_max": 10.0},
 				]},
+			# job givers (Jobs.ROWS) and the landlord (Goods.APARTMENT)
+			{"id": "npc_fence", "name": "Vic", "role": "fence", "faction": "civilian", "pos": Vector3(-4.0, 0, -26.5), "armed": false,
+				"palette": {"skin": Color("b98563"), "shirt": Color("3a3d42"), "pants": Color("23262e"), "shoes": Color("111111"), "hair": Color("1a1310")},
+				"routine": [{"pos": Vector3(-4.0, 0, -26.5), "wait_min": 20.0, "wait_max": 40.0, "face": Vector3(-4.0, 0, -21.0)}]},
+			{"id": "npc_crew", "name": "Nico", "role": "crew", "faction": "civilian", "pos": Vector3(2.0, CURB, -7.6), "armed": false,
+				"palette": {"skin": Color("d6a07c"), "shirt": Color("7a2e3a"), "pants": Color("2e3440"), "shoes": Color("eeeeee"), "hair": Color("2a1d17")},
+				"routine": [{"pos": Vector3(2.0, CURB, -7.6), "wait_min": 20.0, "wait_max": 40.0, "face": Vector3(2.0, 0, 0)}]},
+			{"id": "npc_landlord", "name": "Mrs. Okafor", "role": "landlord", "faction": "civilian", "pos": Vector3(-39.6, 0, -10.6), "armed": false,
+				"palette": {"skin": Color("6e4630"), "shirt": Color("2f6a4a"), "pants": Color("ddd6c8"), "shoes": Color("5a3d2b"), "hair": Color("111111"), "body": "female"},
+				"routine": [{"pos": Vector3(-39.6, 0, -10.6), "wait_min": 20.0, "wait_max": 40.0, "face": Vector3(-39.6, 0, -5.0)}]},
 		],
 		"cars": [
 			{"id": "car_player", "pos": Vector3(-1.5, 0.5, 4.0), "rot": -PI / 2, "paint": Color("3f7f86"), "owner": "player"},

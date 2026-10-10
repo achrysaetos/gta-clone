@@ -21,6 +21,11 @@ const KINDS := {
 		"capacity": 20, "hide": true, "climb": true, "push": true},
 	"chair": {"hp": 20.0, "break_speed": 2.5, "slowdown": 0.97, "size": Vector3(0.4, 0.78, 0.4), "effects": [], "debris": Color(0.5, 0.36, 0.22), "fuel": 15.0,
 		"mesh": "stool", "mass": 5.0, "sit": true, "wedge": true},
+	## The rented apartment's bed (sleep) and shelf stash (Goods.APARTMENT).
+	"bed": {"hp": 200.0, "break_speed": 30.0, "slowdown": 0.3, "size": Vector3(1.1, 0.6, 2.1), "effects": [], "debris": Color(0.5, 0.45, 0.4), "fuel": 60.0,
+		"sleep": true},
+	"stash": {"hp": 300.0, "break_speed": 30.0, "slowdown": 0.3, "size": Vector3(2.0, 1.6, 0.5), "effects": [], "debris": Color(0.45, 0.32, 0.2),
+		"mesh": "shelf", "capacity": 12},
 }
 ## Damage a thrown prop deals per kg per m/s of impact speed.
 const THROW_DAMAGE := 0.5
@@ -141,6 +146,8 @@ func verb_props(actor: Humanoid) -> Dictionary:
 		"climbable": whole and k.get("climb", false),
 		"sittable": whole and k.get("sit", false),
 		"pushable": whole and k.get("push", false) and occupant == "",
+		"sleepable": whole and k.get("sleep", false),
+		"rented": Game.world.economy.career.rented(),
 	}
 
 
