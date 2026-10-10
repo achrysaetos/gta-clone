@@ -7,7 +7,7 @@ extends CanvasLayer
 signal chosen(pick: int)
 signal dismissed()
 
-const HEADS := {&"lexicon": "Doing", &"route": "Plan", &"deed": "Just do it", &"none": "Can't do that"}
+const HEADS := {&"route": "Plan", &"deed": "Just do it", &"none": "Can't do that"}
 
 var outcome: IR.Outcome
 ## One label per alternative, in outcome.alternatives order.
@@ -44,9 +44,8 @@ func refresh() -> void:
 		return
 	for c in _col.get_children():
 		c.free()
-	var head: String = HEADS.get(outcome.source, "Plan") if outcome.source != &"none" or outcome.card.is_empty() else HEADS[&"none"]
-	if outcome.fault != null and not outcome.needs_confirm and not outcome.ok():
-		head = HEADS[&"none"]
+	var refused := not outcome.ok() and not outcome.needs_confirm
+	var head: String = HEADS[&"none"] if refused else "Doing" if outcome.ok() else HEADS.get(outcome.source, "Plan")
 	_col.add_child(UiTheme.label(head, 24, UiTheme.ACCENT, true, 0))
 	for line in outcome.card:
 		_col.add_child(_wrapped(line, 22, UiTheme.INK))

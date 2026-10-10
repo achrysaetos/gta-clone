@@ -106,7 +106,10 @@ func _follow_plans(delta: float) -> void:
 	var interp := Interp.of()
 	if interp == null or interp.intent.runs.is_empty():
 		return
+	var me := interp.intent.world().eid_of(body)
 	for id in interp.intent.runs.keys():
+		if interp.intent.runs[id] != me:
+			continue
 		var bi: IR.BodyIntent = interp.intent.body_intent(id)
 		if bi == null or bi.kind == IR.BodyIntent.Kind.IDLE:
 			continue

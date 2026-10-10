@@ -152,3 +152,19 @@ func test_the_live_models_tapes_plan_the_letter_and_the_rumor(h: GameHarness) ->
 			h.check(String(call.args.get("body", "")).length() > 10, "PROSE wrote the letter")
 		else:
 			h.check_eq([call.id, call.args.get("subject"), call.args.get("predicate")], [&"spread_claim", view.eid("diner"), &"closing"], "S3 binds the diner closing")
+
+
+func test_bind_offers_values_the_way_the_model_says_them(h: GameHarness) -> void:
+	var view := IntentKit.store()
+	var card := SceneCard.build(view, view.eid("self"), "start a rumor the diner is closing")
+	var row: Dictionary = Macros.SEED.ROWS[&"spread_claim"]
+	var offered: Array = Schema.bind(card, row)["properties"]["predicate"]["enum"]
+	h.check(offered.has("is closing") and not offered.has("closing"), "a claim reads as the words after its subject")
+	h.check(not offered.any(func(v): return v == "is"), "no value is a bare prefix of another")
+	h.check_eq(Schema.parse(row["params"]["predicate"], "is closing"), &"closing", "and maps back to the claim")
+	h.check_eq(Schema.parse(row["params"]["predicate"], "is police"), &"is_police", "an is_ claim keeps its name")
+	h.check_eq(Schema.parse(row["params"]["predicate"], "closing"), null, "a value it never offered is refused")
+	var cat := [&"Cat", {}]
+	h.check_eq(Schema.param(card, cat).get("enum"), null, "a category is named in the model's own words")
+	h.check_eq([Schema.parse(cat, "lemonade"), Schema.parse(cat, "homemade cookies"), Schema.parse(cat, "flowers")],
+		[&"drink", &"food", &"plant"], "and mapped to the category")

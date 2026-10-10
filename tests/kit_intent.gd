@@ -105,6 +105,8 @@ class StagedIntent:
 	extends Intent
 	var submitted: Array = []         ## {actor, call, origin}
 	var faults := {}                  ## macro id -> IR.Fault
+	var bodies := {}                  ## run id -> the IR.BodyIntent staged for it
+	var readied: Array = []           ## run ids reported ready, in order
 	var _calls := {}                  ## program -> call
 	var _next := 100
 
@@ -124,11 +126,11 @@ class StagedIntent:
 	func _explain(fault: IR.Fault) -> String:
 		return String(fault.code)
 
-	func body_intent(_run_id: int) -> IR.BodyIntent:
-		return null
+	func body_intent(run_id: int) -> IR.BodyIntent:
+		return bodies.get(run_id)
 
-	func report_ready(_run_id: int) -> void:
-		pass
+	func report_ready(run_id: int) -> void:
+		readied.append(run_id)
 
 
 static func store() -> FixtureStore:
@@ -169,7 +171,7 @@ static func scripted() -> ScriptedModel:
 		{"job": J.ROUTE, "has": "love letter", "answer": {"pick": "deliver_note"}},
 		{"job": J.BIND, "has": "love letter to Priya", "answer": {"recipient": "@priya", "door": "@priya_door", "home": "@priya_home", "tone": "romantic", "feeling": "loves"}},
 		{"job": J.ROUTE, "has": "rumor", "answer": {"pick": "spread_claim"}},
-		{"job": J.BIND, "has": "rumor", "answer": {"subject": "@diner", "predicate": "closing", "listener": "@marta"}},
+		{"job": J.BIND, "has": "rumor", "answer": {"subject": "@diner", "predicate": "is closing", "listener": "@marta"}},
 		{"job": J.ROUTE, "has": "juggle", "answer": {"pick": "none"}},
 		{"job": J.TAG, "has": "juggle", "answer": {"tags": ["skillful", "funny"], "intensity": 2}},
 		{"job": J.PROSE, "has": "", "answer": {"text": "Priya, I think about you every time I pass your door."}},

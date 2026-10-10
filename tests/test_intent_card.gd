@@ -37,6 +37,7 @@ func test_a_model_plan_waits_for_enter(h: GameHarness) -> void:
 	h.check(await IntentKit.until(h, func(): return not it.submitted.is_empty()), "Enter ran it")
 	h.check_eq(it.submitted[0]["call"].id if not it.submitted.is_empty() else &"", &"deliver_note", "the plan it showed")
 	h.check(pc.plan_card != null and not "\n".join(pc.plan_card.lines()).contains("Enter: do it"), "the card stops asking")
+	h.check(pc.plan_card != null and pc.plan_card.lines()[0] == "Doing", "and says it is happening")
 	h.check(pc.intent_box == null, "the box closed")
 
 
@@ -93,3 +94,21 @@ func test_typing_does_not_press_game_keys(h: GameHarness) -> void:
 	await IntentKit.key(h, KEY_T)
 	h.check(Talk.box != null, "the T key talks again once the box is closed")
 	Talk.close()
+
+
+func test_a_run_that_sends_the_player_somewhere_advances_on_arrival(h: GameHarness) -> void:
+	var it := IntentKit.stage(IntentKit.scripted())
+	await h.seconds(0.5)
+	await _say(h, "tell Marta that the diner is closing")
+	if not h.check(await IntentKit.until(h, func(): return not it.submitted.is_empty()), "the plan ran"):
+		return
+	var run_id: int = it.runs.keys()[0]
+	var go := IR.BodyIntent.new()
+	go.kind = IR.BodyIntent.Kind.GO
+	go.pos = h.player.global_position + Vector3(4, 0, 0)
+	it.bodies[run_id] = go
+	await h.seconds(0.5)
+	h.check(it.readied.is_empty(), "not ready while the player is 4 m away")
+	await h.walk_to(go.pos, 6.0, 0.4)
+	await h.step(2)
+	h.check(run_id in it.readied, "ready once the player is there")

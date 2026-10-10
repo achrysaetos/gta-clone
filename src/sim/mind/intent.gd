@@ -5,7 +5,7 @@ extends Node
 ## asks for confirmation on model-derived plans. Never runs on a frame path.
 
 const ROUTE_SYSTEM := "Pick the activity that best matches what the player wants to do. Answer none if no activity fits."
-const BIND_SYSTEM := "The player wants to %s. Fill in each detail from SCENE, using only its handles. $self is the player."
+const BIND_SYSTEM := "The player wants to %s. Fill in each detail with what the PLAYER's words say, using only SCENE's handles. $self is the player."
 const TAG_SYSTEM := "Describe how the player's action comes across: up to 3 tags, and how strongly (0 to 3)."
 const PROSE_SYSTEM := "Write %s for the player, in their voice: plain modern English, at most 3 sentences. Say only what the player asked for."
 ## Outcomes the card offers besides the plan: the next routes, then a deed.
@@ -45,6 +45,13 @@ const ABOUT := {
 	&"deed_use": "use, open, read, wear or consume something",
 	&"deed_wait": "wait, rest or watch",
 }
+## What BIND says each param is, for rows whose params have no doc yet
+## (request M8).
+const DOCS := {
+	&"deliver_note": {"recipient": "the person the letter is for", "door": "the door it is left at", "home": "the home behind that door",
+		"tone": "how the letter comes across", "feeling": "what the letter says the player feels"},
+	&"spread_claim": {"subject": "who or what the claim is about", "predicate": "what is claimed about the subject", "listener": "the person the player tells"},
+}
 ## How each op reads on the plan card; ops not listed are bookkeeping and
 ## stay off the card.
 const PHRASES := {
@@ -61,6 +68,8 @@ var backend: ModelBackend = ModelBackend.new()
 var lexicon := Lexicon.new()
 ## Macro id -> row (macros_seed.gd shape). Learned rows join it in Phase 4.
 var catalog: Dictionary = Macros.SEED.ROWS
+## Whether ROUTE may pick a deed, or deeds stay the floor under "none".
+var route_deeds := true
 ## The Store to read; Interp's when unset.
 var view: Store
 var interp: Interp
@@ -176,6 +185,8 @@ func _clause(actor: int, clause: String, card: SceneCard) -> Dictionary:
 			bound.args.merge(hit.args, true)
 			return {"call": bound, "source": &"route"}
 	var ids := shortlist(clause, card)
+	if not route_deeds:
+		ids = Array(ids.filter(func(id): return not _is_deed(id)), TYPE_STRING_NAME, &"", null)
 	var a: Dictionary = await _ask(ModelBackend.Task.Job.ROUTE, ROUTE_SYSTEM,
 		"SCENE:\n%s\nOPTIONS:\n%s\nPLAYER: %s" % ["\n".join(card.lines), "\n".join(ids.map(func(id): return "%s - %s" % [id, about(id)])), clause],
 		Schema.route(card, ids))
@@ -214,8 +225,11 @@ func _bind(id: StringName, clause: String, card: SceneCard) -> IR.MacroCall:
 	var call := IR.MacroCall.new()
 	call.id = id
 	if not schema["properties"].is_empty():
+		var details := PackedStringArray()
+		for p in schema["properties"]:
+			details.append("%s: %s" % [p, DOCS.get(id, {}).get(p, Schema.gloss(row["params"][p]))])
 		var a: Dictionary = await _ask(ModelBackend.Task.Job.BIND, BIND_SYSTEM % about(id),
-			"SCENE:\n%s\nPLAYER: %s" % ["\n".join(card.lines), clause], schema)
+			"SCENE:\n%s\nDETAILS:\n%s\nPLAYER: %s" % ["\n".join(card.lines), "\n".join(details), clause], schema)
 		var args: Variant = bind_args(a, row, card)
 		if args == null:
 			return null
@@ -247,12 +261,13 @@ static func bind_args(answer: Dictionary, row: Dictionary, card: SceneCard) -> V
 				return null
 			else:
 				out[p] = card.handles[v]
-		elif v is String:
-			out[p] = StringName(v)
 		elif v is Array:
-			out[p] = v.map(func(x): return StringName(x) if x is String else x)
+			out[p] = v.map(func(x): return Schema.parse(row["params"][p], x))
 		else:
-			out[p] = int(v) if v is float else v
+			var x: Variant = Schema.parse(row["params"][p], v)
+			if x == null:
+				return null
+			out[p] = x
 	return out
 
 

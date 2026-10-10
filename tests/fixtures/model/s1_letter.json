@@ -8,12 +8,12 @@
 			"answer": {
 				"pick": "deliver_note"
 			},
-			"ms": 6743
+			"ms": 2934
 		},
 		{
-			"key": "BIND|fdcc8e9b25fca8656188a85a81db69c8|PLAYER: write a love letter to Priya and slip it under her door",
+			"key": "BIND|ba0ab02be81b3b0296ba66a1ba1e1fc9|PLAYER: write a love letter to Priya and slip it under her door",
 			"job": "BIND",
-			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@priya: person, Priya. Lives at @priya_home.\n@priya_door: object, Priya's door. (door, locked)\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@priya_home: place, Priya's apartment. Belongs to @priya. Its door is @priya_door.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@sal: person, Sal. Lives at @diner.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nPLAYER: write a love letter to Priya and slip it under her door",
+			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@priya: person, Priya. Lives at @priya_home.\n@priya_door: object, Priya's door. (door, locked)\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@priya_home: place, Priya's apartment. Belongs to @priya. Its door is @priya_door.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@sal: person, Sal. Lives at @diner.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nDETAILS:\nrecipient: the person the letter is for\ndoor: the door it is left at\nhome: the home behind that door\ntone: how the letter comes across\nfeeling: what the letter says the player feels\nPLAYER: write a love letter to Priya and slip it under her door",
 			"answer": {
 				"recipient": "@priya",
 				"door": "@priya_door",
@@ -21,7 +21,7 @@
 				"tone": "romantic",
 				"feeling": "loves"
 			},
-			"ms": 7706
+			"ms": 9736
 		},
 		{
 			"key": "PROSE|be6bda1ae8503326027ce2d19b2cf689|PLAYER: write a love letter to Priya and slip it under her door",
@@ -30,7 +30,7 @@
 			"answer": {
 				"text": "Hey Priya, I just wanted to tell you how much you mean to me. You make my world brighter every single day. I hope you know how lucky you are to have me in your life."
 			},
-			"ms": 5271
+			"ms": 5810
 		}
 	]
 }

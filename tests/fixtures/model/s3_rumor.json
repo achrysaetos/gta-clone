@@ -8,18 +8,18 @@
 			"answer": {
 				"pick": "spread_claim"
 			},
-			"ms": 4999
+			"ms": 3655
 		},
 		{
-			"key": "BIND|0560c29c0bc6b4825abedf5317c8c3a4|PLAYER: start a rumor the diner is closing",
+			"key": "BIND|72be3f80e057a9df5f77bd6b067c7b20|PLAYER: start a rumor the diner is closing",
 			"job": "BIND",
-			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@sal: person, Sal. Lives at @diner.\n@priya: person, Priya. Lives at @priya_home.\n@priya_home: place, Priya's apartment. Belongs to @priya.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nPLAYER: start a rumor the diner is closing",
+			"user": "SCENE:\n$self: you, the player. You have $22. You live at @my_home.\n@diner: place, Sal's Diner. A business. Belongs to @sal.\n@my_home: place, your apartment. Belongs to $self. Its door is @my_door.\n@my_door: object, your door. (door)\n@sal: person, Sal. Lives at @diner.\n@priya: person, Priya. Lives at @priya_home.\n@priya_home: place, Priya's apartment. Belongs to @priya.\n@marta: person, Marta. Lives at @marta_home.\n@marta_home: place, Marta's flat. Belongs to @marta.\n@corner_shop: place, Corner Shop. A business.\n@jonah: person, Jonah.\n@ray: person, Ray.\n@guard: person, the guard.\n@park: place, the park.\n@bar: place, the bar. A business.\n@pawn_shop: place, the pawn shop. A business.\nDETAILS:\nsubject: who or what the claim is about\npredicate: what is claimed about the subject\nlistener: the person the player tells\nPLAYER: start a rumor the diner is closing",
 			"answer": {
 				"subject": "@diner",
-				"predicate": "closing",
+				"predicate": "is closing",
 				"listener": "@sal"
 			},
-			"ms": 5002
+			"ms": 6575
 		}
 	]
 }
