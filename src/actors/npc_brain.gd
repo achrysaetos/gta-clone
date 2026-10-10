@@ -3,7 +3,7 @@ extends Node
 ## Autonomous NPC mind: a state machine fed by perception. Roles differ only by
 ## data (ROLES), so new NPC kinds are new rows, not new branches.
 
-enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURRENDER, DETAINED }
+enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURRENDER, DETAINED, TALK, FOLLOW }
 
 const SIGHT_RANGE := 24.0
 const FOV_DOT := -0.2
@@ -142,6 +142,8 @@ func _enter(s: State) -> void:
 	_arrest_t = 0.0
 	body.aiming = false
 	body.restrained = s == State.DETAINED
+	if s != State.TALK:
+		_partner = null
 	if s != State.ROUTINE:
 		body.sitting = false
 	match s:
@@ -157,7 +159,7 @@ func _enter(s: State) -> void:
 			body.gait = Humanoid.Gait.WALK
 		State.ROUTINE:
 			body.gait = Humanoid.Gait.WALK
-		State.DEAD, State.SURRENDER, State.DETAINED:
+		State.DEAD, State.SURRENDER, State.DETAINED, State.TALK:
 			body.move_dir = Vector3.ZERO
 
 
@@ -185,6 +187,8 @@ func _physics_process(delta: float) -> void:
 		State.SEARCH: _tick_search()
 		State.SURRENDER: _tick_surrender()
 		State.DETAINED: _tick_detained()
+		State.TALK: _tick_talk()
+		State.FOLLOW: _tick_follow()
 
 
 # --- Perception -------------------------------------------------------------
@@ -268,7 +272,7 @@ func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
 			_blast_until = Game.sim_time + BLAST_FEAR
 			_enter(State.COWER if _cfg["cower"] else State.FLEE)
 			return
-	if kind in ["gunshot", "fire"] and role != "guard" and state in [State.ROUTINE, State.REPORT]:
+	if kind in ["gunshot", "fire"] and role != "guard" and state in [State.ROUTINE, State.REPORT, State.TALK, State.FOLLOW]:
 		_threat = source
 		_threat_pos = at
 		_enter(State.COWER if _cfg["cower"] else State.FLEE)
@@ -818,6 +822,116 @@ func _tick_search() -> void:
 	_go_to(_threat_pos + offset, Humanoid.Gait.WALK)
 
 
+# --- Conversation -------------------------------------------------------------
+
+## Reach for opening a conversation, and how far the partner may drift before
+## it ends.
+const TALK_RANGE := 3.0
+const TALK_LEAVE := 5.0
+const TALKS_KEPT := 8
+const FOLLOW_GAP := 2.2
+
+## Gists of past conversations, oldest first: [{gist, time}].
+var talks: Array = []
+var _partner: Humanoid = null
+var _following: Humanoid = null
+
+
+func can_talk() -> bool:
+	return state in [State.ROUTINE, State.REPORT, State.FOLLOW] and not body.inside and body.vehicle == null
+
+
+## Stops whatever the NPC was doing and turns to `partner`. Crimes it was
+## about to report stay held until the conversation ends.
+func begin_talk(partner: Humanoid) -> bool:
+	if not can_talk():
+		return false
+	_enter(State.TALK)
+	_partner = partner
+	return true
+
+
+func end_talk() -> void:
+	if state != State.TALK:
+		return
+	if not _pending_crimes.is_empty():
+		_enter(State.REPORT)
+	elif _following:
+		_enter(State.FOLLOW)
+	else:
+		_enter(State.ROUTINE)
+
+
+func talking_to(actor: Node) -> bool:
+	return state == State.TALK and _partner == actor
+
+
+func _tick_talk() -> void:
+	body.move_dir = Vector3.ZERO
+	if _partner == null or _partner.dead or _partner.global_position.distance_to(body.global_position) > TALK_LEAVE:
+		end_talk()
+		return
+	_face(_partner.global_position)
+
+
+func remember_talk(gist: String) -> void:
+	talks.append({"gist": gist, "time": snappedf(Game.sim_time, 0.1)})
+	if talks.size() > TALKS_KEPT:
+		talks.pop_front()
+
+
+## Crimes this NPC saw and has not reported yet.
+func held_crimes() -> Array:
+	return _pending_crimes
+
+
+## Reports held crimes now: all of them, or those of one type.
+func report_held(type := "") -> void:
+	for crime in _pending_crimes.duplicate():
+		if type == "" or crime["type"] == type:
+			Events.crime_reported.emit(body, crime)
+			_pending_crimes.erase(crime)
+
+
+func drop_held() -> void:
+	_pending_crimes.clear()
+
+
+func following() -> bool:
+	return _following != null
+
+
+## Takes effect when the conversation ends.
+func follow(actor: Humanoid) -> void:
+	_following = actor
+
+
+func stop_following() -> void:
+	_following = null
+	if state == State.FOLLOW:
+		_enter(State.ROUTINE)
+
+
+func _tick_follow() -> void:
+	if _following == null or not is_instance_valid(_following) or _following.dead or _following.inside:
+		stop_following()
+		return
+	var d := body.global_position.distance_to(_following.global_position)
+	if d > FOLLOW_GAP:
+		_go_to(_following.global_position, Humanoid.Gait.RUN if d > 6.0 else Humanoid.Gait.WALK)
+	else:
+		body.move_dir = Vector3.ZERO
+		_face(_following.global_position)
+
+
+## Ends the conversation with a punch.
+func strike(target: Humanoid) -> void:
+	_enter(State.ROUTINE)
+	var to := target.global_position - body.global_position
+	body.rotation.y = atan2(-to.x, -to.z)
+	body.swing()
+
+
 # --- Movement helpers ---------------------------------------------------------
 
 ## Walkers cross roads at crossings: if a road lies between us and the target,
@@ -1007,12 +1121,14 @@ func _say(kind: String) -> void:
 
 
 func save_state() -> Dictionary:
-	return {"state": state, "memory": memory.duplicate(true), "opinions": opinions.duplicate(), "inside_place": _inside_place, "routine_i": _routine_i}
+	return {"state": state, "memory": memory.duplicate(true), "opinions": opinions.duplicate(), "inside_place": _inside_place, "routine_i": _routine_i,
+		"talks": talks.duplicate(true)}
 
 
 func load_state(d: Dictionary) -> void:
 	memory = d["memory"].duplicate(true)
 	opinions = d.get("opinions", {}).duplicate()
+	talks = d.get("talks", []).duplicate(true)
 	_inside_place = d.get("inside_place", "")
 	_routine_i = int(d["routine_i"]) % maxi(routine.size(), 1)
 	var s := int(d["state"])
