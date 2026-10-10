@@ -928,6 +928,8 @@ var _riding: Car = null
 
 ## Gists of past conversations, oldest first: [{gist, time}].
 var talks: Array = []
+## What the player told this NPC to call them ("" until they say).
+var player_name := ""
 var _partner: Humanoid = null
 var _following: Humanoid = null
 
@@ -1546,14 +1548,16 @@ func _tick_argue() -> void:
 
 func save_state() -> Dictionary:
 	return {"state": state, "memory": memory.duplicate(true), "opinions": opinions.duplicate(), "inside_place": _inside_place, "routine_i": _routine_i,
-		"talks": talks.duplicate(true), "sleep": snappedf(sleep, 0.1), "lonely": snappedf(lonely, 0.1), "mood_rows": mood_rows.duplicate(true),
-		"mourning_until": mourning_until if mourning_until > -INF else -1.0, "vendetta": vendetta}
+		"talks": talks.duplicate(true), "player_name": player_name, "sleep": snappedf(sleep, 0.1), "lonely": snappedf(lonely, 0.1), "mood_rows": mood_rows.duplicate(true),
+		"mourning_until": mourning_until if mourning_until > -INF else -1.0, "vendetta": vendetta,
+		"following": _following.persist_id if following() else "", "riding": _riding.persist_id if _riding else ""}
 
 
 func load_state(d: Dictionary) -> void:
 	memory = d["memory"].duplicate(true)
 	opinions = d.get("opinions", {}).duplicate()
 	talks = d.get("talks", []).duplicate(true)
+	player_name = d.get("player_name", "")
 	_inside_place = d.get("inside_place", "")
 	sleep = d.get("sleep", 0.0)
 	lonely = d.get("lonely", 0.0)
@@ -1563,3 +1567,7 @@ func load_state(d: Dictionary) -> void:
 	_routine_i = int(d["routine_i"]) % maxi(routine.size(), 1)
 	var s := int(d["state"])
 	_enter(State.DEAD if s == State.DEAD else State.ROUTINE)
+	_following = Game.entity(d.get("following", "")) as Humanoid
+	_riding = Game.entity(d.get("riding", "")) as Car
+	if _following and s != State.DEAD:
+		_enter(State.FOLLOW)

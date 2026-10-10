@@ -40,6 +40,8 @@ func _ready() -> void:
 	col.add_child(_log)
 	_waiting = UiTheme.label("thinking...", 22, UiTheme.DIM, false, 0)
 	_waiting.visible = false
+	_waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_waiting.custom_minimum_size.x = 716
 	col.add_child(_waiting)
 	input = LineEdit.new()
 	input.placeholder_text = "Say anything. Enter to send, Esc to leave."
@@ -65,7 +67,15 @@ func lines() -> Array:
 	return _log.get_children().map(func(l): return l.text)
 
 
+## The reply as it streams in, shown where "thinking..." was.
+func set_partial(text: String) -> void:
+	_waiting.text = text
+	_waiting.add_theme_color_override("font_color", UiTheme.INK)
+
+
 func set_waiting(v: bool) -> void:
+	_waiting.text = "thinking..."
+	_waiting.add_theme_color_override("font_color", UiTheme.DIM)
 	_waiting.visible = v
 	input.editable = not v
 	if not v:

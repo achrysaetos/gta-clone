@@ -16,7 +16,7 @@ const INTENTS := [
 	["debt", ["you owe", "pay up", "debt", "owe money", "pay what you owe", "pay back"]],
 	["fence", ["sell", "fence", "what'll you give", "what will you give", "how much for", "buy this", "take this"]],
 	["rent", ["rent", "room", "apartment", "place to stay"]],
-	["buy", ["buy", "sell me", "how much", "price", "cost", "deal", "discount", "cheaper", "i'll give you", "ill give you", "i'll pay"]],
+	["buy", ["buy", "sell me", "i'll take", "ill take", "how much", "price", "cost", "deal", "discount", "cheaper", "i'll give you", "ill give you", "i'll pay"]],
 	["who", ["who", "what did you see", "what happened", "did you see", "seen anything", "hear anything", "heard anything", "news", "gossip", "rumor", "rumors"]],
 	["stop", ["stop following", "go home", "leave me", "stay here", "wait here"]],
 	["follow", ["follow me", "come with me", "come along", "walk with me"]],

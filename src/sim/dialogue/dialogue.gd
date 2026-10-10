@@ -68,7 +68,7 @@ func context(brain: NpcBrain, player: Humanoid) -> Dictionary:
 		"npc": {"id": body.persist_id, "name": body.display_name, "role": brain.role, "faction": body.faction,
 			"mood": _mood(brain, regard), "doing": _doing(brain), "hunger": roundi(body.hunger), "money": body.money,
 			"inventory": Array(body.inventory)},
-		"player": {"id": player.persist_id, "name": player.display_name, "opinion": regard, "hostile": brain.hostile_to(player.persist_id),
+		"player": {"id": player.persist_id, "name": player.display_name, "known_as": brain.player_name, "opinion": regard, "hostile": brain.hostile_to(player.persist_id),
 			"wanted": Game.world.law.wanted, "money": player.money, "armed": player.armed, "weapon": player.weapon,
 			"reputation": {"street": roundi(career.rep["street"]), "civic": roundi(career.rep["civic"])},
 			"wearing": Items.display_name(outfit) if outfit != "" else "own clothes"},
@@ -243,6 +243,14 @@ func _name_of(id: String) -> String:
 	return e.display_name if e is Humanoid else "someone"
 
 
+## What the player's line tells the NPC before it answers: a name the player
+## gives ("my name is Sam", "call me Sam") is kept and used from then on.
+func hear(brain: NpcBrain, player_line: String) -> void:
+	var m := RegEx.create_from_string("(?i)\\b(?:my name is|my name's|call me|the name's|name's|names)\\s+([a-z][a-z'-]{1,15})").search(player_line)
+	if m:
+		brain.player_name = m.get_string(1).capitalize()
+
+
 # --- Validation ---------------------------------------------------------------
 
 ## The boundary: whatever a backend returned becomes a well-formed reply whose
@@ -273,6 +281,59 @@ func validate(raw: Variant, brain: NpcBrain, player: Humanoid, player_line: Stri
 	return {"line": line, "action": action, "args": args}
 
 
+## What validate() would accept right now: action -> {arg: [values]} for
+## each string or bool argument, the values for which its precondition holds
+## on this NPC, this player and this line (integer arguments are left open).
+## Arguments are tried from what the world offers (stock, pockets, jobs,
+## crimes, memories), never from the backend.
+func available(brain: NpcBrain, player: Humanoid, player_line: String) -> Dictionary:
+	var out := {}
+	for action in ACTIONS:
+		var check: String = ACTIONS[action]["check"]
+		var holds := _bindings(action, brain, player).filter(func(args): return check == "" or call(check, args, brain, player, player_line))
+		if holds.is_empty():
+			continue
+		var allowed := {}
+		for key in ACTIONS[action]["args"]:
+			if ACTIONS[action]["args"][key] != TYPE_INT:
+				allowed[key] = []
+				for args in holds:
+					if not args[key] in allowed[key]:
+						allowed[key].append(args[key])
+		out[action] = allowed
+	return out
+
+
+## Every combination of candidate values for the action's arguments.
+func _bindings(action: String, brain: NpcBrain, player: Humanoid) -> Array:
+	var combos := [{}]
+	for key in ACTIONS[action]["args"]:
+		var next := []
+		for c in combos:
+			for v in _candidates(key, brain, player):
+				var d: Dictionary = c.duplicate()
+				d[key] = v
+				next.append(d)
+		combos = next
+	return combos
+
+
+func _candidates(key: String, brain: NpcBrain, player: Humanoid) -> Array:
+	var regard := opinion(brain, player.persist_id)
+	match key:
+		"item":
+			return stock(brain, regard).map(func(r): return r["item"]) + Array(brain.body.inventory) + _fence_offers(brain, player).map(func(r): return r["item"])
+		"price":
+			return stock(brain, regard).map(func(r): return r["lowest"]) + _fence_offers(brain, player).map(func(r): return r["price"])
+		"job":
+			return Jobs.ROWS.keys()
+		"crime", "about":
+			return Law.CRIMES.keys() + brain.memory.map(func(m): return m["subject"])
+		"threatened":
+			return [true, false]
+	return []
+
+
 ## JSON numbers arrive as floats; an integral float is a valid int.
 func _coerce(v: Variant, type: int) -> Variant:
 	if type == TYPE_INT and v is float and is_equal_approx(v, roundf(v)):
@@ -301,6 +362,9 @@ func execute(reply: Dictionary, brain: NpcBrain, player: Humanoid, player_line: 
 func _can_sell(args: Dictionary, brain: NpcBrain, player: Humanoid, line: String) -> bool:
 	if not _asked_for(args["item"], line):
 		return false
+	var offered := ScriptedBackend._number(ScriptedBackend._normalize(line))
+	if offered >= 0 and args["price"] > offered:
+		return false
 	var regard := opinion(brain, player.persist_id)
 	if regard <= Factions.HOSTILE:
 		return false
@@ -311,7 +375,7 @@ func _can_sell(args: Dictionary, brain: NpcBrain, player: Humanoid, line: String
 
 
 ## A sale needs the player to have named the item: a model may not sell what
-## nobody asked to buy.
+## nobody asked to buy. A price the player named is the most they agreed to.
 static func _asked_for(item: String, line: String) -> bool:
 	var said := ScriptedBackend._normalize(line)
 	var words: Array = [item.replace("_", " ")] + Array(Items.display_name(item).to_lower().split(" ")).filter(func(w): return w.length() > 3)

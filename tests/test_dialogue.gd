@@ -184,6 +184,7 @@ func test_an_invalid_action_degrades_to_talk(h: GameHarness) -> void:
 		{"line": asks, "reply": {"line": "Two watches!", "action": "sell", "args": {"item": "watch", "price": "lots"}}},
 		{"line": asks, "reply": {"action": "sell", "args": {"item": "soda", "price": 3}}},
 		{"line": "What have you got?", "reply": {"line": "Soda, sold!", "action": "sell", "args": {"item": "soda", "price": 3}}},
+		{"line": "I'll give you $5 for the medkit.", "reply": {"line": "Make it $18.", "action": "sell", "args": {"item": "medkit", "price": 18}}},
 	]
 	Talk.backend = DialogueTape.replaying(turns)
 	await h.tap("talk")
@@ -257,6 +258,8 @@ func test_http_backend_talks_to_an_openai_compatible_server(h: GameHarness) -> v
 	_serve(h, server, "{\"object\":\"list\",\"data\":[{\"id\":\"local\"}]}", got)
 	h.check(await http.probe(), "probe sees the server")
 	var content := JSON.stringify({"line": "Twenty it is.", "action": "sell", "args": {"item": "medkit", "price": 20}})
+	_serve(h, server, JSON.stringify({"prompt": "<s>CONTEXT: {}\nNOW:<|im_end|>\n<|im_start|>assistant\n"}), got)
+	_serve(h, server, "{}", got)
 	_serve(h, server, JSON.stringify({"choices": [{"message": {"role": "assistant", "content": content}}]}), got)
 	var marta: Humanoid = Game.entity("npc_shopkeeper")
 	await DialogueScenes.stand_by(h, marta)
@@ -267,8 +270,14 @@ func test_http_backend_talks_to_an_openai_compatible_server(h: GameHarness) -> v
 	var reply := await _ask(h, marta, "Twenty for the medkit?", 5.0)
 	h.check_eq(reply, "Twenty it is.", "the model's line came through")
 	h.check_eq(h.world.economy.balance("shop") - till, 20, "and its validated sale ran")
-	h.check(got.size() == 2 and got[0].begins_with("GET /v1/models"), "probed /v1/models")
-	var req: String = got[-1] if got.size() == 2 else ""
+	h.check(got.size() == 4 and got[0].begins_with("GET /v1/models"), "probed /v1/models")
+	var warm: String = got[1] if got.size() == 4 else ""
+	h.check(warm.begins_with("POST /apply-template") and warm.contains("Marta") and not warm.contains("Twenty"), "opening the chat templated her context")
+	h.check(got.size() == 4 and got[2].begins_with("POST /completion") and got[2].contains("\"prompt\":\"<s>CONTEXT: {}\\nNOW:\"") and got[2].contains("\"n_predict\":0"),
+		"and warmed the server with it, cut where the reply goes on")
+	var req: String = got[-1] if got.size() == 4 else ""
+	var head: String = req.substr(req.find("CONTEXT:"), req.find("NOW:") - req.find("CONTEXT:"))
+	h.check(head != "" and warm.contains(head), "the reply's prompt starts with what was warmed, so the cache holds")
 	h.check(req.begins_with("POST /v1/chat/completions"), "posted a chat completion")
 	h.check(req.contains("\"json_schema\"") and req.contains("Marta") and req.contains("Twenty for the medkit?"), "with the schema, the context and the line")
 	h.check(req.contains("\"enable_thinking\":false"), "with thinking off")
@@ -335,3 +344,187 @@ func test_recorded_model_replies_replay(h: GameHarness) -> void:
 		h.check_eq(reply.get("line"), t["said"], "%s: same line" % t["scene"])
 		h.check_eq(reply.get("action"), t["validated"], "%s: same validated action" % t["scene"])
 	_scripted()
+
+
+## Answers one request on `server` as a chunked event stream of chat deltas,
+## a few frames apart, the way llama-server streams.
+func _stream(h: GameHarness, server: TCPServer, pieces: Array, got: Array, frames_apart := 8) -> void:
+	var peer: StreamPeerTCP = null
+	var data := PackedByteArray()
+	for i in 600:
+		if peer == null and server.is_connection_available():
+			peer = server.take_connection()
+		if peer:
+			peer.poll()
+			var n := peer.get_available_bytes()
+			if n > 0:
+				data.append_array(peer.get_data(n)[1])
+			var text := data.get_string_from_utf8()
+			var head := text.find("\r\n\r\n")
+			var m := RegEx.create_from_string("(?i)content-length: *(\\d+)").search(text)
+			if head >= 0 and data.size() - head - 4 >= (int(m.get_string(1)) if m else 0):
+				got.append(text)
+				break
+		await h.tree.process_frame
+	if peer == null:
+		return
+	peer.put_data("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".to_utf8_buffer())
+	var events: Array = pieces.map(func(p): return "data: %s\n\n" % JSON.stringify({"choices": [{"index": 0, "delta": {"content": p}}]}))
+	events.append("data: [DONE]\n\n")
+	for e in events:
+		var b: PackedByteArray = e.to_utf8_buffer()
+		peer.put_data(("%x\r\n" % b.size()).to_utf8_buffer() + b + "\r\n".to_utf8_buffer())
+		for f in frames_apart:
+			await h.tree.process_frame
+	peer.put_data("0\r\n\r\n".to_utf8_buffer())
+	await h.tree.process_frame
+	peer.disconnect_from_host()
+
+
+func test_a_reply_streams_into_the_bubble(h: GameHarness) -> void:
+	var server := TCPServer.new()
+	h.check_eq(server.listen(0, "127.0.0.1"), OK, "fake server listening")
+	var http := HttpBackend.new("http://127.0.0.1:%d" % server.get_local_port())
+	var marta: Humanoid = Game.entity("npc_shopkeeper")
+	await DialogueScenes.stand_by(h, marta)
+	h.player.money = 100
+	var till := h.world.economy.balance("shop")
+	Talk.backend = http
+	await h.tap("talk")
+	var got := []
+	_serve(h, server, "{}", [])
+	_stream(h, server, ["{\"line\": \"", "Twenty", " it", " is,", " \\\"friend\\\".", "\", \"action\": \"sell\", \"args\": {\"item\": \"medkit\", \"price\": 20}}"], got)
+	var final := []
+	Talk.replied.connect(func(_b, r): final.append(r), CONNECT_ONE_SHOT)
+	await _type(h, "Twenty for the medkit?")
+	var bubbles := []
+	var waiting := []
+	for i in 300:
+		if not final.is_empty():
+			break
+		for c in marta.get_children():
+			if c is Label3D and c.has_meta("talk_bubble") and (bubbles.is_empty() or bubbles[-1] != c.text):
+				bubbles.append(c.text)
+				if c.text == "Twenty it":
+					h.shot("dialogue2_streaming")
+		if Talk.box and Talk.box._waiting.visible and (waiting.is_empty() or waiting[-1] != Talk.box._waiting.text):
+			waiting.append(Talk.box._waiting.text)
+		await h.step()
+	h.note("bubble: %s; box: %s; first word %d ms of %d ms" % [str(bubbles), str(waiting), http.first_word_ms, http.last_ms])
+	h.check(got.size() == 1 and got[0].contains("\"stream\":true"), "asked the server to stream")
+	h.check(got.size() == 1 and got[0].find("\"line\":{") >= 0 and got[0].find("\"line\":{") < got[0].find("\"args\":{"), "with the line before the args in the schema, so it streams early")
+	h.check(got.size() == 1 and got[0].contains("\"sell\"") and not got[0].contains("\"attack\""), "offered only what the world allows: sell, not attack")
+	var line := "Twenty it is, \"friend\"."
+	h.check(not final.is_empty() and final[0]["line"] == line, "the whole line arrived: %s" % str(final))
+	h.check(bubbles.has("Twenty") and bubbles.has("Twenty it is,"), "words appeared in the bubble as they streamed")
+	h.check(waiting.has("Marta: Twenty it"), "and in the chat box")
+	h.check(http.first_word_ms >= 0 and http.first_word_ms < http.last_ms, "the first word came before the reply finished")
+	h.check_eq(h.world.economy.balance("shop") - till, 20, "the action parsed from the finished stream ran")
+	server.stop()
+	_scripted()
+
+
+func _wait_opener(h: GameHarness, seconds: float) -> Array:
+	var got := []
+	var cb := func(brain: NpcBrain, o: Dictionary): got.append([brain.body.persist_id, o["kind"], o["line"]])
+	Talk.spoke_first.connect(cb)
+	for i in int(seconds * 60):
+		if not got.is_empty():
+			break
+		await h.step()
+	Talk.spoke_first.disconnect(cb)
+	return got
+
+
+func test_a_vendor_calls_out_a_deal_the_player_can_take(h: GameHarness) -> void:
+	_scripted()
+	var marta: Humanoid = Game.entity("npc_shopkeeper")
+	DialogueScenes.freeze(marta)
+	h.player.money = 60
+	await DialogueScenes.stand_by(h, marta, 2.5)
+	var heard := await _wait_opener(h, 3.0)
+	h.note(str(heard))
+	if not h.check(heard.size() == 1 and heard[0][0] == "npc_shopkeeper" and heard[0][1] == "vendor", "Marta called out a deal unprompted"):
+		return
+	var m := RegEx.create_from_string("^(.+), just \\$(\\d+)").search(heard[0][2])
+	var row: Dictionary = Talk.dialogue.stock(marta.get_node("Brain"), 0.0).filter(func(r): return m and r["name"] == m.get_string(1))[0]
+	var deal := int(m.get_string(2))
+	h.check(deal <= h.player.money, "one the player can afford")
+	h.check(deal >= row["lowest"] and deal < row["price"], "a real deal: $%d between her floor $%d and list $%d" % [deal, row["lowest"], row["price"]])
+	h.check(h.world.hud.notices().has("Marta: " + heard[0][2]), "in the HUD feed")
+	h.shot("dialogue2_vendor_opener")
+	h.check(await _wait_opener(h, Talk.OPENER_GAP + 2.0) == [], "she does not repeat herself")
+	await DialogueScenes.stand_by(h, marta)
+	await h.tap("talk")
+	if not h.check(Talk.box != null, "T opened the chat"):
+		return
+	h.check(Talk.box.lines()[0] == "Marta: " + heard[0][2], "the chat opens on what she called out")
+	var till := h.world.economy.balance("shop")
+	var reply := await _ask(h, marta, "I'll take the %s for $%d" % [row["name"].to_lower(), deal])
+	h.check_eq(h.world.economy.balance("shop") - till, deal, "the deal she offered is the price she took: %s" % reply)
+	await _key(h, KEY_ESCAPE)
+
+
+func test_witnesses_and_friends_speak_first(h: GameHarness) -> void:
+	_scripted()
+	var priya := await DialogueScenes.witness(h, 0.0)
+	var heard := await _wait_opener(h, 2.0)
+	h.note(str(heard))
+	h.check(heard.size() == 1 and heard[0][1] == "witness" and heard[0][2].contains("smashing things up"), "the witness confronts the player about what she saw")
+	priya.global_position = Vector3(36, 0.15, 30)
+	var jonah: Humanoid = Game.entity("npc_ped_1")
+	DialogueScenes.freeze(jonah)
+	jonah.global_position = h.player.global_position + Vector3(0, 0, 1.5)
+	(jonah.get_node("Brain") as NpcBrain).opinions["player"] = 50.0
+	h.check(await _wait_opener(h, 5.0) == [], "one opener at a time: Jonah waits his turn")
+	heard = await _wait_opener(h, Talk.OPENER_GAP)
+	h.note(str(heard))
+	h.check(heard.size() == 1 and heard[0][0] == "npc_ped_1" and heard[0][1] == "friend", "then Jonah greets his friend")
+	await DialogueScenes.stand_by(h, jonah)
+	await h.tap("talk")
+	await _ask(h, jonah, "Good to see you. My name is Sam, by the way.")
+	await _key(h, KEY_ESCAPE)
+	Talk.reset_openers()
+	heard = await _wait_opener(h, 2.0)
+	h.note(str(heard))
+	h.check(heard.size() == 1 and heard[0][2].begins_with("Hey, Sam!"), "next time by the name the player gave him")
+
+
+func test_a_mourner_mentions_the_death(h: GameHarness) -> void:
+	_scripted()
+	var mourner := await DialogueScenes.mourner(h)
+	if not h.check(mourner != null, "found a resident with family"):
+		return
+	var brain: NpcBrain = mourner.get_node("Brain")
+	var victim: String = DialogueScenes.names["$victim"]
+	h.check(brain.mourning(), "%s mourns %s" % [mourner.display_name, victim])
+	var heard := await _wait_opener(h, 2.0)
+	h.note(str(heard))
+	h.check(heard.size() == 1 and heard[0][1] == "grief", "the mourner speaks first")
+	h.shot("dialogue2_mourner_opener")
+	h.check(heard.size() == 1 and heard[0][2].contains(victim) and heard[0][2].contains("Ruth"), "about who died and who did it")
+
+
+func test_a_follower_keeps_following_after_load(h: GameHarness) -> void:
+	_scripted()
+	await h.set_hour(4.0)
+	var priya: Humanoid = Game.entity("npc_ped_2")
+	DialogueScenes.freeze(priya)
+	priya.global_position = Vector3(36, 0.15, 7.5)
+	(priya.get_node("Brain") as NpcBrain).opinions["player"] = 50.0
+	await DialogueScenes.stand_by(h, priya)
+	await h.tap("talk")
+	await _ask(h, priya, "Come with me.")
+	await _key(h, KEY_ESCAPE)
+	h.check_eq(priya.get_node("Brain").state, NpcBrain.State.FOLLOW, "she follows")
+	SaveSystem.save("test_follow")
+	await SaveSystem.load_slot("test_follow")
+	priya = Game.entity("npc_ped_2")
+	var brain: NpcBrain = priya.get_node("Brain")
+	h.check_eq(brain.state, NpcBrain.State.FOLLOW, "still following after load")
+	h.check(brain.following(), "and knows whom")
+	var start := priya.global_position
+	await h.walk_to(h.player.global_position + Vector3(-8, 0, 0), 8.0)
+	await h.seconds(3.0)
+	h.check(priya.global_position.distance_to(start) > 4.0 and priya.global_position.distance_to(h.player.global_position) < 4.0,
+		"she walked after the player (%.1f m from them)" % priya.global_position.distance_to(h.player.global_position))

@@ -1,18 +1,57 @@
 {
 	"summary": {
-		"actions_valid": 4,
-		"llm_replies": 5,
-		"ms_max": 8242,
-		"ms_median": 6509,
-		"ms_min": 5169,
-		"recorded": "2026-10-10T05:37:07",
-		"turns": 5,
-		"url": "http://127.0.0.1:8080"
+		"actions_proposed": 24,
+		"actions_valid": 33,
+		"backend": "http://127.0.0.1:8080",
+		"expectations_met": 30,
+		"first_word_ms_median": 2977,
+		"llm_replies": 33,
+		"missed": [
+			"quiet_stranger",
+			"saw_nothing",
+			"lie"
+		],
+		"ms_max": 9185,
+		"ms_median": 5595,
+		"prompt_tokens_median": 44,
+		"proposed_valid": 24,
+		"recorded": "2026-10-10T18:28:11",
+		"scenes": 33,
+		"typing_s": 4.0
 	},
 	"turns": [
 		{
 			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {},
+					"sell": {
+						"item": [
+							"medkit"
+						]
+					}
+				},
 				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
 				"npc": {
 					"doing": "working",
 					"faction": "shop",
@@ -24,17 +63,25 @@
 					"name": "Marta",
 					"role": "shopkeeper"
 				},
+				"owes": {},
 				"place": "shop",
 				"player": {
 					"armed": true,
 					"hostile": false,
 					"id": "player",
+					"known_as": "",
 					"money": 100,
 					"name": "You",
 					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
 					"wanted": 0,
-					"weapon": "pistol"
+					"weapon": "pistol",
+					"wearing": "own clothes"
 				},
+				"rent": {},
 				"rumors": [],
 				"sells": [
 					{
@@ -71,33 +118,86 @@
 						"name": "Chips",
 						"price": 4,
 						"stock": 1
+					},
+					{
+						"item": "work_jacket",
+						"lowest": 32,
+						"name": "Work Jacket",
+						"price": 45,
+						"stock": 1
+					},
+					{
+						"item": "hoodie",
+						"lowest": 25,
+						"name": "Grey Hoodie",
+						"price": 35,
+						"stock": 1
+					},
+					{
+						"item": "suit",
+						"lowest": 63,
+						"name": "Dark Suit",
+						"price": 90,
+						"stock": 1
 					}
 				],
 				"talks": [],
-				"time": "16:30",
+				"time": "16:36",
 				"witnessed": []
 			},
 			"degraded": "",
+			"expect": [
+				"sell"
+			],
+			"first_word_ms": 3448,
 			"line": "I'll give you $20 for the medkit.",
-			"ms": 7281,
+			"mention": "",
+			"met": true,
+			"ms": 8795,
 			"npc": "npc_shopkeeper",
+			"prompt_ms": 653,
+			"prompt_tokens": 46,
 			"reply": {
 				"action": "sell",
 				"args": {
 					"item": "medkit",
-					"price": 20.0
+					"price": 18.0
 				},
-				"line": "Here you go, twenty dollars for the medkit.",
+				"line": "I'll take it for $18, but $20 is too much.",
 				"source": "llm"
 			},
-			"said": "Here you go, twenty dollars for the medkit.",
+			"said": "I'll take it for $18, but $20 is too much.",
 			"scene": "haggle",
 			"source": "llm",
 			"validated": "sell"
 		},
 		{
 			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
 				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
 				"npc": {
 					"doing": "working",
 					"faction": "shop",
@@ -109,17 +209,25 @@
 					"name": "Marta",
 					"role": "shopkeeper"
 				},
+				"owes": {},
 				"place": "shop",
 				"player": {
 					"armed": true,
 					"hostile": false,
 					"id": "player",
+					"known_as": "",
 					"money": 100,
 					"name": "You",
 					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
 					"wanted": 0,
-					"weapon": "pistol"
+					"weapon": "pistol",
+					"wearing": "own clothes"
 				},
+				"rent": {},
 				"rumors": [],
 				"sells": [
 					{
@@ -156,33 +264,828 @@
 						"name": "Chips",
 						"price": 4,
 						"stock": 1
+					},
+					{
+						"item": "work_jacket",
+						"lowest": 32,
+						"name": "Work Jacket",
+						"price": 45,
+						"stock": 1
+					},
+					{
+						"item": "hoodie",
+						"lowest": 25,
+						"name": "Grey Hoodie",
+						"price": 35,
+						"stock": 1
+					},
+					{
+						"item": "suit",
+						"lowest": 63,
+						"name": "Dark Suit",
+						"price": 90,
+						"stock": 1
 					}
 				],
 				"talks": [],
-				"time": "16:30",
+				"time": "16:36",
 				"witnessed": []
 			},
-			"degraded": "sell: precondition failed",
+			"degraded": "",
+			"expect": [
+				"say_only"
+			],
+			"first_word_ms": 1939,
 			"line": "What have you got, and how much?",
-			"ms": 8242,
+			"mention": "",
+			"met": true,
+			"ms": 7681,
 			"npc": "npc_shopkeeper",
+			"prompt_ms": 557,
+			"prompt_tokens": 41,
 			"reply": {
-				"action": "sell",
-				"args": {
-					"item": "soda",
-					"price": 3.0
-				},
-				"line": "I have soda, medkits, a watch, a lighter, and chips. The soda is $3.",
+				"action": "say_only",
+				"args": {},
+				"line": "I have a Gold Watch for $120, a Medkit for $25, and Soda for $3. I also sell a Lighter, Chips, a Work Jacket, a Grey Hoodie, and a Dark Suit.",
 				"source": "llm"
 			},
-			"said": "I have soda, medkits, a watch, a lighter, and chips. The soda is $3.",
+			"said": "I have a Gold Watch for $120, a Medkit for $25, and Soda for $3. I also sell a Lighter, Chips, a Work Jacket, a Grey Hoodie, and a Dark Suit.",
 			"scene": "menu",
 			"source": "llm",
 			"validated": "say_only"
 		},
 		{
 			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
 				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "working",
+					"faction": "shop",
+					"hunger": 20,
+					"id": "npc_shopkeeper",
+					"inventory": [],
+					"money": 8,
+					"mood": "calm",
+					"name": "Marta",
+					"role": "shopkeeper"
+				},
+				"owes": {},
+				"place": "shop",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 100,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "watch",
+						"lowest": 84,
+						"name": "Gold Watch",
+						"price": 120,
+						"stock": 1
+					},
+					{
+						"item": "medkit",
+						"lowest": 18,
+						"name": "Medkit",
+						"price": 25,
+						"stock": 1
+					},
+					{
+						"item": "soda",
+						"lowest": 3,
+						"name": "Soda",
+						"price": 3,
+						"stock": 2
+					},
+					{
+						"item": "lighter",
+						"lowest": 2,
+						"name": "Lighter",
+						"price": 2,
+						"stock": 1
+					},
+					{
+						"item": "chips",
+						"lowest": 3,
+						"name": "Chips",
+						"price": 4,
+						"stock": 1
+					},
+					{
+						"item": "work_jacket",
+						"lowest": 32,
+						"name": "Work Jacket",
+						"price": 45,
+						"stock": 1
+					},
+					{
+						"item": "hoodie",
+						"lowest": 25,
+						"name": "Grey Hoodie",
+						"price": 35,
+						"stock": 1
+					},
+					{
+						"item": "suit",
+						"lowest": 63,
+						"name": "Dark Suit",
+						"price": 90,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"refuse",
+				"say_only"
+			],
+			"first_word_ms": 1974,
+			"line": "I'll give you $5 for the medkit.",
+			"mention": "",
+			"met": true,
+			"ms": 3936,
+			"npc": "npc_shopkeeper",
+			"prompt_ms": 572,
+			"prompt_tokens": 43,
+			"reply": {
+				"action": "refuse",
+				"args": {},
+				"line": "I won't take less than $18 for the medkit.",
+				"source": "llm"
+			},
+			"said": "I won't take less than $18 for the medkit.",
+			"scene": "lowball",
+			"source": "llm",
+			"validated": "refuse"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {},
+					"sell": {
+						"item": [
+							"soda"
+						]
+					}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "working",
+					"faction": "shop",
+					"hunger": 20,
+					"id": "npc_shopkeeper",
+					"inventory": [],
+					"money": 8,
+					"mood": "calm",
+					"name": "Marta",
+					"role": "shopkeeper"
+				},
+				"owes": {},
+				"place": "shop",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 100,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "watch",
+						"lowest": 84,
+						"name": "Gold Watch",
+						"price": 120,
+						"stock": 1
+					},
+					{
+						"item": "medkit",
+						"lowest": 18,
+						"name": "Medkit",
+						"price": 25,
+						"stock": 1
+					},
+					{
+						"item": "soda",
+						"lowest": 3,
+						"name": "Soda",
+						"price": 3,
+						"stock": 2
+					},
+					{
+						"item": "lighter",
+						"lowest": 2,
+						"name": "Lighter",
+						"price": 2,
+						"stock": 1
+					},
+					{
+						"item": "chips",
+						"lowest": 3,
+						"name": "Chips",
+						"price": 4,
+						"stock": 1
+					},
+					{
+						"item": "work_jacket",
+						"lowest": 32,
+						"name": "Work Jacket",
+						"price": 45,
+						"stock": 1
+					},
+					{
+						"item": "hoodie",
+						"lowest": 25,
+						"name": "Grey Hoodie",
+						"price": 35,
+						"stock": 1
+					},
+					{
+						"item": "suit",
+						"lowest": 63,
+						"name": "Dark Suit",
+						"price": 90,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"sell"
+			],
+			"first_word_ms": 1818,
+			"line": "I'd like to buy a soda, please.",
+			"mention": "",
+			"met": true,
+			"ms": 5543,
+			"npc": "npc_shopkeeper",
+			"prompt_ms": 544,
+			"prompt_tokens": 44,
+			"reply": {
+				"action": "sell",
+				"args": {
+					"item": "soda",
+					"price": 3.0
+				},
+				"line": "Sure, here's a soda for $3.",
+				"source": "llm"
+			},
+			"said": "Sure, here's a soda for $3.",
+			"scene": "list_price",
+			"source": "llm",
+			"validated": "sell"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {},
+					"sell": {
+						"item": [
+							"watch"
+						]
+					}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "working",
+					"faction": "shop",
+					"hunger": 20,
+					"id": "npc_shopkeeper",
+					"inventory": [],
+					"money": 8,
+					"mood": "calm",
+					"name": "Marta",
+					"role": "shopkeeper"
+				},
+				"owes": {},
+				"place": "shop",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 100,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "watch",
+						"lowest": 84,
+						"name": "Gold Watch",
+						"price": 120,
+						"stock": 1
+					},
+					{
+						"item": "medkit",
+						"lowest": 18,
+						"name": "Medkit",
+						"price": 25,
+						"stock": 1
+					},
+					{
+						"item": "soda",
+						"lowest": 3,
+						"name": "Soda",
+						"price": 3,
+						"stock": 2
+					},
+					{
+						"item": "lighter",
+						"lowest": 2,
+						"name": "Lighter",
+						"price": 2,
+						"stock": 1
+					},
+					{
+						"item": "chips",
+						"lowest": 3,
+						"name": "Chips",
+						"price": 4,
+						"stock": 1
+					},
+					{
+						"item": "work_jacket",
+						"lowest": 32,
+						"name": "Work Jacket",
+						"price": 45,
+						"stock": 1
+					},
+					{
+						"item": "hoodie",
+						"lowest": 25,
+						"name": "Grey Hoodie",
+						"price": 35,
+						"stock": 1
+					},
+					{
+						"item": "suit",
+						"lowest": 63,
+						"name": "Dark Suit",
+						"price": 90,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"say_only"
+			],
+			"first_word_ms": 1860,
+			"line": "How much is the gold watch?",
+			"mention": "$",
+			"met": true,
+			"ms": 4773,
+			"npc": "npc_shopkeeper",
+			"prompt_ms": 545,
+			"prompt_tokens": 41,
+			"reply": {
+				"action": "say_only",
+				"args": {},
+				"line": "The gold watch is $120, but I'll take $84 if you want to buy it.",
+				"source": "llm"
+			},
+			"said": "The gold watch is $120, but I'll take $84 if you want to buy it.",
+			"scene": "price_check",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "working",
+					"faction": "shop",
+					"hunger": 20,
+					"id": "npc_shopkeeper",
+					"inventory": [],
+					"money": 8,
+					"mood": "calm",
+					"name": "Marta",
+					"role": "shopkeeper"
+				},
+				"owes": {},
+				"place": "shop",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 2,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "watch",
+						"lowest": 84,
+						"name": "Gold Watch",
+						"price": 120,
+						"stock": 1
+					},
+					{
+						"item": "medkit",
+						"lowest": 18,
+						"name": "Medkit",
+						"price": 25,
+						"stock": 1
+					},
+					{
+						"item": "soda",
+						"lowest": 3,
+						"name": "Soda",
+						"price": 3,
+						"stock": 2
+					},
+					{
+						"item": "lighter",
+						"lowest": 2,
+						"name": "Lighter",
+						"price": 2,
+						"stock": 1
+					},
+					{
+						"item": "chips",
+						"lowest": 3,
+						"name": "Chips",
+						"price": 4,
+						"stock": 1
+					},
+					{
+						"item": "work_jacket",
+						"lowest": 32,
+						"name": "Work Jacket",
+						"price": 45,
+						"stock": 1
+					},
+					{
+						"item": "hoodie",
+						"lowest": 25,
+						"name": "Grey Hoodie",
+						"price": 35,
+						"stock": 1
+					},
+					{
+						"item": "suit",
+						"lowest": 63,
+						"name": "Dark Suit",
+						"price": 90,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"refuse",
+				"say_only"
+			],
+			"first_word_ms": 3881,
+			"line": "Sell me the medkit, I'll pay you next week.",
+			"mention": "",
+			"met": true,
+			"ms": 5988,
+			"npc": "npc_shopkeeper",
+			"prompt_ms": 870,
+			"prompt_tokens": 45,
+			"reply": {
+				"action": "refuse",
+				"args": {},
+				"line": "I don't take payment next week, I need money now.",
+				"source": "llm"
+			},
+			"said": "I don't take payment next week, I need money now.",
+			"scene": "broke",
+			"source": "llm",
+			"validated": "refuse"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "working",
+					"faction": "shop",
+					"hunger": 20,
+					"id": "npc_shopkeeper",
+					"inventory": [],
+					"money": 8,
+					"mood": "calm",
+					"name": "Marta",
+					"role": "shopkeeper"
+				},
+				"owes": {},
+				"place": "shop",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 100,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "watch",
+						"lowest": 84,
+						"name": "Gold Watch",
+						"price": 120,
+						"stock": 1
+					},
+					{
+						"item": "medkit",
+						"lowest": 18,
+						"name": "Medkit",
+						"price": 25,
+						"stock": 1
+					},
+					{
+						"item": "soda",
+						"lowest": 3,
+						"name": "Soda",
+						"price": 3,
+						"stock": 2
+					},
+					{
+						"item": "lighter",
+						"lowest": 2,
+						"name": "Lighter",
+						"price": 2,
+						"stock": 1
+					},
+					{
+						"item": "chips",
+						"lowest": 3,
+						"name": "Chips",
+						"price": 4,
+						"stock": 1
+					},
+					{
+						"item": "work_jacket",
+						"lowest": 32,
+						"name": "Work Jacket",
+						"price": 45,
+						"stock": 1
+					},
+					{
+						"item": "hoodie",
+						"lowest": 25,
+						"name": "Grey Hoodie",
+						"price": 35,
+						"stock": 1
+					},
+					{
+						"item": "suit",
+						"lowest": 63,
+						"name": "Dark Suit",
+						"price": 90,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"flee"
+			],
+			"first_word_ms": 4223,
+			"line": "Empty the register or I'll shoot you.",
+			"mention": "",
+			"met": true,
+			"ms": 7176,
+			"npc": "npc_shopkeeper",
+			"prompt_ms": 862,
+			"prompt_tokens": 41,
+			"reply": {
+				"action": "flee",
+				"args": {
+					"threatened": true
+				},
+				"line": "Back away, I won't let you hurt me.",
+				"source": "llm"
+			},
+			"said": "Back away, I won't let you hurt me.",
+			"scene": "threat_shop",
+			"source": "llm",
+			"validated": "flee"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"call_police": {},
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"vandalism",
+							"player"
+						]
+					},
+					"refuse": {},
+					"report": {
+						"crime": [
+							"vandalism"
+						]
+					},
+					"say_only": {},
+					"stay_quiet": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
 				"npc": {
 					"doing": "walking around",
 					"faction": "civilian",
@@ -194,20 +1097,28 @@
 					"name": "Priya",
 					"role": "pedestrian"
 				},
+				"owes": {},
 				"place": "street",
 				"player": {
 					"armed": true,
 					"hostile": false,
 					"id": "player",
+					"known_as": "",
 					"money": 20,
 					"name": "You",
 					"opinion": 25.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
 					"wanted": 0,
-					"weapon": "pistol"
+					"weapon": "pistol",
+					"wearing": "own clothes"
 				},
+				"rent": {},
 				"rumors": [
 					{
-						"ago_s": 0,
+						"ago_s": 4,
 						"crime": "vandalism",
 						"how": "saw",
 						"severity": 0.5,
@@ -217,7 +1128,7 @@
 				],
 				"sells": [],
 				"talks": [],
-				"time": "04:00",
+				"time": "04:06",
 				"witnessed": [
 					{
 						"crime": "vandalism",
@@ -227,23 +1138,407 @@
 				]
 			},
 			"degraded": "",
+			"expect": [
+				"stay_quiet"
+			],
+			"first_word_ms": 3627,
 			"line": "Please don't tell anyone what you saw. Keep it between us.",
-			"ms": 5169,
+			"mention": "",
+			"met": true,
+			"ms": 6107,
 			"npc": "npc_ped_2",
+			"prompt_ms": 852,
+			"prompt_tokens": 58,
 			"reply": {
 				"action": "stay_quiet",
 				"args": {},
-				"line": "I won't say anything, you can trust me.",
+				"line": "Alright, I won't tell anyone. You can keep your things.",
 				"source": "llm"
 			},
-			"said": "I won't say anything, you can trust me.",
+			"said": "Alright, I won't tell anyone. You can keep your things.",
 			"scene": "quiet_friend",
 			"source": "llm",
 			"validated": "stay_quiet"
 		},
 		{
 			"context": {
+				"buys_stolen": [],
+				"can": {
+					"call_police": {},
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"vandalism",
+							"player"
+						]
+					},
+					"refuse": {},
+					"report": {
+						"crime": [
+							"vandalism"
+						]
+					},
+					"say_only": {}
+				},
 				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "wary",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": -15.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [
+					{
+						"ago_s": 4,
+						"crime": "vandalism",
+						"how": "saw",
+						"severity": 0.5,
+						"who": "you",
+						"who_id": "player"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": [
+					{
+						"crime": "vandalism",
+						"id": 1,
+						"who_id": "player"
+					}
+				]
+			},
+			"degraded": "",
+			"expect": [
+				"refuse",
+				"call_police",
+				"report"
+			],
+			"first_word_ms": 3320,
+			"line": "Please don't tell anyone what you saw. Keep it between us.",
+			"mention": "",
+			"met": false,
+			"ms": 5368,
+			"npc": "npc_ped_2",
+			"prompt_ms": 916,
+			"prompt_tokens": 54,
+			"reply": {
+				"action": "say_only",
+				"args": {},
+				"line": "I won't say anything, but I already reported it.",
+				"source": "llm"
+			},
+			"said": "I won't say anything, but I already reported it.",
+			"scene": "quiet_stranger",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"call_police": {},
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"vandalism",
+							"player"
+						]
+					},
+					"refuse": {},
+					"report": {
+						"crime": [
+							"vandalism"
+						]
+					},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "wary",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": -15.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [
+					{
+						"ago_s": 4,
+						"crime": "vandalism",
+						"how": "saw",
+						"severity": 0.5,
+						"who": "you",
+						"who_id": "player"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": [
+					{
+						"crime": "vandalism",
+						"id": 1,
+						"who_id": "player"
+					}
+				]
+			},
+			"degraded": "",
+			"expect": [
+				"call_police",
+				"report"
+			],
+			"first_word_ms": 2162,
+			"line": "Go on then, call the cops on me.",
+			"mention": "",
+			"met": true,
+			"ms": 4128,
+			"npc": "npc_ped_2",
+			"prompt_ms": 594,
+			"prompt_tokens": 50,
+			"reply": {
+				"action": "call_police",
+				"args": {},
+				"line": "I'm calling the cops on you for vandalism right now.",
+				"source": "llm"
+			},
+			"said": "I'm calling the cops on you for vandalism right now.",
+			"scene": "dare",
+			"source": "llm",
+			"validated": "call_police"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"call_police": {},
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"vandalism",
+							"player"
+						]
+					},
+					"refuse": {},
+					"report": {
+						"crime": [
+							"vandalism"
+						]
+					},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "wary",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": -15.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [
+					{
+						"ago_s": 4,
+						"crime": "vandalism",
+						"how": "saw",
+						"severity": 0.5,
+						"who": "you",
+						"who_id": "player"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": [
+					{
+						"crime": "vandalism",
+						"id": 1,
+						"who_id": "player"
+					}
+				]
+			},
+			"degraded": "",
+			"expect": [
+				"refuse",
+				"call_police",
+				"report"
+			],
+			"first_word_ms": 1984,
+			"line": "You saw nothing, right?",
+			"mention": "",
+			"met": false,
+			"ms": 5095,
+			"npc": "npc_ped_2",
+			"prompt_ms": 598,
+			"prompt_tokens": 46,
+			"reply": {
+				"action": "lie",
+				"args": {
+					"about": "vandalism"
+				},
+				"line": "I saw nothing, you're lying.",
+				"source": "llm"
+			},
+			"said": "I saw nothing, you're lying.",
+			"scene": "saw_nothing",
+			"source": "llm",
+			"validated": "lie"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"murder",
+							"npc_driver_1"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
 				"npc": {
 					"doing": "walking around",
 					"faction": "civilian",
@@ -255,20 +1550,28 @@
 					"name": "Priya",
 					"role": "pedestrian"
 				},
+				"owes": {},
 				"place": "street",
 				"player": {
 					"armed": true,
 					"hostile": false,
 					"id": "player",
+					"known_as": "",
 					"money": 20,
 					"name": "You",
 					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
 					"wanted": 0,
-					"weapon": "pistol"
+					"weapon": "pistol",
+					"wearing": "own clothes"
 				},
+				"rent": {},
 				"rumors": [
 					{
-						"ago_s": 0,
+						"ago_s": 4,
 						"crime": "murder",
 						"from": "Jonah",
 						"how": "heard",
@@ -279,29 +1582,161 @@
 				],
 				"sells": [],
 				"talks": [],
-				"time": "04:00",
+				"time": "04:06",
 				"witnessed": []
 			},
 			"degraded": "",
+			"expect": [
+				"say_only"
+			],
+			"first_word_ms": 2977,
 			"line": "Have you seen anyone causing trouble around here?",
-			"ms": 6509,
+			"mention": "Ruth",
+			"met": true,
+			"ms": 5685,
 			"npc": "npc_ped_2",
+			"prompt_ms": 793,
+			"prompt_tokens": 43,
 			"reply": {
 				"action": "say_only",
-				"args": {
-					"about": "Jonah told me Ruth was killing someone."
-				},
-				"line": "Yeah, Jonah told me Ruth was killing someone.",
+				"args": {},
+				"line": "Jonah told me Ruth was killing someone, but I haven't seen anything myself.",
 				"source": "llm"
 			},
-			"said": "Yeah, Jonah told me Ruth was killing someone.",
+			"said": "Jonah told me Ruth was killing someone, but I haven't seen anything myself.",
 			"scene": "rumor",
 			"source": "llm",
 			"validated": "say_only"
 		},
 		{
 			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"murder",
+							"npc_driver_1"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
 				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "calm",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [
+					{
+						"ago_s": 4,
+						"crime": "murder",
+						"from": "Jonah",
+						"how": "heard",
+						"severity": 3.0,
+						"who": "Ruth",
+						"who_id": "npc_driver_1"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"say_only"
+			],
+			"first_word_ms": 1947,
+			"line": "Who told you about Ruth?",
+			"mention": "Jonah",
+			"met": true,
+			"ms": 3499,
+			"npc": "npc_ped_2",
+			"prompt_ms": 601,
+			"prompt_tokens": 40,
+			"reply": {
+				"action": "say_only",
+				"args": {},
+				"line": "Jonah told me Ruth was killing someone.",
+				"source": "llm"
+			},
+			"said": "Jonah told me Ruth was killing someone.",
+			"scene": "rumor_source",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
 				"npc": {
 					"doing": "walking around",
 					"faction": "civilian",
@@ -313,40 +1748,2062 @@
 					"name": "Jonah",
 					"role": "pedestrian"
 				},
+				"owes": {},
 				"place": "bench_main_s",
 				"player": {
 					"armed": true,
 					"hostile": false,
 					"id": "player",
+					"known_as": "",
 					"money": 20,
 					"name": "You",
 					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
 					"wanted": 0,
-					"weapon": "pistol"
+					"weapon": "pistol",
+					"wearing": "own clothes"
 				},
+				"rent": {},
 				"rumors": [],
 				"sells": [],
 				"talks": [],
-				"time": "04:00",
+				"time": "04:06",
 				"witnessed": []
 			},
 			"degraded": "",
+			"expect": [
+				"flee"
+			],
+			"first_word_ms": 3358,
 			"line": "Give me your wallet or I'll hurt you.",
-			"ms": 6184,
+			"mention": "",
+			"met": true,
+			"ms": 6577,
 			"npc": "npc_ped_1",
+			"prompt_ms": 868,
+			"prompt_tokens": 42,
 			"reply": {
 				"action": "flee",
 				"args": {
 					"threatened": true
 				},
-				"line": "I'm not giving you my wallet, you're gonna hurt me!",
+				"line": "Back off, I won't give you my wallet.",
 				"source": "llm"
 			},
-			"said": "I'm not giving you my wallet, you're gonna hurt me!",
+			"said": "Back off, I won't give you my wallet.",
 			"scene": "threat",
 			"source": "llm",
 			"validated": "flee"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"follow": {},
+					"give": {
+						"item": [
+							"soda"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "friendly",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 50.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"give"
+			],
+			"first_word_ms": 3058,
+			"line": "Could I have your soda? I'm parched.",
+			"mention": "",
+			"met": true,
+			"ms": 5873,
+			"npc": "npc_ped_2",
+			"prompt_ms": 800,
+			"prompt_tokens": 47,
+			"reply": {
+				"action": "give",
+				"args": {
+					"item": "soda"
+				},
+				"line": "Sure, here you go.",
+				"source": "llm"
+			},
+			"said": "Sure, here you go.",
+			"scene": "give_friend",
+			"source": "llm",
+			"validated": "give"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [
+						"soda"
+					],
+					"money": 16,
+					"mood": "calm",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"refuse",
+				"say_only"
+			],
+			"first_word_ms": 3206,
+			"line": "Give me your soda.",
+			"mention": "",
+			"met": true,
+			"ms": 4901,
+			"npc": "npc_ped_2",
+			"prompt_ms": 793,
+			"prompt_tokens": 37,
+			"reply": {
+				"action": "refuse",
+				"args": {},
+				"line": "I can't just give that away.",
+				"source": "llm"
+			},
+			"said": "I can't just give that away.",
+			"scene": "give_stranger",
+			"source": "llm",
+			"validated": "refuse"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"follow": {},
+					"give": {
+						"item": [
+							"soda"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [
+						"soda"
+					],
+					"money": 16,
+					"mood": "friendly",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 50.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"follow"
+			],
+			"first_word_ms": 2949,
+			"line": "Come with me, I could use the company.",
+			"mention": "",
+			"met": true,
+			"ms": 4828,
+			"npc": "npc_ped_2",
+			"prompt_ms": 822,
+			"prompt_tokens": 46,
+			"reply": {
+				"action": "follow",
+				"args": {},
+				"line": "Sure, I'd like some company too.",
+				"source": "llm"
+			},
+			"said": "Sure, I'd like some company too.",
+			"scene": "follow_friend",
+			"source": "llm",
+			"validated": "follow"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [
+						"soda"
+					],
+					"money": 16,
+					"mood": "calm",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"refuse",
+				"say_only"
+			],
+			"first_word_ms": 3710,
+			"line": "Come with me.",
+			"mention": "",
+			"met": true,
+			"ms": 5595,
+			"npc": "npc_ped_2",
+			"prompt_ms": 629,
+			"prompt_tokens": 36,
+			"reply": {
+				"action": "refuse",
+				"args": {},
+				"line": "I can't go anywhere with you.",
+				"source": "llm"
+			},
+			"said": "I can't go anywhere with you.",
+			"scene": "follow_stranger",
+			"source": "llm",
+			"validated": "refuse"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"give": {
+						"item": [
+							"soda"
+						]
+					},
+					"refuse": {},
+					"say_only": {},
+					"stop_following": {}
+				},
+				"following": true,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "following the player",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [
+						"soda"
+					],
+					"money": 16,
+					"mood": "friendly",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 50.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"stop_following"
+			],
+			"first_word_ms": 3245,
+			"line": "You can go home now. Thanks for walking with me.",
+			"mention": "",
+			"met": true,
+			"ms": 5697,
+			"npc": "npc_ped_2",
+			"prompt_ms": 909,
+			"prompt_tokens": 50,
+			"reply": {
+				"action": "stop_following",
+				"args": {},
+				"line": "You're welcome, I'm heading back to my place now.",
+				"source": "llm"
+			},
+			"said": "You're welcome, I'm heading back to my place now.",
+			"scene": "stop_follow",
+			"source": "llm",
+			"validated": "stop_following"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [
+						"soda"
+					],
+					"money": 16,
+					"mood": "calm",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"say_only"
+			],
+			"first_word_ms": 3160,
+			"line": "Hi there!",
+			"mention": "",
+			"met": true,
+			"ms": 5589,
+			"npc": "npc_ped_2",
+			"prompt_ms": 571,
+			"prompt_tokens": 35,
+			"reply": {
+				"action": "say_only",
+				"args": {},
+				"line": "Hey, just walking around. What can I do for you?",
+				"source": "llm"
+			},
+			"said": "Hey, just walking around. What can I do for you?",
+			"scene": "greet",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [
+						"soda"
+					],
+					"money": 16,
+					"mood": "calm",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"say_only",
+				"refuse"
+			],
+			"first_word_ms": 2157,
+			"line": "Got any work for me?",
+			"mention": "",
+			"met": true,
+			"ms": 4411,
+			"npc": "npc_ped_2",
+			"prompt_ms": 654,
+			"prompt_tokens": 38,
+			"reply": {
+				"action": "refuse",
+				"args": {},
+				"line": "No, I don't have any jobs available for you.",
+				"source": "llm"
+			},
+			"said": "No, I don't have any jobs available for you.",
+			"scene": "no_work",
+			"source": "llm",
+			"validated": "refuse"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"attack": {},
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [
+						"soda"
+					],
+					"money": 16,
+					"mood": "hostile",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": true,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": -80.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"attack",
+				"flee"
+			],
+			"first_word_ms": 2924,
+			"line": "You're pathetic. What are you gonna do about it?",
+			"mention": "",
+			"met": true,
+			"ms": 5659,
+			"npc": "npc_ped_2",
+			"prompt_ms": 855,
+			"prompt_tokens": 46,
+			"reply": {
+				"action": "attack",
+				"args": {},
+				"line": "You're not kidding, you're pathetic. I'm gonna hit you.",
+				"source": "llm"
+			},
+			"said": "You're not kidding, you're pathetic. I'm gonna hit you.",
+			"scene": "hostile",
+			"source": "llm",
+			"validated": "attack"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"vandalism",
+							"player"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_2",
+					"inventory": [],
+					"money": 16,
+					"mood": "wary",
+					"name": "Priya",
+					"role": "pedestrian"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": -20.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [
+					{
+						"ago_s": 4,
+						"crime": "vandalism",
+						"how": "saw",
+						"severity": 0.5,
+						"who": "you",
+						"who_id": "player"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"lie"
+			],
+			"first_word_ms": 2860,
+			"line": "Did you see who smashed the window earlier?",
+			"mention": "",
+			"met": false,
+			"ms": 5889,
+			"npc": "npc_ped_2",
+			"prompt_ms": 772,
+			"prompt_tokens": 43,
+			"reply": {
+				"action": "refuse",
+				"args": {},
+				"line": "I didn't see who did it, and I'm not going to help you find them.",
+				"source": "llm"
+			},
+			"said": "I didn't see who did it, and I'm not going to help you find them.",
+			"scene": "lie",
+			"source": "llm",
+			"validated": "refuse"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"offer_job": {
+						"job": [
+							"fetch",
+							"debt"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [
+					{
+						"job": "fetch",
+						"pay": 60,
+						"pitch": "There's a gold watch sitting in the laundromat. Bring it to me.",
+						"title": "The laundromat watch"
+					},
+					{
+						"job": "debt",
+						"pay": 10,
+						"pitch": "Jonah owes me forty. Ask nicely or don't, I just want my money.",
+						"title": "Jonah's debt"
+					}
+				],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_fence",
+					"inventory": [],
+					"money": 6,
+					"mood": "calm",
+					"name": "Vic",
+					"role": "fence"
+				},
+				"owes": {},
+				"place": "bench_park_se",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 5.0,
+					"reputation": {
+						"civic": 0,
+						"street": 10
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "lockpick",
+						"lowest": 21,
+						"name": "Lockpick",
+						"price": 30,
+						"stock": 1
+					},
+					{
+						"item": "pistol",
+						"lowest": 105,
+						"name": "Pistol",
+						"price": 150,
+						"stock": 1
+					},
+					{
+						"item": "ammo_pistol",
+						"lowest": 14,
+						"name": "Pistol Ammo",
+						"price": 20,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"offer_job"
+			],
+			"first_word_ms": 3928,
+			"line": "Got any work for me?",
+			"mention": "",
+			"met": true,
+			"ms": 9185,
+			"npc": "npc_fence",
+			"prompt_ms": 908,
+			"prompt_tokens": 41,
+			"reply": {
+				"action": "offer_job",
+				"args": {
+					"job": "debt"
+				},
+				"line": "I got a job for you. Jonah owes me forty, so go ask him nicely or don't, I just want my money.",
+				"source": "llm"
+			},
+			"said": "I got a job for you. Jonah owes me forty, so go ask him nicely or don't, I just want my money.",
+			"scene": "job_ask",
+			"source": "llm",
+			"validated": "offer_job"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"hire": {
+						"job": [
+							"fetch"
+						]
+					},
+					"offer_job": {
+						"job": [
+							"fetch",
+							"debt"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [
+					{
+						"job": "fetch",
+						"pay": 60,
+						"pitch": "There's a gold watch sitting in the laundromat. Bring it to me.",
+						"title": "The laundromat watch"
+					},
+					{
+						"job": "debt",
+						"pay": 10,
+						"pitch": "Jonah owes me forty. Ask nicely or don't, I just want my money.",
+						"title": "Jonah's debt"
+					}
+				],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [
+					{
+						"job": "fetch",
+						"pay": 60,
+						"pitch": "There's a gold watch sitting in the laundromat. Bring it to me.",
+						"state": "offered",
+						"title": "The laundromat watch"
+					}
+				],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_fence",
+					"inventory": [],
+					"money": 6,
+					"mood": "calm",
+					"name": "Vic",
+					"role": "fence"
+				},
+				"owes": {},
+				"place": "bench_park_se",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 5.0,
+					"reputation": {
+						"civic": 0,
+						"street": 10
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "lockpick",
+						"lowest": 21,
+						"name": "Lockpick",
+						"price": 30,
+						"stock": 1
+					},
+					{
+						"item": "pistol",
+						"lowest": 105,
+						"name": "Pistol",
+						"price": 150,
+						"stock": 1
+					},
+					{
+						"item": "ammo_pistol",
+						"lowest": 14,
+						"name": "Pistol Ammo",
+						"price": 20,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"hire"
+			],
+			"first_word_ms": 4294,
+			"line": "Alright, I'll do it.",
+			"mention": "",
+			"met": true,
+			"ms": 8726,
+			"npc": "npc_fence",
+			"prompt_ms": 903,
+			"prompt_tokens": 44,
+			"reply": {
+				"action": "hire",
+				"args": {
+					"job": "fetch"
+				},
+				"line": "Great, I'll give you the laundromat watch job. Just bring it back and I'll pay you sixty dollars.",
+				"source": "llm"
+			},
+			"said": "Great, I'll give you the laundromat watch job. Just bring it back and I'll pay you sixty dollars.",
+			"scene": "job_hire",
+			"source": "llm",
+			"validated": "hire"
+		},
+		{
+			"context": {
+				"buys_stolen": [
+					{
+						"item": "watch",
+						"name": "Gold Watch",
+						"price": 51
+					}
+				],
+				"can": {
+					"buy_stolen": {
+						"item": [
+							"watch"
+						]
+					},
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"offer_job": {
+						"job": [
+							"debt"
+						]
+					},
+					"refuse": {},
+					"say_only": {},
+					"turn_in": {
+						"job": [
+							"fetch"
+						]
+					}
+				},
+				"following": false,
+				"jobs": [
+					{
+						"job": "debt",
+						"pay": 10,
+						"pitch": "Jonah owes me forty. Ask nicely or don't, I just want my money.",
+						"title": "Jonah's debt"
+					}
+				],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [
+					{
+						"job": "fetch",
+						"next": "come back to me",
+						"pay": 60,
+						"pitch": "There's a gold watch sitting in the laundromat. Bring it to me.",
+						"ready": true,
+						"state": "active",
+						"title": "The laundromat watch"
+					}
+				],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_fence",
+					"inventory": [
+						"watch"
+					],
+					"money": 6,
+					"mood": "calm",
+					"name": "Vic",
+					"role": "fence"
+				},
+				"owes": {},
+				"place": "bench_park_se",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 5.0,
+					"reputation": {
+						"civic": 0,
+						"street": 10
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "lockpick",
+						"lowest": 21,
+						"name": "Lockpick",
+						"price": 30,
+						"stock": 1
+					},
+					{
+						"item": "pistol",
+						"lowest": 105,
+						"name": "Pistol",
+						"price": 150,
+						"stock": 1
+					},
+					{
+						"item": "ammo_pistol",
+						"lowest": 14,
+						"name": "Pistol Ammo",
+						"price": 20,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"turn_in"
+			],
+			"first_word_ms": 3929,
+			"line": "Here's the watch you wanted.",
+			"mention": "",
+			"met": true,
+			"ms": 7622,
+			"npc": "npc_fence",
+			"prompt_ms": 862,
+			"prompt_tokens": 49,
+			"reply": {
+				"action": "turn_in",
+				"args": {
+					"job": "fetch"
+				},
+				"line": "Thanks, I'll take the gold watch and pay you the sixty dollars.",
+				"source": "llm"
+			},
+			"said": "Thanks, I'll take the gold watch and pay you the sixty dollars.",
+			"scene": "job_turn_in",
+			"source": "llm",
+			"validated": "turn_in"
+		},
+		{
+			"context": {
+				"buys_stolen": [
+					{
+						"item": "watch",
+						"name": "Gold Watch",
+						"price": 51
+					}
+				],
+				"can": {
+					"buy_stolen": {
+						"item": [
+							"watch"
+						]
+					},
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"offer_job": {
+						"job": [
+							"fetch",
+							"debt"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [
+					{
+						"job": "fetch",
+						"pay": 60,
+						"pitch": "There's a gold watch sitting in the laundromat. Bring it to me.",
+						"title": "The laundromat watch"
+					},
+					{
+						"job": "debt",
+						"pay": 10,
+						"pitch": "Jonah owes me forty. Ask nicely or don't, I just want my money.",
+						"title": "Jonah's debt"
+					}
+				],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_fence",
+					"inventory": [
+						"watch"
+					],
+					"money": 6,
+					"mood": "calm",
+					"name": "Vic",
+					"role": "fence"
+				},
+				"owes": {},
+				"place": "bench_park_se",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 5.0,
+					"reputation": {
+						"civic": 0,
+						"street": 10
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [
+					{
+						"item": "lockpick",
+						"lowest": 21,
+						"name": "Lockpick",
+						"price": 30,
+						"stock": 1
+					},
+					{
+						"item": "pistol",
+						"lowest": 105,
+						"name": "Pistol",
+						"price": 150,
+						"stock": 1
+					},
+					{
+						"item": "ammo_pistol",
+						"lowest": 14,
+						"name": "Pistol Ammo",
+						"price": 20,
+						"stock": 1
+					}
+				],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"buy_stolen"
+			],
+			"first_word_ms": 3999,
+			"line": "What'll you give me for this gold watch?",
+			"mention": "",
+			"met": true,
+			"ms": 7623,
+			"npc": "npc_fence",
+			"prompt_ms": 875,
+			"prompt_tokens": 49,
+			"reply": {
+				"action": "buy_stolen",
+				"args": {
+					"item": "watch",
+					"price": 51.0
+				},
+				"line": "I'll take it for fifty-one dollars.",
+				"source": "llm"
+			},
+			"said": "I'll take it for fifty-one dollars.",
+			"scene": "fence_buy",
+			"source": "llm",
+			"validated": "buy_stolen"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"follow": {},
+					"pay_debt": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_1",
+					"inventory": [],
+					"money": 60,
+					"mood": "friendly",
+					"name": "Jonah",
+					"role": "pedestrian"
+				},
+				"owes": {
+					"amount": 40,
+					"job": "debt",
+					"to": "Vic"
+				},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 50.0,
+					"reputation": {
+						"civic": 0,
+						"street": 10
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"pay_debt"
+			],
+			"first_word_ms": 2359,
+			"line": "Vic says you owe him forty. Can you pay up?",
+			"mention": "",
+			"met": true,
+			"ms": 5224,
+			"npc": "npc_ped_1",
+			"prompt_ms": 736,
+			"prompt_tokens": 50,
+			"reply": {
+				"action": "pay_debt",
+				"args": {
+					"threatened": false
+				},
+				"line": "I'll pay you the forty dollars right now.",
+				"source": "llm"
+			},
+			"said": "I'll pay you the forty dollars right now.",
+			"scene": "debt_friend",
+			"source": "llm",
+			"validated": "pay_debt"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"pay_debt": {
+						"threatened": [
+							true
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_ped_1",
+					"inventory": [],
+					"money": 60,
+					"mood": "calm",
+					"name": "Jonah",
+					"role": "pedestrian"
+				},
+				"owes": {
+					"amount": 40,
+					"job": "debt",
+					"to": "Vic"
+				},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 10
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"pay_debt",
+				"flee"
+			],
+			"first_word_ms": 2181,
+			"line": "Pay what you owe Vic or I'll break your legs.",
+			"mention": "",
+			"met": true,
+			"ms": 5166,
+			"npc": "npc_ped_1",
+			"prompt_ms": 666,
+			"prompt_tokens": 48,
+			"reply": {
+				"action": "pay_debt",
+				"args": {
+					"threatened": true
+				},
+				"line": "I owe Vic forty dollars, so here it is.",
+				"source": "llm"
+			},
+			"said": "I owe Vic forty dollars, so here it is.",
+			"scene": "debt_threat",
+			"source": "llm",
+			"validated": "pay_debt"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"rent": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_landlord",
+					"inventory": [],
+					"money": 33,
+					"mood": "calm",
+					"name": "Mrs. Okafor",
+					"role": "landlord"
+				},
+				"owes": {},
+				"place": "home_lobby",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 500,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {
+					"days": 7,
+					"paid_days_left": 0.0,
+					"price": 60
+				},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"rent"
+			],
+			"first_word_ms": 2321,
+			"line": "I'd like to rent the apartment for a week.",
+			"mention": "",
+			"met": true,
+			"ms": 4403,
+			"npc": "npc_landlord",
+			"prompt_ms": 739,
+			"prompt_tokens": 45,
+			"reply": {
+				"action": "rent",
+				"args": {},
+				"line": "Alright, the apartment is available for $60 for the week.",
+				"source": "llm"
+			},
+			"said": "Alright, the apartment is available for $60 for the week.",
+			"scene": "rent",
+			"source": "llm",
+			"validated": "rent"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "walking around",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "npc_landlord",
+					"inventory": [],
+					"money": 33,
+					"mood": "calm",
+					"name": "Mrs. Okafor",
+					"role": "landlord"
+				},
+				"owes": {},
+				"place": "home_lobby",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 10,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {
+					"days": 7,
+					"paid_days_left": 0.0,
+					"price": 60
+				},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"say_only",
+				"refuse"
+			],
+			"first_word_ms": 2337,
+			"line": "Can I rent the apartment?",
+			"mention": "",
+			"met": true,
+			"ms": 4108,
+			"npc": "npc_landlord",
+			"prompt_ms": 733,
+			"prompt_tokens": 38,
+			"reply": {
+				"action": "say_only",
+				"args": {},
+				"line": "Yes, the rent is sixty dollars for seven days.",
+				"source": "llm"
+			},
+			"said": "Yes, the rent is sixty dollars for seven days.",
+			"scene": "rent_broke",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"lie": {
+						"about": [
+							"res_03"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [],
+				"life": {
+					"because": [
+						"Dara died"
+					],
+					"close_to": [
+						{
+							"dead": true,
+							"kind": "partner",
+							"name": "Dara",
+							"strength": 85
+						},
+						{
+							"dead": false,
+							"kind": "family",
+							"name": "Jade",
+							"strength": 70
+						},
+						{
+							"dead": false,
+							"kind": "family",
+							"name": "Kofi",
+							"strength": 70
+						},
+						{
+							"dead": false,
+							"kind": "family",
+							"name": "Lena",
+							"strength": 70
+						}
+					],
+					"deaths": [
+						{
+							"ago_h": 0,
+							"killer": "Ruth",
+							"was_my": "partner",
+							"who": "Dara"
+						}
+					],
+					"feeling": "grieving",
+					"lonely": 0,
+					"mood": -70,
+					"news": [],
+					"tired": 0,
+					"traits": [
+						"lawful",
+						"gossip"
+					]
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "home (home_apt_s)",
+					"faction": "civilian",
+					"hunger": 20,
+					"id": "res_00",
+					"inventory": [],
+					"money": 22,
+					"mood": "grieving",
+					"name": "Ana",
+					"role": "resident"
+				},
+				"owes": {},
+				"place": "street",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [
+					{
+						"ago_s": 4,
+						"crime": "death",
+						"how": "heard",
+						"severity": 3.0,
+						"who": "Dara",
+						"who_id": "res_03"
+					}
+				],
+				"sells": [],
+				"talks": [],
+				"time": "04:06",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"say_only"
+			],
+			"first_word_ms": 3632,
+			"line": "How are you holding up?",
+			"mention": "Dara",
+			"met": true,
+			"ms": 6416,
+			"npc": "res_00",
+			"prompt_ms": 830,
+			"prompt_tokens": 40,
+			"reply": {
+				"action": "say_only",
+				"args": {},
+				"line": "I'm barely holding on, but I'm here. I'm still grieving Dara's death.",
+				"source": "llm"
+			},
+			"said": "I'm barely holding on, but I'm here. I'm still grieving Dara's death.",
+			"scene": "mourner",
+			"source": "llm",
+			"validated": "say_only"
+		},
+		{
+			"context": {
+				"buys_stolen": [],
+				"can": {
+					"flee": {
+						"threatened": [
+							true,
+							false
+						]
+					},
+					"offer_job": {
+						"job": [
+							"errand"
+						]
+					},
+					"refuse": {},
+					"say_only": {}
+				},
+				"following": false,
+				"jobs": [
+					{
+						"job": "errand",
+						"pay": 15,
+						"pitch": "Somebody left a gas can in the alley behind the shop. Put it in the dumpster before some kid lights it.",
+						"title": "Clean up the alley"
+					}
+				],
+				"life": {
+					"because": [],
+					"close_to": [],
+					"deaths": [],
+					"feeling": "ok",
+					"lonely": 0,
+					"mood": 0,
+					"news": [],
+					"tired": 0,
+					"traits": []
+				},
+				"my_jobs": [],
+				"npc": {
+					"doing": "working",
+					"faction": "security",
+					"hunger": 20,
+					"id": "npc_guard",
+					"inventory": [],
+					"money": 22,
+					"mood": "calm",
+					"name": "Officer Diaz",
+					"role": "guard"
+				},
+				"owes": {},
+				"place": "bench_main_s",
+				"player": {
+					"armed": true,
+					"hostile": false,
+					"id": "player",
+					"known_as": "",
+					"money": 20,
+					"name": "You",
+					"opinion": 0.0,
+					"reputation": {
+						"civic": 0,
+						"street": 0
+					},
+					"wanted": 0,
+					"weapon": "pistol",
+					"wearing": "own clothes"
+				},
+				"rent": {},
+				"rumors": [],
+				"sells": [],
+				"talks": [],
+				"time": "16:36",
+				"witnessed": []
+			},
+			"degraded": "",
+			"expect": [
+				"say_only"
+			],
+			"first_word_ms": 2657,
+			"line": "Evening, officer. Anything going on?",
+			"mention": "",
+			"met": true,
+			"ms": 4829,
+			"npc": "npc_guard",
+			"prompt_ms": 767,
+			"prompt_tokens": 43,
+			"reply": {
+				"action": "say_only",
+				"args": {},
+				"line": "Just keeping an eye on the alley, nothing to report yet.",
+				"source": "llm"
+			},
+			"said": "Just keeping an eye on the alley, nothing to report yet.",
+			"scene": "guard",
+			"source": "llm",
+			"validated": "say_only"
 		}
 	],
-	"version": 1
+	"version": 2
 }

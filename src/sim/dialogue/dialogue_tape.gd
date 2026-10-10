@@ -14,6 +14,7 @@ var _next := 0
 static func recording(inner: DialogueBackend) -> DialogueTape:
 	var t := DialogueTape.new()
 	t._inner = inner
+	inner.partial.connect(t.partial.emit)
 	return t
 
 
@@ -31,6 +32,11 @@ static func load_file(path: String) -> DialogueTape:
 func save_file(path: String) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"version": 1, "turns": turns}, "\t"))
+
+
+func prefill(context: Dictionary) -> void:
+	if _inner:
+		_inner.prefill(context)
 
 
 func reply(context: Dictionary, player_line: String) -> Dictionary:
