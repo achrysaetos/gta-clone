@@ -12,6 +12,11 @@ func _boot(h: GameHarness, level := "nyc") -> void:
 	h.world.level = level
 	await h.world.rebuild(h.world.world_seed)
 	await h.step(30)
+	var map := h.world.get_world_3d().navigation_map
+	for i in 600:
+		if NavigationServer3D.map_get_closest_point(map, h.player.global_position) != Vector3.ZERO:
+			break
+		await h.step()
 	h.world.hud._help_t = 0.0
 	h.note("%s build %d ms" % [level, Time.get_ticks_msec() - t0])
 
@@ -40,7 +45,7 @@ func test_ride_the_met_life_elevator_to_a_high_floor_and_back(h: GameHarness) ->
 	await _boot(h)
 	var b := _interiors(h).building(METLIFE_BIN)
 	var row: Dictionary = _interiors(h).rows.filter(func(r): return r["bld"] == b)[0]
-	h.check(not row["shape"].disabled, "the tower is solid while its interior is not built")
+	h.check(row["skeleton"] or not row["shape"].disabled, "the tower is solid while its interior is not built")
 	h.check(_interiors(h).rows.all(func(r): return not r["bld"].loaded), "no tower builds its interior until the player walks up to its door")
 	var door: Vector2 = NycLevel.data()["doors"][METLIFE_BIN]
 	h.player.global_position = Vector3(door.x, NycLevel.CURB + 0.1, door.y)
@@ -132,3 +137,215 @@ func _in_cone(view: NycView, t: Dictionary) -> bool:
 				if view.keep(Vector3(v.x, y, v.y)) < 1.0:
 					return true
 	return false
+
+
+func test_residents_live_and_work_in_generated_rooms_of_the_right_use(h: GameHarness) -> void:
+	await _boot(h)
+	var data := NycLevel.data()
+	var lived: Dictionary = data["lived_in"]
+	var mgr := _interiors(h)
+	var residents := h.tree.get_nodes_in_group("npc").filter(func(n): return not n.get_node("Brain").schedule.is_empty())
+	h.note("%d residents, %d homes, %d workplaces generated; %d towers" % [residents.size(), lived.values().count("home"), lived.values().count("work"), data["towers"].size()])
+	h.check_eq(residents.size(), NycLevel.LIFE["nyc"]["residents"], "the level's resident count")
+	var wrong := []
+	var kinds := {}
+	for n in residents:
+		for row in n.get_node("Brain").schedule:
+			var place: String = row["place"]
+			kinds[place.get_slice("_", 0)] = true
+			if not (place.begins_with("home_") or place.begins_with("work_")):
+				continue
+			var kind := place.left(4)
+			var bld := mgr.building(place.substr(5))
+			var want: Array = NycInteriors.ROOMS[kind]
+			var at: Vector3 = n.get_node("Brain").places[place]["pos"]
+			var room := _room_at(bld, at)
+			if bld == null or lived.get(place.substr(5)) != kind or not (room in want):
+				wrong.append("%s %s in %s" % [n.display_name, place, room])
+	h.note("rooms off: %s" % str(wrong.slice(0, 6)))
+	h.check(wrong.is_empty(), "every home is a bedroom or living room of a residential building and every job an office room")
+	for k in ["home", "work", "food", "bench", "stroll"]:
+		h.check(kinds.has(k), "schedules use NYC %s places" % k)
+	h.check(residents.any(func(n): return n.get_node("Brain").schedule.any(func(r): return r["place"] == "food_kiosk")), "someone eats at the park kiosk")
+
+
+func _room_at(bld: InteriorBuilding, at: Vector3) -> String:
+	if bld == null:
+		return ""
+	var l := bld.to_local(at)
+	var c := Vector2i(((Vector2(l.x, l.z) - bld.plan["origin"]) / bld.plan["cell"]).floor())
+	if not InteriorGen.inside(bld.plan, c):
+		return "outside"
+	var id: int = bld.plan["floors"][0]["room_of"][InteriorGen.idx(bld.plan, c)]
+	return bld.plan["floors"][0]["rooms"][id]["type"] if id >= 0 else ""
+
+
+func test_a_resident_walks_in_from_the_street_to_its_room(h: GameHarness) -> void:
+	await _boot(h)
+	var mgr := _interiors(h)
+	var n: Humanoid = null
+	for r in h.tree.get_nodes_in_group("npc"):
+		var s: Array = r.get_node("Brain").schedule
+		if not s.is_empty() and s[0]["place"].begins_with("home_"):
+			n = r
+			break
+	var brain: NpcBrain = n.get_node("Brain")
+	var home: String = brain.schedule[0]["place"]
+	var bld := mgr.building(home.substr(5))
+	var door: Vector2 = NycLevel.data()["doors"][home.substr(5)]
+	await h.set_hour(23.0)
+	h.player.global_position = Vector3(door.x + 4.0, NycLevel.CURB + 0.1, door.y + 4.0)
+	n.set_inside(false)
+	n.global_position = Vector3(door.x, NycLevel.CURB + 0.1, door.y)
+	var arrived := false
+	for i in 1800:
+		await h.step()
+		if n.inside:
+			arrived = true
+			break
+	h.check(arrived, "%s walked home from the sidewalk (at %s)" % [n.display_name, str(n.global_position)])
+	h.check(bld.contains(n.global_position) and _room_at(bld, n.global_position) in NycInteriors.ROOMS["home"], "and is in a %s of %s" % [_room_at(bld, n.global_position), home])
+
+
+func test_residents_far_away_or_indoors_sleep(h: GameHarness) -> void:
+	await _boot(h)
+	await h.set_hour(12.5)
+	await h.seconds(1.5)
+	var crowd: NycCrowd = h.world.find_child("NycCrowd", true, false)
+	var residents := h.tree.get_nodes_in_group("npc").filter(func(n): return not n.get_node("Brain").schedule.is_empty())
+	var far := residents.filter(func(n): return n.global_position.distance_to(h.player.global_position) > NycCrowd.FAR)
+	h.note("at 12:30: %d residents, %d asleep, %d far, %d indoors" % [residents.size(), crowd.asleep.size(), far.size(), residents.filter(func(n): return n.inside).size()])
+	h.check(far.all(func(n): return crowd.asleep.has(n) and not n.can_process()), "every resident beyond %d m sleeps" % NycCrowd.FAR)
+	var park := residents.filter(func(n): return n.get_node("Brain").schedule[Population.current(n.get_node("Brain").schedule, h.world.hour())]["place"].begins_with("bench_park"))
+	h.check(not park.is_empty(), "someone is due on a park bench at lunch")
+	var sitter: Humanoid = park[0]
+	h.player.global_position = sitter.get_node("Brain").places[sitter.get_node("Brain").schedule[Population.current(sitter.get_node("Brain").schedule, h.world.hour())]["place"]]["pos"] + Vector3(6, 0.1, 0)
+	await h.seconds(1.5)
+	h.check(not crowd.asleep.has(sitter) and sitter.can_process(), "%s wakes when the player comes near" % sitter.display_name)
+	h.check(sitter.global_position.distance_to(h.player.global_position) < 30.0, "and is at the park for lunch (%.0f m away)" % sitter.global_position.distance_to(h.player.global_position))
+
+
+func _hire(h: GameHarness, giver: Humanoid, ask: String, job: String) -> void:
+	var offer := await JobKit.ask(h, giver, ask)
+	h.check_eq(offer.get("args", {}).get("job"), job, "%s offers %s" % [giver.display_name, job])
+	var yes := await JobKit.ask(h, giver, "Yeah, I'm in.")
+	h.check_eq(yes.get("action"), "hire", "saying yes hires")
+	h.check_eq(JobKit.career(h).state(job), "active", "%s is active" % job)
+	await JobKit.close(h)
+
+
+func _turn_in(h: GameHarness, giver: Humanoid, job: String) -> void:
+	var r := await JobKit.ask(h, giver, "It's done.")
+	h.check_eq(r.get("action"), "turn_in", "%s takes %s back" % [giver.display_name, job])
+	h.check_eq(JobKit.career(h).state(job), "done", "%s is done" % job)
+	await JobKit.close(h)
+
+
+func test_nyc_delivery_across_the_park(h: GameHarness) -> void:
+	await _boot(h)
+	var rosa: Humanoid = Game.entity("npc_nyc_cook")
+	var theo: Humanoid = Game.entity("npc_nyc_customer")
+	DialogueScenes.freeze(theo)
+	await _hire(h, rosa, "Got any work for me?", "nyc_delivery")
+	h.check("takeout" in h.player.inventory, "Rosa handed over the takeout")
+	var from := h.player.global_position
+	var walked := await h.walk_to(theo.global_position + Vector3(1.2, 0, 0), 60.0, 1.0)
+	h.check(walked, "walked across the park to Theo (%.0f m)" % from.distance_to(h.player.global_position))
+	await JobKit.face(h, theo.global_position, h.player.global_position)
+	await h.tap("interact")
+	await h.step(3)
+	h.check("takeout" in theo.inventory, "E gave Theo the takeout")
+	h.check(JobKit.career(h).steps_done("nyc_delivery"), "the step latched")
+	var money := h.player.money
+	await _turn_in(h, rosa, "nyc_delivery")
+	h.check_eq(h.player.money - money, 20, "paid $20")
+
+
+func test_nyc_fetch_from_the_newsstand(h: GameHarness) -> void:
+	await _boot(h)
+	var lou: Humanoid = Game.entity("npc_nyc_fence")
+	await _hire(h, lou, "Got work?", "nyc_fetch")
+	var watch: Pickup = Game.entity("pickup_nyc_watch")
+	h.check(watch != null, "a watch sits on a newsstand")
+	var view: NycView = h.world.find_child("NycView", true, false)
+	var stand: Vector3 = view.decor.filter(func(d): return d["kind"] == "newsstand")[0]["pos"]
+	var out := watch.global_position - stand
+	out.y = 0.0
+	await JobKit.face(h, watch.global_position, watch.global_position + out.normalized() * 2.0, 0.9)
+	h.check(h.focus() == watch, "the watch is the focus (got %s)" % str(h.focus()))
+	await h.tap("interact_alt")
+	h.check(watch.taken and "watch" in h.player.stolen, "stole the watch")
+	h.check(JobKit.career(h).steps_done("nyc_fetch"), "the step latched")
+	var money := h.player.money
+	await _turn_in(h, lou, "nyc_fetch")
+	h.check_eq(h.player.money - money, 60, "paid $60")
+
+
+func test_nyc_getaway_down_fifth_avenue(h: GameHarness) -> void:
+	await _boot(h)
+	JobKit.career(h).rep["street"] = 10.0
+	var dee: Humanoid = Game.entity("npc_nyc_crew")
+	await _hire(h, dee, "Need a driver? Any work?", "nyc_getaway")
+	await h.step(5)
+	h.check(dee.get_node("Brain").following(), "Dee follows after the talk")
+	var car: Car = Game.entity("car_player")
+	h.check(await h.walk_to(car.exit_position(), 15.0, 0.8), "walked to the car")
+	for i in 400:
+		await h.step()
+		if Vector2(dee.global_position.x - car.global_position.x, dee.global_position.z - car.global_position.z).length() < 3.0:
+			break
+	await h.tap("interact")
+	h.check(h.player.vehicle == car, "the player drives")
+	var boarded := false
+	for i in 200:
+		await h.step()
+		if dee.inside:
+			boarded = true
+			break
+	h.check(boarded, "Dee got in")
+	h.check(await h.drive_route([Vector3(-82.0, 0, 235.0)], 30.0, 6.0, 14.0), "drove down 5th Ave (car at %s)" % str(car.global_position))
+	await h.tap("interact")
+	await h.step(10)
+	h.check(JobKit.career(h).steps_done("nyc_getaway"), "the step latched from where Dee stands (%s)" % str(dee.global_position))
+	await h.shot("nycsys_getaway_fifth")
+	var money := h.player.money
+	await _turn_in(h, dee, "nyc_getaway")
+	h.check_eq(h.player.money - money, 40, "paid $40")
+
+
+func test_nyc_levels_load_their_saved_navmesh(h: GameHarness) -> void:
+	for level in NycLevel.AREAS:
+		var t0 := Time.get_ticks_msec()
+		h.world.level = level
+		await h.world.rebuild(h.world.world_seed)
+		var ms := Time.get_ticks_msec() - t0
+		var cache: NycNavCache = NycBuilder.baked[level]
+		h.note("%s built in %d ms with %d saved navmesh tiles" % [level, ms, cache.tiles.size()])
+		h.check(cache.resource_path != "", "%s loads its saved navmesh instead of baking (stale: run tools/import_nyc/bake_nav.sh)" % level)
+
+
+func test_nycsys_shots(h: GameHarness) -> void:
+	await _boot(h)
+	if not h.windowed():
+		h.note("windowed only: the park at lunch and 5th Ave traffic")
+		return
+	h.player.global_position = Vector3(-2, NycLevel.CURB, 14)
+	h.world.camera.zoom = 30.0
+	await h.set_hour(12.95)
+	h.world.camera.snap()
+	await h.seconds(4.0)
+	var crowd: NycCrowd = h.world.find_child("NycCrowd", true, false)
+	var out := h.tree.get_nodes_in_group("npc").filter(func(n): return n.visible and not crowd.asleep.has(n) and n.global_position.distance_to(h.player.global_position) < 50.0)
+	h.note("residents out within 50 m of the park benches at 12:57: %d" % out.size())
+	h.world.hud._help_t = 0.0
+	await h.step(2)
+	await h.shot("nycsys_park_lunch")
+	h.player.global_position = Vector3(-72.0, NycLevel.CURB, 75.0)
+	h.world.camera.yaw = 135.0
+	h.world.camera.zoom = 70.0
+	await h.set_hour(15.0)
+	h.world.camera.snap()
+	await h.seconds(6.0)
+	h.world.hud._help_t = 0.0
+	await h.step(2)
+	await h.shot("nycsys_fifth_ave_traffic")

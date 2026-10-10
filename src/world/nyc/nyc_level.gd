@@ -11,7 +11,18 @@ const CURB := 0.15
 ## Ground and roads continue this far past the imported box.
 const MARGIN := 120.0
 const TRAFFIC := 12
-const RESIDENTS := 16
+## Residents per level, and how many of the buildings nearest the park get
+## generated homes (InteriorGen uses walkup and tower) and workplaces (office)
+## that residents live and work in. Every resident also eats, sits in the park
+## and strolls the corners.
+const LIFE := {
+	"nyc": {"residents": 32, "homes": 10, "works": 6},
+	"nyc_full": {"residents": 64, "homes": 12, "works": 8},
+}
+## A lived-in building needs room for a stair core and rooms (m2).
+const LIVED_MIN_AREA := 150.0
+## The park's food kiosk (the Parkside Griddle).
+const KIOSK := "bin1016740"
 
 static var _raw := {}
 
@@ -63,6 +74,8 @@ static func data(level := "nyc") -> Dictionary:
 	for id in src["places"]:
 		var p: Dictionary = src["places"][id]
 		places[id] = {"pos": v3(p["pos"], CURB), "inside": p["inside"], "food": p.get("food", false)}
+	if places.has("work_" + KIOSK):
+		places["food_kiosk"] = {"pos": places["work_" + KIOSK]["pos"], "inside": false, "food": true}
 	var stroll := []
 	for c in src["corners"]:
 		stroll.append(v3(c, CURB))
@@ -85,6 +98,10 @@ static func data(level := "nyc") -> Dictionary:
 		if p.y < tip.y:
 			tip = p
 	var start := Vector3(tip.x, CURB, tip.y - 2.5)
+	var lived := lived_in(towers, places, LIFE[level])
+	for id: String in places.keys():
+		if (id.begins_with("home_") or id.begins_with("work_")) and lived.get(id.substr(5)) != id.left(4):
+			places.erase(id)
 	return {
 		"extent": extent,
 		"outer": extent.grow(MARGIN),
@@ -94,7 +111,7 @@ static func data(level := "nyc") -> Dictionary:
 		"blocks": blocks,
 		"roads": src["roads"],
 		"junctions": src["junctions"],
-		"buildings": [], "interiors": [], "furnishings": [], "props": [], "pickups": [], "lots": [], "npcs": [],
+		"buildings": [], "interiors": [], "furnishings": [], "props": [], "pickups": [], "lots": [], "npcs": _givers(places, start),
 		"decor": [],
 		"street_trees": trees,
 		"doors": doors,
@@ -102,13 +119,60 @@ static func data(level := "nyc") -> Dictionary:
 		"crossings": crossings,
 		"places": places,
 		"stroll": stroll,
-		"residents": RESIDENTS,
+		"residents": LIFE[level]["residents"],
+		"lived_in": lived,
 		"cars": [{"id": "car_player", "pos": _curbside(lanes, "5ave_f0", tip.y + 15.0), "rot": PI, "paint": Color("3f7f86"), "owner": "player"}],
 		"traffic": _traffic(lanes),
 		"police": LevelMicro.data()["police"],
 		"player": {"pos": start, "rot": 0.0, "money": 20, "armed": true},
 		"spawn_points": {"hospital": start, "release": start},
 	}
+
+
+## Where the NYC job givers (Jobs rows nyc_*) and the delivery's customer
+## stand: the cook at the park kiosk, her customer across the park on the
+## 5th Ave side, the fence by the park benches, the driver's crew at the
+## Flatiron's tip.
+const GIVERS := [
+	{"id": "npc_nyc_cook", "name": "Rosa", "role": "pedestrian", "at": "kiosk", "offset": Vector3(1.2, 0, 1.2),
+		"palette": {"skin": Color("c58c6a"), "shirt": Color("ece8de"), "pants": Color("2e3440"), "shoes": Color("1c1c1c"), "hair": Color("1a1310")}},
+	{"id": "npc_nyc_customer", "name": "Theo", "role": "pedestrian", "at": "park_west", "offset": Vector3.ZERO,
+		"palette": {"skin": Color("e0b48f"), "shirt": Color("4a6fa5"), "pants": Color("ddd6c8"), "shoes": Color("eeeeee"), "hair": Color("8a6a3a")}},
+	{"id": "npc_nyc_fence", "name": "Lou", "role": "fence", "at": "benches", "offset": Vector3(0, 0, 4.0),
+		"palette": {"skin": Color("8d5a3c"), "shirt": Color("3a3d42"), "pants": Color("23262e"), "shoes": Color("111111"), "hair": Color("1a1310")}},
+	{"id": "npc_nyc_crew", "name": "Dee", "role": "crew", "at": "start", "offset": Vector3(-1.6, 0, 0),
+		"palette": {"skin": Color("f1c8a5"), "shirt": Color("7a2e3a"), "pants": Color("2e3440"), "shoes": Color("eeeeee"), "hair": Color("b7a58a")}},
+]
+## The park's west lawn, across from the kiosk.
+const PARK_WEST := Vector3(-58.0, CURB, 62.0)
+
+
+static func _givers(places: Dictionary, start: Vector3) -> Array:
+	var anchors := {"kiosk": places["food_kiosk"]["pos"] if places.has("food_kiosk") else start, "park_west": PARK_WEST,
+		"benches": places["bench_park_1"]["pos"], "start": start}
+	var out := []
+	for g in GIVERS:
+		var pos: Vector3 = anchors[g["at"]] + g["offset"]
+		out.append({"id": g["id"], "name": g["name"], "role": g["role"], "faction": "civilian", "pos": pos, "armed": false, "palette": g["palette"],
+			"routine": [{"pos": pos, "wait_min": 20.0, "wait_max": 40.0}]})
+	return out
+
+
+## Tower id -> "home" or "work" for the buildings residents live and work
+## in: the nearest to the park of each kind, up to the level's counts.
+static func lived_in(towers: Array, places: Dictionary, life: Dictionary) -> Dictionary:
+	var by_park := towers.duplicate()
+	by_park.sort_custom(func(a, b): return NycBuilder.centroid(a["footprint"]).length() < NycBuilder.centroid(b["footprint"]).length())
+	var out := {}
+	var count := {"home": 0, "work": 0}
+	for t in by_park:
+		var use := InteriorGen.use_for(t["landuse"], maxi(t["floors"], 1))
+		var kind := "home" if use in ["walkup", "tower"] else "work" if use == "office" else ""
+		if kind == "" or not places.has(kind + "_" + t["id"]) or count[kind] >= life[kind + "s"] or absf(NycFacade.area(t["footprint"])) < LIVED_MIN_AREA:
+			continue
+		out[t["id"]] = kind
+		count[kind] += 1
+	return out
 
 
 ## A parked spot beside the left-hand lane of a one-way avenue, level with z.

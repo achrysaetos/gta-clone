@@ -90,6 +90,13 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		prop.rotation.y = p["rot"]
 		prop.add_to_group("nav_source")
 		world.add_child(prop)
+	populate(world, data, rng, homes)
+
+
+## Pickups, cars, NPCs (authored rows, then the generated residents) and
+## traffic for any level. `homes` maps a shopkeeper's "home" to the interior
+## AABB it keeps shop in.
+static func populate(world: Node3D, data: Dictionary, rng: RandomNumberGenerator, homes := {}) -> void:
 	for p in data["pickups"]:
 		var pk := Pickup.new()
 		pk.persist_id = p["id"]
@@ -97,13 +104,6 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 		pk.owner_faction = p["owner"]
 		pk.position = p["pos"]
 		world.add_child(pk)
-	populate(world, data, rng, homes)
-
-
-## Cars, NPCs (authored rows, then the generated residents) and traffic for
-## any level. `homes` maps a shopkeeper's "home" to the interior AABB it
-## keeps shop in.
-static func populate(world: Node3D, data: Dictionary, rng: RandomNumberGenerator, homes := {}) -> void:
 	for c in data["cars"]:
 		var car := Car.new()
 		car.persist_id = c["id"]

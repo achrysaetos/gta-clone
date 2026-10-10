@@ -22,10 +22,11 @@ var _awake := []
 var _check := 0.0
 
 
-## Creates the generated building for a tower body NycFacade built.
-## `skeleton` buildings plan at build time and collide (outer walls, ground
-## floor) from the start, so the navmesh bakes through their street door.
-func add(content: Node3D, tower: Dictionary, body: StaticBody3D, door: Variant, skeleton := false) -> InteriorBuilding:
+## Creates the generated building for a tower body NycFacade built; attach()
+## puts it in the world. `skeleton` buildings plan at build time and collide
+## (outer walls, ground floor) from the start, so the navmesh bakes through
+## their street door.
+func add(tower: Dictionary, body: StaticBody3D, door: Variant, skeleton := false) -> InteriorBuilding:
 	var ring: PackedVector2Array = tower["footprint"]
 	if absf(NycFacade.area(ring)) < MIN_AREA:
 		return null
@@ -35,11 +36,33 @@ func add(content: Node3D, tower: Dictionary, body: StaticBody3D, door: Variant, 
 	if door != null:
 		spec["entrance"] = door
 	var bld := InteriorBuilding.create(spec)
-	content.add_child(bld)
 	var shape: CollisionShape3D = body.get_node("Collision")
 	shape.disabled = skeleton
 	rows.append({"bld": bld, "shape": shape, "door": spec["entrance"], "skeleton": skeleton})
 	return bld
+
+
+## Plans the skeleton buildings on worker threads, then adds every building
+## under `content`. A skeleton otherwise plans on the main thread as it
+## enters the tree, which made those buildings most of the level's build.
+func attach(content: Node3D) -> void:
+	var skeletons := rows.filter(func(r): return r["skeleton"]).map(func(r): return r["bld"])
+	var plans := []
+	plans.resize(skeletons.size())
+	var task := WorkerThreadPool.add_group_task(func(i: int): plans[i] = _plan(skeletons[i]), skeletons.size())
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for i in skeletons.size():
+		skeletons[i].plan = plans[i]
+	for row in rows:
+		content.add_child(row["bld"])
+
+
+## The plan InteriorBuilding would make for itself, from its spec and the
+## frame create() gave it (it is not in the tree yet).
+static func _plan(bld: InteriorBuilding) -> Dictionary:
+	var e: Vector2 = bld.spec["entrance"]
+	var l := bld.transform.affine_inverse() * Vector3(e.x, bld.position.y, e.y)
+	return InteriorGen.plan(bld.ring, bld.spec["levels"], bld.spec["use"], bld.spec.get("seed", hash(bld.spec["id"])), Vector2(l.x, l.z))
 
 
 func _ready() -> void:
@@ -83,6 +106,22 @@ func _sleep(row: Dictionary, asleep: bool) -> void:
 	var bld: InteriorBuilding = row["bld"]
 	bld.set_physics_process(not asleep)
 	bld.set_process(not asleep)
+
+
+## Ground-floor room types residents live and work in, by preference.
+const ROOMS := {"home": ["bedroom", "living"], "work": ["office", "open_office"]}
+
+
+## A ground-floor point in a room of the kind's type (else any room off the
+## lobby) of a planned building.
+static func room(bld: InteriorBuilding, kind: String) -> Vector3:
+	var rooms: Array = bld.plan["floors"][0]["rooms"]
+	var pick := rooms.filter(func(r): return r["type"] in ROOMS[kind])
+	if pick.is_empty():
+		pick = rooms.filter(func(r): return r["id"] != 0)
+	if pick.is_empty():
+		pick = rooms
+	return bld.room_point(0, pick[0]["id"])
 
 
 ## The generated building standing in for a tower, or null.
