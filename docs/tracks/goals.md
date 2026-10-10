@@ -98,7 +98,7 @@ gets out.
 ## Report
 
 Status: done against the brief's acceptance list, with the deviations below.
-Branch `worktree-agent-acc4a9615159e6c50`, based on milestone-1 at 6c7f527.
+Branch `worktree-agent-a1d46d8689b19765e`, based on milestone-1 at 6c7f527.
 
 ### What landed
 
