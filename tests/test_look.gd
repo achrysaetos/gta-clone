@@ -108,6 +108,11 @@ func test_look_at_noon_dusk_night_and_rain(h: GameHarness) -> void:
 	Game.entity("weather").wet = 0.0
 	await h.seconds(0.3)
 	await h.shot("look_close")
+	h.player.global_position = Vector3(28, 0.15, -24)
+	h.world.camera.zoom = 34.0
+	h.world.camera.snap()
+	await h.seconds(0.3)
+	await h.shot("look_lots_noon")
 
 
 ## Mean neighbour luminance step over a screen patch around a world point,

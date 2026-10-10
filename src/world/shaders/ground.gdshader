@@ -23,6 +23,13 @@ uniform float joint_spacing = 0.0;
 // 0 = absorbs no water (paint), 1 = asphalt, puddles only where puddles > 0.
 uniform float porosity = 1.0;
 uniform float puddles = 0.0;
+// Patches of a second texture (weeds on bare ground) over overlay_share of the area.
+uniform sampler2D overlay_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float overlay_share = 0.0;
+uniform float overlay_tile = 2.5;
+uniform vec4 overlay_tint : source_color = vec4(1.0);
+// 1 keeps the photo's colour, 0 greys it (before tint).
+uniform float saturation = 1.0;
 
 const float B_ANGLE = 0.9;
 
@@ -50,7 +57,15 @@ void fragment() {
 	// The second sample is rotated, so its slope is rotated back into p.
 	vec2 slope = mix(normal_slope(texture(normal_tex, uv_a).rgb), rot(normal_slope(texture(normal_tex, uv_b).rgb), -B_ANGLE), blend);
 	float rough = mix(texture(rough_tex, uv_a).r, texture(rough_tex, uv_b).r, blend);
+	alb = mix(vec3(dot(alb, vec3(0.299, 0.587, 0.114))), alb, saturation);
 	alb *= tint.rgb * mix(0.82, 1.12, n_hi);
+	if (overlay_share > 0.0) {
+		float n_patch = texture(macro_noise, p * 0.03 + vec2(0.2, 0.6)).r * 0.75 + n_hi * 0.25;
+		float edge = 1.0 - overlay_share;
+		float m = smoothstep(edge - 0.06, edge + 0.06, n_patch);
+		alb = mix(alb, texture(overlay_tex, p / overlay_tile).rgb * overlay_tint.rgb, m);
+		rough = mix(rough, 0.95, m);
+	}
 	if (paint_color.a > 0.0) {
 		float keep = smoothstep(0.25, 0.45, texture(macro_noise, p * 0.9).r + n_hi * 0.3);
 		alb = mix(alb, paint_color.rgb, keep * paint_color.a);
