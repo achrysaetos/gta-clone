@@ -24,6 +24,8 @@ const KINDS := {
 }
 ## Damage a thrown prop deals per kg per m/s of impact speed.
 const THROW_DAMAGE := 0.5
+## Fall acceleration of a thrown prop (m/s^2), the same as a falling body's.
+const GRAVITY := 22.0
 
 @export var persist_id := ""
 @export var kind := "trash_bin"
@@ -216,7 +218,7 @@ func _physics_process(delta: float) -> void:
 ## Ballistic flight: whatever it strikes takes the blow; something that
 ## breaks lets it through, anything else stops it and it drops there.
 func _fly(delta: float) -> void:
-	_flight.y -= 22.0 * delta
+	_flight.y -= GRAVITY * delta
 	var from := global_position + Vector3.UP * size().y * 0.5
 	var exclude: Array[RID] = [get_rid()]
 	if _thrower is CollisionObject3D:

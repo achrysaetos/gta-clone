@@ -133,13 +133,17 @@ static func data() -> Dictionary:
 			{"kind": "trash_bin", "pos": Vector3(-24.0, CURB, 8.6), "rot": 0.0},
 			{"kind": "lamp_post", "pos": Vector3(-32, CURB, 5.6), "rot": 0.0},
 			{"kind": "lamp_post", "pos": Vector3(-40, CURB, -5.6), "rot": PI},
+			# verbs: hideable, climbable dumpsters and a chair that can wedge the shop door
+			{"kind": "dumpster", "pos": Vector3(-3.2, 0, -12.0), "rot": PI / 2},
+			{"kind": "dumpster", "pos": Vector3(-9.6, 0, -20.85), "rot": 0.0},
+			{"kind": "dumpster", "pos": Vector3(7.5, 0, -29.6), "rot": 0.0},
+			{"kind": "chair", "pos": Vector3(-8.6, 0.05, -10.5), "rot": 0.3},
 		],
 		"decor": [
 			{"kind": "street_tree", "pos": Vector3(-10, CURB, 7.4)},
 			{"kind": "street_tree", "pos": Vector3(10, CURB, -7.4)},
 			{"kind": "street_tree", "pos": Vector3(-28, CURB, 7.4)},
 			{"kind": "street_tree", "pos": Vector3(18, CURB, 7.4)},
-			{"kind": "dumpster", "pos": Vector3(-3.2, 0, -12.0), "rot": PI / 2},
 			{"kind": "barrier", "pos": Vector3(37.5, 0, -14.0), "rot": PI / 2},
 			{"kind": "shelf", "pos": Vector3(-10.0, 0.05, -16.95), "rot": PI},
 			{"kind": "shelf", "pos": Vector3(-10.0, 0.05, -13.6), "rot": PI},
@@ -172,8 +176,6 @@ static func data() -> Dictionary:
 			{"kind": "park_tree", "pos": Vector3(-32.0, 0, -31.5), "rot": 2.1},
 			{"kind": "park_tree", "pos": Vector3(-27.0, 0, -29.5), "rot": 0.3},
 			# alley: service yard behind the shop and diner, the lane behind the office
-			{"kind": "dumpster", "pos": Vector3(-9.6, 0, -20.85), "rot": 0.0},
-			{"kind": "dumpster", "pos": Vector3(7.5, 0, -29.6), "rot": 0.0},
 			{"kind": "crates", "pos": Vector3(-14.9, 0, -18.4), "rot": 0.2},
 			{"kind": "crates", "pos": Vector3(-5.9, 0, -24.0), "rot": -0.3},
 			{"kind": "crates", "pos": Vector3(3.5, 0, -29.4), "rot": 0.1},
@@ -228,6 +230,7 @@ static func data() -> Dictionary:
 			{"id": "pickup_ammo_shotgun_1", "item": "ammo_shotgun", "pos": Vector3(23.7, CURB + 0.05, -8.2), "owner": ""},
 			{"id": "pickup_smg_1", "item": "smg", "pos": Vector3(40.5, CURB + 0.05, -8.2), "owner": ""},
 			{"id": "pickup_ammo_smg_1", "item": "ammo_smg", "pos": Vector3(41.7, CURB + 0.05, -8.2), "owner": ""},
+			{"id": "pickup_gas_can_1", "item": "gas_can", "pos": Vector3(-5.0, 0.05, -21.2), "owner": ""},
 		],
 		"npcs": [
 			{"id": "npc_shopkeeper", "name": "Marta", "role": "shopkeeper", "faction": "shop", "pos": counter, "armed": false,

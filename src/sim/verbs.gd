@@ -21,8 +21,8 @@ const ROWS := [
 	{"id": "take_out", "key": "interact", "label": "Take {content} from {name}", "target": {"has_contents": true}, "duration": 0.3, "effect": "_take_out"},
 	{"id": "put_in", "key": "", "label": "Put {held} in {name}", "target": {"container": true}, "held": {"item": true}, "require": {"has_room": "full"}, "duration": 0.3, "effect": "_put_in"},
 	{"id": "hide", "key": "interact", "label": "Hide in {name}", "target": {"hideable": true, "occupied": false}, "actor": {"hidden": false, "carrying": false}, "duration": 0.6, "noise": 4.0, "effect": "_hide"},
-	{"id": "sit", "key": "interact", "label": "Sit on {name}", "target": {"sittable": true}, "actor": {"hidden": false, "carrying": false}, "effect": "_sit"},
 	{"id": "lift", "key": "interact", "label": "Pick up {name}", "target": {"liftable": true}, "actor": {"hidden": false, "carrying": false}, "effect": "_lift"},
+	{"id": "sit", "key": "interact", "label": "Sit on {name}", "target": {"sittable": true}, "actor": {"hidden": false, "carrying": false}, "effect": "_sit"},
 	{"id": "ignite", "key": "interact_alt", "label": "Set fire to {name}", "target": {"flammable": true}, "held": {"ignites": true}, "crime": "arson", "effect": "_ignite"},
 	{"id": "pour", "key": "interact_alt", "label": "Pour {held} on {name}", "target": {"soakable": true}, "held": {"liquid_fuel": true}, "duration": 0.8, "effect": "_pour"},
 	{"id": "climb", "key": "interact_alt", "label": "Climb onto {name}", "target": {"climbable": true}, "actor": {"hidden": false, "carrying": false}, "duration": 0.5, "effect": "_climb"},
@@ -288,10 +288,14 @@ static func _drop(actor: Humanoid, _self: Node, prop: Destructible) -> void:
 
 static func _throw(actor: Humanoid, _self: Node, prop: Destructible) -> void:
 	actor.carry(null)
-	var dir := actor.aim_point - actor.global_position
-	dir.y = 0.0
-	dir = dir.normalized() if dir.length() > 0.1 else actor.forward()
-	prop.launch(dir * THROW_SPEED + Vector3.UP * 2.0, actor)
+	var to := actor.aim_point - prop.global_position - Vector3.UP * prop.size().y * 0.5
+	var flat := Vector3(to.x, 0.0, to.z)
+	if flat.length() < 0.5:
+		flat = actor.forward()
+	# An arc that arrives at the aim point's height.
+	var t := flat.length() / THROW_SPEED
+	var rise := clampf(to.y / t + 0.5 * Destructible.GRAVITY * t, 0.0, 8.0)
+	prop.launch(flat.normalized() * THROW_SPEED + Vector3.UP * rise, actor)
 	Sfx.play("impact", actor.global_position, -10.0, 0.6)
 
 
