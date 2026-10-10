@@ -97,7 +97,20 @@ func _refresh() -> void:
 	var home := "Apartment  %.1f days paid at Arbor Court" % _career.days_left() if _career.rented() \
 		else "Apartment  none (Mrs. Okafor at Arbor Court rents by the week, $%d)" % Goods.APARTMENT["rent"]
 	_page_line(home, 20, UiTheme.INK, false)
+	_news_lines()
 	_page_line("J to close", 18, UiTheme.DIM, false)
+
+
+## What the neighborhood has been through lately (Storyteller.headlines).
+func _news_lines() -> void:
+	var life: Life = Game.world.economy.life
+	_page_line("", 10, UiTheme.INK, false)
+	_page_line("Around the neighborhood", 22, UiTheme.INK, true)
+	var news: Array = life.storyteller.headlines(4)
+	if news.is_empty():
+		_page_line("  Quiet so far.", 20, UiTheme.DIM, false)
+	for line in news:
+		_page_line("  " + line, 20, UiTheme.INK, false)
 
 
 func _rank(id: String) -> int:

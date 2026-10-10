@@ -246,10 +246,18 @@ func _siren_holds(j: String) -> bool:
 	return false
 
 
-## Nobody but `asker` holds junction `j`: traffic and patrol cars alike.
+## Nobody but `asker` holds junction `j` (traffic and patrol cars alike),
+## and no patrol car has waited at its stop line longer. Traffic takes a free
+## junction first come; a siren-less unit queues, so cross traffic cannot
+## starve it. Equal waits go to the lower instance id.
 static func junction_free(tree: SceneTree, j: String, asker: Node) -> bool:
+	var mine: float = asker.waiting_since if asker is PoliceDriver and asker.waiting == j else INF
 	for d in tree.get_nodes_in_group("junction_user"):
-		if d != asker and d.claim == j and d.driving():
+		if d == asker or not d.driving():
+			continue
+		if d.claim == j:
+			return false
+		if d is PoliceDriver and d.waiting == j and (d.waiting_since < mine or d.waiting_since == mine and d.get_instance_id() < asker.get_instance_id()):
 			return false
 	return true
 
@@ -317,17 +325,85 @@ func _probe() -> float:
 ## stopping on the stripes.
 func _red_crossing_ahead(reach: float) -> float:
 	var v := car.speed()
+	var stop := v * v / (2.0 * HARD_DECEL)
+	var front := s + HALF_LENGTH
+	var nearest := INF
+	var base := 0.0
+	for e in [edge, next_edge]:
+		if e < 0 or base - front >= reach:
+			break
+		for band: Array in _edge_crossings(e):
+			var c: Dictionary = band[0]
+			if base + band[2] < front:
+				continue
+			var d := maxf(base + band[1] - front, 0.0)
+			if d < minf(reach, nearest) and _stops_for(c, d, stop):
+				nearest = d
+		base += graph.length(e)
+	if nearest < INF or next_edge < 0:
+		return nearest
+	# Past the known route the lane is taken to run straight on.
+	var tail := maxf(base - front, 0.0)
+	var from := _route_point(base)
+	var dir := graph.dir_at(next_edge, graph.length(next_edge))
+	var to := from + dir * maxf(reach - tail, 0.0)
+	var span := Rect2(Vector2(from.x, from.z), Vector2.ZERO).expand(Vector2(to.x, to.z))
 	for c in crossings:
-		if Crossings.in_band(c, car.global_position) or not Crossings.closed_to_cars(c):
+		if not span.intersects(_band_rect(c), true):
 			continue
-		var d := 0.0
-		while d < reach:
-			if Crossings.in_band(c, _route_point(s + HALF_LENGTH + d)):
-				if Crossings.clearing(c) and d < v * v / (2.0 * HARD_DECEL):
-					break
-				return d
+		var d := tail
+		while d < reach and d < nearest:
+			if Crossings.in_band(c, from + dir * (d - tail)):
+				if _stops_for(c, d, stop):
+					nearest = d
+				break
 			d += PROBE_STEP / 2.0
-	return INF
+	return nearest
+
+
+## The crossing's band in (x, z), as Crossings.in_band reads it.
+static func _band_rect(c: Dictionary) -> Rect2:
+	var road: Vector2 = c["road"]
+	var across := Vector2(c["at"] - Crossings.HALF_WIDTH, Crossings.HALF_WIDTH * 2.0)
+	if c["axis"] == "z":
+		return Rect2(across.x, road.x, across.y, road.y - road.x)
+	return Rect2(road.x, across.x, road.y - road.x, across.y)
+
+
+func _stops_for(c: Dictionary, d: float, stop: float) -> bool:
+	if Crossings.in_band(c, car.global_position) or not Crossings.closed_to_cars(c):
+		return false
+	return not (Crossings.clearing(c) and d < stop)
+
+
+## [crossing, s where the lane enters its band, s where it leaves] for every
+## crossing band edge `e` passes through, built once per lane graph.
+func _edge_crossings(e: int) -> Array:
+	if not graph.has_meta("edge_crossings"):
+		var all := []
+		for i in graph.edges.size():
+			var bands := []
+			var pts: PackedVector3Array = graph.edges[i]["points"]
+			var box := Rect2(Vector2(pts[0].x, pts[0].z), Vector2.ZERO)
+			for p in pts:
+				box = box.expand(Vector2(p.x, p.z))
+			for c in crossings:
+				if not box.grow(1.0).intersects(_band_rect(c), true):
+					continue
+				var first := -1.0
+				var last := -1.0
+				var at := 0.0
+				while at <= graph.length(i):
+					if Crossings.in_band(c, graph.point_at(i, at)):
+						first = at if first < 0.0 else first
+						last = at
+					at += PROBE_STEP / 4.0
+				if first >= 0.0:
+					bands.append([c, first, last])
+			bands.sort_custom(func(a, b): return a[1] < b[1])
+			all.append(bands)
+		graph.set_meta("edge_crossings", all)
+	return graph.get_meta("edge_crossings")[e]
 
 
 ## Pure pursuit from the rear axle toward a point ahead on the route.

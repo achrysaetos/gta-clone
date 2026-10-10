@@ -13,8 +13,15 @@ const SHADER := preload("res://assets/characters/character.gdshader")
 
 ## Full-body states of the "state" transition node, and the clip each one plays.
 ## "move" is the speed-blended locomotion below.
-const STATES := {"move": "", "seated": "Sitting_Idle", "driving": "Driving", "dead": "Death01",
-	"surrender": "Surrender", "cuffed": "Cuffed"}
+const STATES := {"move": "", "seated": "Sitting_Idle", "driving": "Driving", "dead": "Death01"}
+## Upper-body poses held over locomotion, so a detained person can be led away.
+## armed: the weapon stays in hand. The library has no reload clip; the gun points
+## down while the magazine changes (Pistol_Idle holds it as high as the aim).
+const OVERLAYS := {
+	"surrender": {"clip": "Surrender"},
+	"cuffed": {"clip": "Cuffed"},
+	"reload": {"clip": "Pistol_Aim_Down", "armed": true},
+}
 ## Car.seat_transform() is higher than the driving clip's seated pelvis expects;
 ## this drop keeps the head under the sedan roof (characters_driving_close shot).
 const STATE_DROP := {"driving": 0.38}
@@ -52,6 +59,12 @@ const HOLDS := {
 const HAND_GRIP := {"rotation": Vector3(90, 0, 0), "position": Vector3(0.02, 0.09, 0.03)}
 ## A blow tips the trunk toward where it travels: peak angle (rad), rise and total time (s).
 const LEAN := {"angle": 0.4, "rise": 0.07, "time": 0.45, "bone": "spine_01"}
+## A shot rocks the chest back, which lifts the arms and the muzzle with it.
+const RECOIL := {"angle": 0.2, "rise": 0.03, "time": 0.2, "bone": "spine_03"}
+## Standing still, the feet step around once the body has turned `start` degrees
+## away from them, at `rate` degrees/s with the legs walking at `speed` m/s, until
+## within `stop` degrees.
+const TURN := {"start": 60.0, "stop": 8.0, "rate": 300.0, "speed": 0.9}
 ## The tree advances only when the body ticks it, so people inside buildings cost
 ## nothing. Other people advance every NEAR_STRIDE physics ticks (30 Hz), and
 ## beyond FAR_DISTANCE from the player (about the screen edge at default zoom)
@@ -114,6 +127,7 @@ var mesh: MeshInstance3D
 var tree: AnimationTree
 var skeleton: Skeleton3D
 var _lean: HitLean
+var _kick: HitLean
 var _pending := 0.0
 var _tick := 0
 ## The state last requested of the "state" transition; the tree reaches it on its next advance.
@@ -127,25 +141,38 @@ var _punch := 0
 ## it has no weight, so a gait fading in is tracked before it takes over.
 var _foot_t: Array[float] = [-1.0, -1.0, -1.0, -1.0]
 var _walking := false
+## The OVERLAYS key held over locomotion ("" for none), and how far it has faded in.
+var _overlay := ""
+var _overlay_mix := 0.0
+## Which way the feet point (world yaw), and whether they are stepping around to the body.
+var _feet_yaw := NAN
+var _turning := false
 
 
-## Leans the trunk after a blow. Runs after the tree's pose, only while a lean plays.
+## Tips a bone toward a world direction for a moment: the trunk after a blow, the chest after a shot. Runs after the tree's pose, only while a lean plays.
 ## The lean follows the blow's world direction while the knockback turns the body.
 class HitLean extends SkeletonModifier3D:
+	## LEAN or RECOIL.
+	var spec: Dictionary
 	var bone := -1
 	var dir := Vector3.RIGHT
 	var t := 0.0
 
+	func play(toward: Vector3) -> void:
+		dir = toward
+		t = 0.0
+		active = true
+
 	func _process_modification_with_delta(delta: float) -> void:
 		t += delta
-		if t >= LEAN["time"]:
+		if t >= spec["time"]:
 			active = false
 			return
-		var e: float = t / LEAN["rise"] if t < LEAN["rise"] else 1.0 - (t - LEAN["rise"]) / (LEAN["time"] - LEAN["rise"])
+		var e: float = t / spec["rise"] if t < spec["rise"] else 1.0 - (t - spec["rise"]) / (spec["time"] - spec["rise"])
 		var sk := get_skeleton()
 		var axis := Vector3.UP.cross(sk.global_basis.inverse() * dir).normalized()
 		var pose := sk.get_bone_global_pose(bone)
-		sk.set_bone_global_pose(bone, Transform3D(Basis(axis, LEAN["angle"] * e) * pose.basis, pose.origin))
+		sk.set_bone_global_pose(bone, Transform3D(Basis(axis, spec["angle"] * e) * pose.basis, pose.origin))
 
 
 ## Which uniform a person wears ("" for their own clothes).
@@ -237,10 +264,8 @@ func build(palette: Dictionary) -> void:
 	# Spread the reduced-rate advances of a crowd over different ticks.
 	_tick = get_instance_id() % FAR_STRIDE
 
-	_lean = HitLean.new()
-	_lean.bone = skeleton.find_bone(LEAN["bone"])
-	_lean.active = false
-	skeleton.add_child(_lean)
+	_lean = _leaner(LEAN)
+	_kick = _leaner(RECOIL)
 
 	var hand := BoneAttachment3D.new()
 	hand.bone_name = "hand_r"
@@ -251,6 +276,15 @@ func build(palette: Dictionary) -> void:
 	gun.position = HAND_GRIP["position"]
 	hand.add_child(gun)
 	gun.visible = false
+
+
+func _leaner(spec: Dictionary) -> HitLean:
+	var l := HitLean.new()
+	l.spec = spec
+	l.bone = skeleton.find_bone(spec["bone"])
+	l.active = false
+	skeleton.add_child(l)
+	return l
 
 
 static func _material(b: String) -> ShaderMaterial:
@@ -312,6 +346,21 @@ static func _tree_root(sk: Skeleton3D) -> AnimationNodeBlendTree:
 	bt.connect_node("aim", 0, prev)
 	bt.connect_node("aim", 1, "aim_pitch")
 
+	var poses := AnimationNodeTransition.new()
+	poses.xfade_time = XFADE
+	bt.add_node("overlay_pose", poses)
+	var o := 0
+	for pose in OVERLAYS:
+		poses.add_input(pose)
+		_clip(bt, pose + "_clip", OVERLAYS[pose]["clip"])
+		bt.connect_node("overlay_pose", o, pose + "_clip")
+		o += 1
+	var overlay := AnimationNodeBlend2.new()
+	_filter(overlay, upper)
+	bt.add_node("overlay", overlay)
+	bt.connect_node("overlay", 0, "aim")
+	bt.connect_node("overlay", 1, "overlay_pose")
+
 	var state := AnimationNodeTransition.new()
 	state.xfade_time = XFADE
 	bt.add_node("state", state)
@@ -319,7 +368,7 @@ static func _tree_root(sk: Skeleton3D) -> AnimationNodeBlendTree:
 	for s in STATES:
 		state.add_input(s)
 		if s == "move":
-			bt.connect_node("state", i, "aim")
+			bt.connect_node("state", i, "overlay")
 		else:
 			_clip(bt, s + "_clip", STATES[s])
 			bt.connect_node("state", i, s + "_clip")
@@ -395,22 +444,36 @@ static func gait_weights(speed: float) -> Array[float]:
 	return w
 
 
-## The full-body pose a person's situation calls for (a key of STATES).
+## The pose a person's situation calls for: a key of STATES or OVERLAYS.
 static func pose_for(person: Humanoid) -> String:
 	if person.restrained:
 		return "cuffed"
 	var brain := person.get_node_or_null("Brain")
 	if brain and brain.state == NpcBrain.State.SURRENDER:
 		return "surrender"
+	if person._reloading > 0.0:
+		return "reload"
 	return "move"
 
 
-## speed: horizontal speed m/s. pose: a key of STATES other than "dead".
+## speed: horizontal speed m/s. pose: a key of STATES other than "dead", or of OVERLAYS.
 ## aim_point: what an aimed gun points at; it pitches the arms.
 func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "move", aim_point := Vector3.ZERO) -> void:
+	var overlay := pose if OVERLAYS.has(pose) else ""
+	if overlay != "":
+		pose = "move"
+	if overlay != "" and overlay != _overlay:
+		tree.set(&"parameters/overlay_pose/transition_request", overlay)
+	if overlay != "" or _overlay_mix <= 0.0:
+		_overlay = overlay
+	_overlay_mix = move_toward(_overlay_mix, 1.0 if overlay != "" else 0.0, delta / XFADE)
+	_set_param(&"parameters/overlay/blend_amount", snappedf(_overlay_mix, PARAM_STEP))
 	if _state != "dead":
 		_request(pose)
 	position.y = -STATE_DROP.get(pose, 0.0)
+	_turn_feet(delta, speed, pose)
+	if _turning:
+		speed = TURN["speed"]
 	var w := gait_weights(speed if pose == "move" else 0.0)
 	var below := w[0]
 	for i in range(1, GAITS.size()):
@@ -420,10 +483,11 @@ func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "mov
 		below += w[i]
 		_set_param(MIX_PARAMS[i], snappedf(w[i] / below if below > 0.0 else 0.0, PARAM_STEP))
 	var weapon: String = get_parent().weapon
-	var in_hand := weapon if HOLDS.has(weapon) and pose == "move" and _state != "dead" else ""
+	var hands_free: bool = overlay == "" or OVERLAYS[overlay].get("armed", false)
+	var in_hand := weapon if HOLDS.has(weapon) and pose == "move" and hands_free and _state != "dead" else ""
 	_hold(in_hand)
 	gun.visible = in_hand != ""
-	var aimed := aiming and armed and pose == "move"
+	var aimed := aiming and armed and pose == "move" and overlay == ""
 	var carry: float = HOLDS[in_hand].get("carry", NAN) if in_hand != "" else NAN
 	_set_param(&"parameters/aim/blend_amount", 1.0 if aimed or not is_nan(carry) else 0.0)
 	if aimed:
@@ -441,6 +505,21 @@ func animate(delta: float, speed: float, aiming: bool, armed: bool, pose := "mov
 		tree.advance(_pending)
 		_pending = 0.0
 		_step_feet(speed, w, pose)
+
+
+## At rest the feet stay put while the body turns, and step around once it has turned far enough.
+func _turn_feet(delta: float, speed: float, pose: String) -> void:
+	var yaw: float = get_parent().global_rotation.y
+	if pose != "move" or speed > GAITS[1]["band"].x or is_nan(_feet_yaw):
+		_feet_yaw = yaw
+		_turning = false
+		return
+	var off := absf(rad_to_deg(angle_difference(_feet_yaw, yaw)))
+	if off > TURN["start"]:
+		_turning = true
+	if _turning:
+		_feet_yaw = rotate_toward(_feet_yaw, yaw, deg_to_rad(TURN["rate"]) * delta)
+		_turning = off > TURN["stop"]
 
 
 ## Aim pitch blend (-1 down .. 1 up) for a target, from the arm angles measured in each aim clip.
@@ -518,11 +597,15 @@ func state_name() -> String:
 	return tree.get("parameters/state/current_state")
 
 
-## What the person is visibly doing: a STATES key, or the dominant gait while moving.
+## What the person is visibly doing: a STATES or OVERLAYS key, or the dominant gait while moving.
 func state() -> String:
 	var s := state_name()
 	if s != "move":
 		return s
+	if _overlay != "":
+		return _overlay
+	if _turning:
+		return "turn"
 	var best := 0
 	var acc := 1.0
 	var w: Array[float] = []
@@ -547,15 +630,16 @@ func on_hurt(_amount: float, dir: Vector3, _kind: String) -> void:
 	var d := Vector3(dir.x, 0.0, dir.z)
 	if _state == "dead" or d.length_squared() < 0.0001:
 		return
-	_lean.dir = d.normalized()
-	_lean.t = 0.0
-	_lean.active = true
+	_lean.play(d.normalized())
 	if dir.dot(-get_parent().global_basis.z) > 0.3:
 		tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 
 
-## Humanoid.attacked: a melee weapon plays its swing; bare fists alternate.
+## Humanoid.attacked: a shot kicks the chest back; a melee weapon plays its
+## swing; bare fists alternate.
 func on_attacked(kind: String) -> void:
+	if kind == "gun":
+		_kick.play(get_parent().global_basis.z)
 	if kind != "melee":
 		return
 	var swing: String = HOLDS.get(get_parent().weapon, {}).get("swing", "")

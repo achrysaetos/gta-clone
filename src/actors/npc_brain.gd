@@ -4,7 +4,8 @@ extends Node
 ## data (ROLES), so new NPC kinds are new rows, not new branches.
 
 ## AWAY: a vendor whose business has closed for the night (Economy.HOURS).
-enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURRENDER, DETAINED, TALK, FOLLOW, AWAY }
+## CONFRONT: closing in on someone to hit them (a brave witness, revenge, a mugging).
+enum State { ROUTINE, REPORT, FLEE, COWER, RESPOND, PURSUE, SEARCH, DEAD, SURRENDER, DETAINED, TALK, FOLLOW, AWAY, CONFRONT }
 
 const SIGHT_RANGE := 24.0
 const FOV_DOT := -0.2
@@ -71,6 +72,9 @@ const LINES := {
 	"trespass": ["Get out of my store!", "You're not welcome here!"],
 	"refuse": ["I'm not serving you."],
 	"gossip": ["Did you hear what happened?", "You won't believe what I saw.", "Watch out for that one."],
+	"confront": ["Leave them alone!", "Hey! Back off!", "Not on my street!"],
+	"revenge": ["You killed them!", "This is for my family!"],
+	"mug": ["Give me your wallet!", "Cash. Now."],
 }
 
 var body: Humanoid
@@ -85,6 +89,19 @@ var state := State.ROUTINE
 var memory: Array = []
 ## Personal regard for actors (by id), used by individual-minded factions.
 var opinions := {}
+## Life.TRAITS names, assigned by Life from the seed.
+var traits: Array = []
+## Needs beyond hunger, 0..100: sleep debt and loneliness.
+var sleep := 0.0
+var lonely := 0.0
+## Mood contributors from events: {why, amount, until (sim time)}.
+var mood_rows: Array = []
+## Until this sim time, work and leisure rows become home (a death in the family).
+var mourning_until := -INF
+## The killer of family this NPC means to hurt on sight.
+var vendetta := ""
+## A storyteller errand that overrides the schedule: {do, until, ...}. Not saved.
+var story := {}
 
 var _cfg: Dictionary
 var _agent: NavigationAgent3D
@@ -149,6 +166,7 @@ func _enter(s: State) -> void:
 	body.restrained = s == State.DETAINED
 	if s != State.TALK:
 		_partner = null
+	_hits_left = -1
 	if s != State.ROUTINE:
 		body.sitting = false
 	match s:
@@ -160,6 +178,8 @@ func _enter(s: State) -> void:
 			_say("report")
 		State.PURSUE, State.RESPOND:
 			body.gait = Humanoid.Gait.RUN
+		State.CONFRONT:
+			body.gait = Humanoid.Gait.SPRINT
 		State.SEARCH:
 			body.gait = Humanoid.Gait.WALK
 		State.ROUTINE:
@@ -197,6 +217,7 @@ func _physics_process(delta: float) -> void:
 		State.DETAINED: _tick_detained()
 		State.TALK: _tick_talk()
 		State.FOLLOW: _tick_follow()
+		State.CONFRONT: _tick_confront()
 
 
 # --- Perception -------------------------------------------------------------
@@ -247,10 +268,16 @@ func _on_crime(crime: Dictionary) -> void:
 			_enter(State.PURSUE)
 			_say("pursue")
 		return
-	var reports: bool = crime["type"] in _cfg["reports"] or against_us
+	var reports_all: bool = trait_value("reports_all", false)
+	var reports: bool = crime["type"] in _cfg["reports"] or against_us or reports_all
+	if reports and not reports_all and _life() and _life().strength(body.persist_id, crime["actor_id"]) >= Life.LOYAL_AT:
+		reports = false
 	if reports:
 		_pending_crimes.append(crime)
-	if crime["type"] in _cfg["flees"]:
+	if crime["type"] in VIOLENT and trait_value("confronts", false) and body.global_position.distance_to(actor.global_position) < CONFRONT_FROM:
+		_enter(State.CONFRONT)
+		_say("confront")
+	elif crime["type"] in _cfg["flees"] or trait_value("flees_all", false):
 		_enter(State.COWER if _cfg["cower"] else State.FLEE)
 	elif reports and state != State.REPORT:
 		_enter(State.REPORT)
@@ -300,6 +327,8 @@ func _perceive() -> void:
 	if law.has_case(body.persist_id) and state not in [State.SURRENDER, State.DETAINED] and _officer_closing_in():
 		_enter(State.SURRENDER)
 		return
+	if vendetta != "" and state == State.ROUTINE:
+		_look_for_killer()
 	var player: Humanoid = Game.player
 	if player == null or player.dead:
 		return
@@ -389,21 +418,24 @@ var _chat_cooldown := 0.0
 ## half the grievance, so a crime's reputation spreads and fades with distance.
 func _maybe_chat() -> void:
 	_chat_cooldown -= PERCEIVE_INTERVAL
-	if _chat_cooldown > 0.0 or memory.is_empty():
+	if _chat_cooldown > 0.0 or memory.is_empty() and lonely < LONELY / 2.0:
 		return
+	var reach: float = CHAT_RANGE * trait_value("chat_range", 1.0)
 	for other in get_tree().get_nodes_in_group("npc"):
 		if other == body or other.dead or other.inside or other.faction != body.faction:
 			continue
-		if other.global_position.distance_to(body.global_position) > CHAT_RANGE:
+		if other.global_position.distance_to(body.global_position) > reach:
 			continue
 		var them: NpcBrain = other.get_node("Brain")
-		if them.state != State.ROUTINE:
+		if them.state != State.ROUTINE or not memory.is_empty() and memory.all(func(m): return them.knows(m)):
 			continue
 		var told := false
 		for m in memory:
 			if them.hear(m, self):
 				told = true
-		_chat_cooldown = CHAT_COOLDOWN
+		_chat_cooldown = CHAT_COOLDOWN * trait_value("chat_cooldown", 1.0)
+		lonely = maxf(lonely - CHAT_COMPANY, 0.0)
+		them.lonely = maxf(them.lonely - CHAT_COMPANY, 0.0)
 		if told:
 			_say("gossip")
 		return
@@ -412,9 +444,9 @@ func _maybe_chat() -> void:
 ## Learns of an incident from someone else. Returns false if already known.
 func hear(m: Dictionary, teller: NpcBrain) -> bool:
 	var base: String = m["kind"].trim_prefix("saw_").trim_prefix("heard_")
-	if memory.any(func(x): return x["subject"] == m["subject"] and x["kind"].ends_with(base)):
+	if knows(m):
 		return false
-	var strength: float = m.get("strength", 1.0) * RUMOR_DECAY
+	var strength: float = m.get("strength", 1.0) * teller.trait_value("rumor_keep", RUMOR_DECAY)
 	if strength < 0.2:
 		return false
 	memory.append({"kind": "heard_" + base, "subject": m["subject"], "pos": m["pos"], "time": snappedf(Game.sim_time, 0.1),
@@ -422,6 +454,12 @@ func hear(m: Dictionary, teller: NpcBrain) -> bool:
 	if base in VIOLENT or base in ["theft", "looting"]:
 		_hold_against(m["subject"], _cfg["standing_hit"] * m.get("severity", 1.0) * strength)
 	return true
+
+
+## Already knows of this incident, first or second hand.
+func knows(m: Dictionary) -> bool:
+	var base: String = m["kind"].trim_prefix("saw_").trim_prefix("heard_")
+	return memory.any(func(x): return x["subject"] == m["subject"] and x["kind"].ends_with(base))
 
 
 func remember(kind: String, subject: String, at: Vector3, severity := 1.0) -> void:
@@ -457,7 +495,7 @@ func settle_into_schedule() -> void:
 	if schedule.is_empty() or state == State.DEAD:
 		return
 	_sched_row = Population.current(schedule, Game.world.hour())
-	var row: Dictionary = schedule[_sched_row]
+	var row := _entry()
 	var place: Dictionary = places.get(row["place"], {})
 	if place.has("pos"):
 		body.global_position = place["pos"]
@@ -475,8 +513,8 @@ func _tick_inside() -> void:
 	if schedule.is_empty():
 		return
 	_get_hungry(get_physics_process_delta_time())
-	var row := Population.current(schedule, Game.world.hour())
-	if schedule[row]["place"] != _inside_place:
+	_tick_needs(get_physics_process_delta_time())
+	if _entry().get("place", "") != _inside_place:
 		if _inside_place.begins_with("work_"):
 			body.money += WAGE
 		body.set_inside(false)
@@ -605,16 +643,22 @@ func _tick_shoplift() -> void:
 
 func _tick_schedule(delta: float) -> void:
 	_get_hungry(delta)
+	_tick_needs(delta)
 	var row := Population.current(schedule, Game.world.hour())
-	if row != _sched_row:
+	var entry := _entry()
+	var entry_key: String = entry["do"] + entry.get("place", "")
+	if row != _sched_row or entry_key != _entry_key:
 		_sched_row = row
+		_entry_key = entry_key
 		_dwell = 0.0
 		_stroll_target = Vector3.ZERO
 		_strolling_instead = false
 		_bought = false
 		_meal = ""
 		body.sitting = false
-	var entry: Dictionary = schedule[row]
+	if not story.is_empty():
+		_tick_story(delta)
+		return
 	if entry["do"] == "shop" and _meal == "" and not _strolling_instead:
 		_meal = _meal_place(_row_left(row), false)
 		if _meal == "":
@@ -658,8 +702,12 @@ func _tick_schedule(delta: float) -> void:
 			_dwell += delta
 			if _dwell > 2.0 and not _bought:
 				_bought = true
-				if not _buy_food(entry["place"]) and _cfg.get("shoplifts", false) and body.hunger > HUNGRY and body.money < _food_price():
-					_loot = _food_on_shelf()
+				var greedy: bool = trait_value("steals_fed", false)
+				if greedy or not _buy_food(entry["place"]):
+					if _cfg.get("shoplifts", false) and body.hunger > HUNGRY and (body.money < _food_price() or greedy):
+						_loot = _food_on_shelf()
+					elif greedy:
+						_buy_food(entry["place"])
 			if _dwell > 6.0:
 				_dwell = 0.0
 				if _errand != "":
@@ -1184,9 +1232,322 @@ func _say(kind: String) -> void:
 	Game.world.speech(body, lines[_rng.randi() % lines.size()])
 
 
+# --- Life: traits, needs, mood, stories ----------------------------------------
+
+## A brave witness closes in on an attacker this near; farther off it flees.
+const CONFRONT_FROM := 15.0
+const CONFRONT_GIVE_UP := 18.0
+const CONFRONT_TIME := 12.0
+const VENDETTA_TIME := 30.0
+const PUNCH_REACH := 1.2
+## Per game hour: sleep debt awake and asleep, loneliness alone and in company.
+const SLEEP_AWAKE := 6.25
+const SLEEP_ASLEEP := 12.5
+const TIRED := 80.0
+const RESTED := 20.0
+const LONELY_RISE := 4.0
+const LONELY := 60.0
+const COMPANY := 60.0
+## Loneliness one chat takes away.
+const CHAT_COMPANY := 25.0
+const MEET_HOURS := 1.5
+const MEET_RETRY := 10.0
+const PARK_BENCHES := ["bench_park_nw", "bench_park_ne", "bench_park_sw", "bench_park_se"]
+## Need penalties to mood start above these and reach -20 at 100.
+const MOOD_NEEDS := {"hungry": HUNGRY, "tired": 70.0, "lonely": LONELY}
+const TIP := 1
+const TIP_RANGE := 8.0
+const ARGUE_TIME := 6.0
+
+## Current schedule override key, to notice when the effective plan changes.
+var _entry_key := ""
+## A planned sit-down with someone: {place, with, until}.
+var _meet := {}
+var _meet_retry := 0.0
+var _needs_sleep := false
+var _home_place := ""
+var _robbing := false
+## Blows a CONFRONT lands before it is satisfied; -1 for until the target is gone.
+var _hits_left := -1
+var _story_t := 0.0
+
+
+func _life() -> Life:
+	return Game.world.economy.life if Game.world and Game.world.economy else null
+
+
+## The value a trait gives `key`, else `default`. First listed trait wins.
+func trait_value(key: String, default: Variant) -> Variant:
+	for t in traits:
+		if Life.TRAITS[t].has(key):
+			return Life.TRAITS[t][key]
+	return default
+
+
+func add_mood(why: String, amount: float, hours: float) -> void:
+	mood_rows = mood_rows.filter(func(r): return r["why"] != why and r["until"] > Game.sim_time)
+	mood_rows.append({"why": why, "amount": amount, "until": Game.sim_time + hours * World.DAY_SECONDS / 24.0})
+
+
+## What feeds the mood right now: [{why, amount}], largest effect first.
+func mood_reasons() -> Array:
+	var out := []
+	for r in mood_rows:
+		if r["until"] > Game.sim_time:
+			out.append({"why": r["why"], "amount": r["amount"]})
+	var level := {"hungry": body.hunger, "tired": sleep, "lonely": lonely}
+	for need in MOOD_NEEDS:
+		if level[need] > MOOD_NEEDS[need]:
+			out.append({"why": need, "amount": -20.0 * (level[need] - MOOD_NEEDS[need]) / (100.0 - MOOD_NEEDS[need])})
+	out.sort_custom(func(a, b): return absf(a["amount"]) > absf(b["amount"]))
+	return out
+
+
+func mood() -> float:
+	var total := 0.0
+	for r in mood_reasons():
+		total += r["amount"]
+	return clampf(total, -100.0, 100.0)
+
+
+func mourning() -> bool:
+	return Game.sim_time < mourning_until
+
+
+func _home() -> String:
+	if _home_place == "":
+		for row in schedule:
+			if row["do"] == "home":
+				_home_place = row["place"]
+	return _home_place
+
+
+## The schedule row in force, bent by needs and grief: tired goes home, a
+## mourner stays home instead of working or idling, a lonely one meets a friend.
+func _entry() -> Dictionary:
+	var entry: Dictionary = schedule[Population.current(schedule, Game.world.hour())]
+	if not story.is_empty():
+		return {"do": "story", "place": story.get("place", "")}
+	if _needs_sleep or mourning() and entry["do"] in ["work", "stroll", "sit"]:
+		return {"do": "home", "place": _home()}
+	if not _meet.is_empty() and entry["do"] in ["stroll", "sit"]:
+		return {"do": "sit", "place": _meet["place"]}
+	return entry
+
+
+func _tick_needs(delta: float) -> void:
+	var hours := delta / World.DAY_SECONDS * 24.0
+	var asleep := body.inside and _inside_place == _home()
+	sleep = clampf(sleep + (-SLEEP_ASLEEP if asleep else SLEEP_AWAKE) * hours, 0.0, 100.0)
+	if sleep > TIRED:
+		_needs_sleep = true
+	elif sleep < RESTED:
+		_needs_sleep = false
+	lonely = clampf(lonely + LONELY_RISE * hours, 0.0, 100.0)
+	if not _meet.is_empty():
+		_tick_meet(hours)
+	elif lonely > LONELY and not body.inside:
+		_meet_retry -= delta
+		if _meet_retry <= 0.0:
+			_meet_retry = MEET_RETRY
+			_plan_meet()
+
+
+## Asks the closest free friend or relative to sit with this NPC on the park
+## bench nearest to them.
+func _plan_meet() -> void:
+	var life := _life()
+	var row: Dictionary = schedule[Population.current(schedule, Game.world.hour())]
+	if life == null or not row["do"] in ["stroll", "sit"]:
+		return
+	for t in life.ties(body.persist_id):
+		var other := Game.entity(t["id"]) as Humanoid
+		if t["strength"] <= 0.0 or other == null or other.dead or other.inside or other.vehicle:
+			continue
+		var them: NpcBrain = other.get_node("Brain")
+		if them.state != State.ROUTINE or not them._meet.is_empty() or not them.story.is_empty() or them._needs_sleep \
+				or not schedule[Population.current(them.schedule, Game.world.hour())]["do"] in ["stroll", "sit"]:
+			continue
+		var bench := ""
+		for b in PARK_BENCHES:
+			if bench == "" or other.global_position.distance_to(places[b]["pos"]) < other.global_position.distance_to(places[bench]["pos"]):
+				bench = b
+		var until := Game.sim_time + MEET_HOURS * World.DAY_SECONDS / 24.0
+		_meet = {"place": bench, "with": t["id"], "until": until}
+		them._meet = {"place": bench, "with": body.persist_id, "until": until}
+		return
+
+
+func _tick_meet(hours: float) -> void:
+	var other := Game.entity(_meet["with"]) as Humanoid
+	if other == null or other.dead or Game.sim_time > _meet["until"] or lonely < RESTED * 0.75:
+		_meet = {}
+		return
+	if body.sitting and other.sitting and other.global_position.distance_to(body.global_position) < 1.6:
+		lonely = maxf(lonely - COMPANY * hours, 0.0)
+		if not _meet.get("bonded", false):
+			_meet["bonded"] = true
+			_life().nudge(body.persist_id, _meet["with"], 2.0)
+
+
+func _look_for_killer() -> void:
+	var killer := Game.entity(vendetta) as Humanoid
+	if killer == null or killer.dead:
+		vendetta = ""
+		return
+	if killer.global_position.distance_to(body.global_position) < SIGHT_RANGE and can_see_actor(killer):
+		_threat = killer
+		_enter(State.CONFRONT)
+		_say("revenge")
+
+
+## Robs `victim`: run up, hit them, take their cash and run.
+func mug(victim: Humanoid) -> void:
+	_threat = victim
+	_robbing = true
+	_enter(State.CONFRONT)
+	_hits_left = 1
+	_say("mug")
+
+
+func _tick_confront() -> void:
+	var t := _threat as Humanoid
+	var limit := VENDETTA_TIME if vendetta != "" else CONFRONT_TIME
+	if t == null or not is_instance_valid(t) or t.dead or t.inside or _state_time > limit \
+			or t.global_position.distance_to(body.global_position) > CONFRONT_GIVE_UP:
+		if t and t.dead and t.persist_id == vendetta:
+			vendetta = ""
+		_robbing = false
+		_enter(State.ROUTINE)
+		return
+	var to := t.global_position - body.global_position
+	to.y = 0.0
+	if to.length() > PUNCH_REACH:
+		_go_to(t.global_position, Humanoid.Gait.SPRINT)
+		return
+	body.move_dir = Vector3.ZERO
+	body.rotation.y = atan2(-to.x, -to.z)
+	if body.swing() != t:
+		return
+	_hits_left -= 1
+	if _hits_left == 0:
+		_enter(State.ROUTINE)
+	if _robbing:
+		_robbing = false
+		body.money += t.money
+		t.money = 0
+		if t.has_node("Brain"):
+			t.get_node("Brain").add_mood("was mugged", -30.0, 12.0)
+		flee_from(t.global_position)
+
+
+## A storyteller errand in place of the schedule until it is done or expires.
+func _tick_story(delta: float) -> void:
+	if Game.sim_time > story["until"]:
+		story = {}
+		return
+	_story_t += delta
+	match story["do"]:
+		"perform":
+			_tick_perform(delta)
+		"protest":
+			if _go_to(story["pos"], Humanoid.Gait.WALK):
+				_face(Storyteller.PARK)
+				if _story_t > 8.0:
+					_story_t = 0.0
+					_story_say("protest")
+		"fetch":
+			_tick_fetch()
+		"argue":
+			_tick_argue()
+
+
+func _story_say(kind: String) -> void:
+	var lines: Array = Storyteller.LINES[kind]
+	Game.world.speech(body, lines[_rng.randi() % lines.size()])
+
+
+func _tick_perform(delta: float) -> void:
+	var place: Dictionary = places[story["place"]]
+	if not body.sitting:
+		if not _go_to(place["pos"], Humanoid.Gait.WALK):
+			return
+		body.sitting = true
+		body.global_position = place["seat"]
+		if place.has("face"):
+			body.rotation.y = atan2(-(place["face"].x - body.global_position.x), -(place["face"].z - body.global_position.z))
+	story["played"] = story.get("played", 0.0) + delta
+	if _story_t > 6.0:
+		_story_t = 0.0
+		_story_say("perform")
+		for other in get_tree().get_nodes_in_group("npc"):
+			if other == body or other.dead or other.inside or other.money < TIP or story.get("tipped", []).has(other.persist_id) \
+					or other.global_position.distance_to(body.global_position) > TIP_RANGE:
+				continue
+			other.money -= TIP
+			body.money += TIP
+			story["tipped"] = story.get("tipped", []) + [other.persist_id]
+			if other.has_node("Brain"):
+				other.get_node("Brain").add_mood("enjoyed a street tune", 8.0, 3.0)
+
+
+## Picks up a found wallet: the greedy pocket it (theft), anyone else hands it
+## back, and the owner warms to them.
+func _tick_fetch() -> void:
+	var wallet: Pickup = story["wallet"]
+	if not is_instance_valid(wallet) or wallet.taken:
+		story = {}
+		return
+	var at := wallet.global_position
+	at.y = body.global_position.y
+	if not _go_to(at, Humanoid.Gait.WALK) and body.global_position.distance_to(at) > SHELF_REACH:
+		return
+	body.move_dir = Vector3.ZERO
+	var owner := Game.entity(story["owner"]) as Humanoid
+	if trait_value("keeps_found", false) or owner == null or owner.dead:
+		Verbs.perform(body, "steal", wallet)
+	else:
+		wallet.take(owner)
+		_story_say("returned")
+		_life().nudge(body.persist_id, owner.persist_id, 20.0)
+		if owner.has_node("Brain"):
+			owner.get_node("Brain").add_mood("got a lost wallet back", 15.0, 6.0)
+	story = {}
+
+
+func _tick_argue() -> void:
+	var other := Game.entity(story["with"]) as Humanoid
+	if other == null or other.dead or other.inside:
+		story = {}
+		return
+	if other.global_position.distance_to(body.global_position) > 1.8:
+		_go_to(other.global_position, Humanoid.Gait.WALK)
+		_story_t = 0.0
+		return
+	body.move_dir = Vector3.ZERO
+	_face(other.global_position)
+	if _story_t < ARGUE_TIME or body.persist_id > story["with"]:
+		if fmod(_story_t, 2.5) < get_physics_process_delta_time():
+			_story_say("argue")
+		return
+	story = {}
+	var them: NpcBrain = other.get_node("Brain")
+	them.story = {}
+	_life().nudge(body.persist_id, other.persist_id, -15.0)
+	add_mood("fought with " + other.display_name, -15.0, 6.0)
+	them.add_mood("fought with " + body.display_name, -15.0, 6.0)
+	for pair in [[self, other], [them, body]]:
+		if pair[0].trait_value("brawls", false):
+			pair[0]._threat = pair[1]
+			pair[0]._enter(State.CONFRONT)
+			pair[0]._hits_left = 1
+			break
+
+
 func save_state() -> Dictionary:
 	return {"state": state, "memory": memory.duplicate(true), "opinions": opinions.duplicate(), "inside_place": _inside_place, "routine_i": _routine_i,
-		"talks": talks.duplicate(true)}
+		"talks": talks.duplicate(true), "sleep": snappedf(sleep, 0.1), "lonely": snappedf(lonely, 0.1), "mood_rows": mood_rows.duplicate(true),
+		"mourning_until": mourning_until if mourning_until > -INF else -1.0, "vendetta": vendetta}
 
 
 func load_state(d: Dictionary) -> void:
@@ -1194,6 +1555,11 @@ func load_state(d: Dictionary) -> void:
 	opinions = d.get("opinions", {}).duplicate()
 	talks = d.get("talks", []).duplicate(true)
 	_inside_place = d.get("inside_place", "")
+	sleep = d.get("sleep", 0.0)
+	lonely = d.get("lonely", 0.0)
+	mood_rows = d.get("mood_rows", []).duplicate(true)
+	mourning_until = d.get("mourning_until", -1.0)
+	vendetta = d.get("vendetta", "")
 	_routine_i = int(d["routine_i"]) % maxi(routine.size(), 1)
 	var s := int(d["state"])
 	_enter(State.DEAD if s == State.DEAD else State.ROUTINE)
