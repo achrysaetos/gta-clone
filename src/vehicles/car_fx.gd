@@ -1,35 +1,7 @@
 class_name CarFx
-## Vehicle effects built from code: flames, the explosion, the scorch mark
-## and the siren wail.
+## Vehicle effects built from code: flames, the explosion and the scorch mark.
 
-const RATE := 22050
-
-static var _siren: AudioStreamWAV
 static var _scorch_tex: GradientTexture2D
-
-
-## Two-tone wail: the pitch sweeps 550-1350 Hz twice per loop.
-static func siren_stream() -> AudioStreamWAV:
-	if _siren:
-		return _siren
-	var length := 4.0
-	var n := int(length * RATE)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var phase := 0.0
-	for i in n:
-		var t := float(i) / RATE
-		var f := 950.0 - 400.0 * cos(t * TAU * 2.0 / length)
-		phase = fmod(phase + TAU * f / RATE, TAU)
-		var s := sin(phase)
-		data.encode_s16(i * 2, int(clampf(s * 0.45 + signf(s) * 0.2, -1.0, 1.0) * 30000))
-	_siren = AudioStreamWAV.new()
-	_siren.format = AudioStreamWAV.FORMAT_16_BITS
-	_siren.mix_rate = RATE
-	_siren.data = data
-	_siren.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	_siren.loop_end = n
-	return _siren
 
 
 static func _additive(color_ramp: Gradient, radius: float) -> SphereMesh:

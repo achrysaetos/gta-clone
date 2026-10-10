@@ -18,6 +18,8 @@ const MODELS := {
 const MAX_BRAKE := 95.0
 const MAX_STEER := 0.55
 const GRIP := 2.4
+## Sideways speed (m/s) past which the tires squeal.
+const SKID_SLIDE := 3.0
 const CARJACK_SPEED := 4.0
 const SMOKE_HEALTH := 60.0
 const HEAVY_SMOKE_HEALTH := 30.0
@@ -48,6 +50,7 @@ var _steer_smooth := 0.0
 var _prev_velocity := Vector3.ZERO
 var _braking := false
 var _engine: AudioStreamPlayer3D
+var _skid: AudioStreamPlayer3D
 var _smoke: CPUParticles3D
 var _visual: Node3D
 var _paint_mats: Array[StandardMaterial3D] = []
@@ -83,6 +86,10 @@ func _ready() -> void:
 	_engine.stream = Sfx.stream("engine")
 	_engine.volume_db = -14.0
 	add_child(_engine)
+	_skid = AudioStreamPlayer3D.new()
+	_skid.stream = Sfx.stream("skid")
+	_skid.volume_db = -8.0
+	add_child(_skid)
 	_smoke = _make_smoke()
 	add_child(_smoke)
 	fire = CarFire.new()
@@ -201,7 +208,7 @@ func _build_lights() -> void:
 		add_child(l)
 		_siren_lights.append(l)
 	_siren_audio = AudioStreamPlayer3D.new()
-	_siren_audio.stream = CarFx.siren_stream()
+	_siren_audio.stream = Sfx.stream("siren")
 	_siren_audio.volume_db = -4.0
 	_siren_audio.unit_size = 20.0
 	_siren_audio.max_distance = 140.0
@@ -319,6 +326,13 @@ func _physics_process(delta: float) -> void:
 	var roll_rate := global_basis.z.dot(angular_velocity)
 	apply_torque(-global_basis.z * roll_rate * mass * 1.5)
 	_engine.pitch_scale = 0.7 + absf(fwd_speed) / top * 1.6 + absf(t) * 0.15
+	var sliding := absf(global_basis.x.dot(linear_velocity)) > SKID_SLIDE or handbrake and absf(fwd_speed) > SKID_SLIDE
+	sliding = sliding and not disabled() and wheels["rl"].is_in_contact()
+	if sliding != _skid.playing:
+		if sliding:
+			_skid.play()
+		else:
+			_skid.stop()
 	_prev_velocity = linear_velocity
 	_update_look()
 

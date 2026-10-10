@@ -103,3 +103,32 @@ func test_attached_loop_follows_its_body(h: GameHarness) -> void:
 	h.check(siren.playing and siren.get_parent() == car, "siren loops on the car")
 	h.check(siren.stream.loop, "siren stream loops")
 	h.check_eq(str(siren.bus), "SFX", "siren on the SFX bus")
+
+
+func test_tires_skid_only_when_sliding(h: GameHarness) -> void:
+	var car: Car = Game.entity("car_player")
+	var skid: Array = car.find_children("*", "AudioStreamPlayer3D", false, false).filter(func(n): return n.stream == Sfx.stream("skid"))
+	if not h.check_eq(skid.size(), 1, "the car carries a skid loop"):
+		return
+	car.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-40, 0.5, LevelMicro.LANE))
+	h.player.global_position = car.exit_position()
+	await h.step(2)
+	await h.tap("interact")
+	var straight := false
+	h.press("move_forward")
+	for i in 150:
+		await h.step()
+		straight = straight or skid[0].playing
+	h.note("cruising at %.1f m/s" % car.forward_speed())
+	h.check(not straight, "no skid while accelerating in a straight line")
+	var turned := false
+	h.press("handbrake")
+	h.press("move_left")
+	for i in 60:
+		await h.step()
+		turned = turned or skid[0].playing
+	h.release_all()
+	h.check(turned, "a handbrake turn skids")
+	for i in 240:
+		await h.step()
+	h.check(not skid[0].playing, "the skid stops once the car settles")
