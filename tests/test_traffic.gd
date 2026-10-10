@@ -270,3 +270,35 @@ func _look(h: GameHarness, node: Node3D) -> void:
 	h.world.camera.target = node
 	h.world.camera.snap()
 
+
+
+## Backlog N3: crossings are indexed per lane edge. A car stops short of a
+## band closed to cars, whether it lies on its own edge or the next one, and
+## drives on when it opens.
+func test_car_stops_at_a_red_crossing(h: GameHarness) -> void:
+	for n in h.tree.get_nodes_in_group("npc"):
+		if n.persist_id != "npc_driver_1":
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+			n.global_position = Vector3(-40, LevelMicro.CURB, -30)
+			if n.vehicle:
+				n.vehicle.process_mode = Node.PROCESS_MODE_DISABLED
+				n.vehicle.global_position = Vector3(-60 - n.get_index() * 5.0, 0.5, 60)
+	var d := _driver(1)
+	for at: float in [-24.0, 24.0]:
+		var c: Dictionary = LevelMicro.data()["crossings"].filter(func(x): return x["axis"] == "z" and x["at"] == at)[0]
+		var lane := d.graph.edge_index("east_entry>east_in")
+		_place(d, "east_entry>east_in", d.graph.length(lane) - d.graph.project(lane, Vector3(at - 24.0, 0, LevelMicro.LANE)), "east_in>east_out")
+		d.car.linear_velocity = Vector3.RIGHT * TrafficDriver.CRUISE * 0.8
+		d.obstacle = INF
+		Game.sim_time = fposmod(Crossings.CLEARANCE + 0.2 - at * 1.37, Crossings.CYCLE) + Crossings.CYCLE * 4.0
+		var band_start := at - Crossings.HALF_WIDTH
+		var trespass := false
+		var stopped := false
+		while Crossings.closed_to_cars(c):
+			await h.step()
+			trespass = trespass or d.car.global_position.x + TrafficDriver.HALF_LENGTH > band_start
+			stopped = stopped or d.car.speed() < 0.3
+		h.check(stopped, "the car stops for the red crossing at x %.0f (front at %.1f)" % [at, d.car.global_position.x + TrafficDriver.HALF_LENGTH])
+		h.check(not trespass, "its front never enters the closed band at x %.0f" % at)
+		await h.seconds(4.0)
+		h.check(d.car.global_position.x > at + 2.0, "it drives over once the crossing opens (x %.1f)" % d.car.global_position.x)
