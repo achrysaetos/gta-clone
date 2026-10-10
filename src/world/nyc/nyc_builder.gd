@@ -22,6 +22,10 @@ const DASH := Vector2(3.0, 0.15)
 const DASH_EVERY := 9.0
 ## Markings stay this far from a junction center.
 const JUNCTION_CLEAR := 13.0
+## Navmesh tile size. One bake over the full default area (680 x 700 m at
+## 0.15 m cells) crashes Recast; tiles of this size bake and join.
+const NAV_TILE := 128.0
+const NAV_MARGIN := 1.2
 
 var _seed := 0
 var _material: ShaderMaterial
@@ -42,6 +46,30 @@ static func build(world: Node3D, nav: NavigationRegion3D, data: Dictionary, rng:
 	view.material = b._material
 	world.add_child(view)
 	_populate(world, data, rng)
+
+
+## Bakes the navmesh in NAV_TILE tiles from one parse of the static geometry.
+## Each tile is its own region; the bake border keeps tile edges aligned so
+## the navigation map joins them.
+static func bake_tiles(nav: NavigationRegion3D, extent: Rect2) -> void:
+	var template := nav.navigation_mesh
+	var source := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(template, source, nav)
+	var x := extent.position.x
+	while x < extent.end.x:
+		var z := extent.position.y
+		while z < extent.end.y:
+			var tile := AABB(Vector3(x, -2, z), Vector3(minf(NAV_TILE, extent.end.x - x), 8, minf(NAV_TILE, extent.end.y - z)))
+			var nm: NavigationMesh = template.duplicate()
+			nm.filter_baking_aabb = tile.grow(NAV_MARGIN)
+			nm.border_size = NAV_MARGIN
+			NavigationServer3D.bake_from_source_geometry_data(nm, source)
+			var region := NavigationRegion3D.new()
+			region.name = "NavTile"
+			region.navigation_mesh = nm
+			nav.get_parent().add_child(region)
+			z += NAV_TILE
+		x += NAV_TILE
 
 
 func _ground(nav: Node3D, data: Dictionary) -> void:
@@ -133,18 +161,20 @@ func tower(nav: Node3D, t: Dictionary) -> StaticBody3D:
 			_quad(st, a, b, minf(3.4, ground - 0.2), ground, n, wall)
 		else:
 			_quad(st, a, b, 0.0, h, n, wall)
+		# Wall between one floor's window head and the next one's sill is a
+		# single quad; a short edge (a rounded corner) is one quad top to bottom.
 		var y := ground
+		var wall_from := ground
 		while y < h - 0.05:
 			var top := minf(y + floor_h, h)
-			var sill: float = y + (top - y) * (1.0 - era["window"]) * 0.5
-			var head: float = top - (top - y) * (1.0 - era["window"]) * 0.5
 			if len_ > 1.2 and top - y > 2.0:
-				_quad(st, a, b, y, sill, n, wall)
+				var sill: float = y + (top - y) * (1.0 - era["window"]) * 0.5
+				var head: float = top - (top - y) * (1.0 - era["window"]) * 0.5
+				_quad(st, a, b, wall_from, sill, n, wall)
 				_quad(st, a, b, sill, head, n, glass)
-				_quad(st, a, b, head, top, n, wall)
-			else:
-				_quad(st, a, b, y, top, n, wall)
+				wall_from = head
 			y = top
+		_quad(st, a, b, wall_from, h, n, wall)
 		# Piers proud of the glazing turn ribbon windows into punched ones.
 		if era["piers"] > 0.0 and h > ground + 1.0 and len_ > era["piers"]:
 			var bays := int(len_ / era["piers"])

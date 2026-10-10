@@ -1,6 +1,6 @@
 # NYC import sources
 
-`tools/import_nyc/build.sh` builds `assets/nyc/flatiron.json` from the datasets below. All are NYC Open Data, published by the City of New York. Their API metadata names no license (the `license` field is empty), so the portal's terms of use govern (https://opendata.cityofnewyork.us/overview/#termsofuse); confirm them before shipping. No account or API key is needed. The importer queries the unauthenticated Socrata API with a bounding box (40.7365 to 40.7470 N, 73.9810 to 73.9955 W) and caches each response once in `$NYC_CACHE`. Fetched 2026-10-10.
+`tools/import_nyc/build.sh` builds `assets/nyc/flatiron.json` (the prototype box) and `assets/nyc/madison_square.json` (the full default area) from the datasets below. All are NYC Open Data, published by the City of New York. Their API metadata names no license (the `license` field is empty), so the portal's terms of use govern (https://opendata.cityofnewyork.us/overview/#termsofuse); confirm them before shipping. No account or API key is needed. The importer queries the unauthenticated Socrata API with a bounding box (40.7365 to 40.7470 N, 73.9810 to 73.9955 W) and caches each response once in `$NYC_CACHE`. Fetched 2026-10-10.
 
 | Data | Dataset | API endpoint | Used for |
 | --- | --- | --- | --- |

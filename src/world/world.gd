@@ -28,7 +28,8 @@ const SHOP_SPILL := 2.2
 const RAIN_LIGHT := {"sun": 0.18, "shadow": 0.3, "ambient": 1.6, "saturation": 0.8, "overcast": 0.9}
 
 @export var world_seed := 1337
-## Which level _build_content builds: "micro" (LevelMicro) or "nyc" (NycLevel).
+## Which level _build_content builds: "micro" (LevelMicro) or an imported
+## area named in NycLevel.AREAS.
 @export var level := "micro"
 
 var camera: IsoCamera
@@ -104,19 +105,20 @@ func _build_content() -> void:
 	nm.agent_radius = 0.3
 	nm.agent_height = 1.8
 	nm.agent_max_climb = 0.3
-	var data := NycLevel.data() if level == "nyc" else LevelMicro.data()
+	var data := NycLevel.data(level) if NycLevel.AREAS.has(level) else LevelMicro.data()
 	var ext: Rect2 = data.get("extent", LevelMicro.EXTENT)
 	nm.filter_baking_aabb = AABB(Vector3(ext.position.x, -2, ext.position.y), Vector3(ext.size.x, 8, ext.size.y))
 	nav.navigation_mesh = nm
 	nav.add_to_group("nav_source")
 	_content.add_child(nav)
 	spawn_points = data["spawn_points"]
-	if level == "nyc":
+	if NycLevel.AREAS.has(level):
 		NycBuilder.build(_content, nav, data, rng)
+		NycBuilder.bake_tiles(nav, ext)
 	else:
 		WorldBuilder.build(_content, nav, data, rng)
 		GroundDetail.scatter(_content, data, world_seed)
-	nav.bake_navigation_mesh(false)
+		nav.bake_navigation_mesh(false)
 	_spawn_player(data["player"])
 	camera.target = player
 	camera.snap()

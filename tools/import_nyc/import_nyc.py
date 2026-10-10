@@ -1,6 +1,6 @@
 """NYC open data -> Faultline level data for a box around the Flatiron Building.
 
-    python3 -I tools/import_nyc/import_nyc.py CACHE_DIR OUT_JSON
+    python3 -I tools/import_nyc/import_nyc.py CACHE_DIR OUT_JSON [AREA]
 
 Downloads each source once into CACHE_DIR (raw Socrata JSON, never in the
 repo), then crops and converts to local meters. Rerunning with a warm cache
@@ -26,9 +26,15 @@ QUERY = {"north": 40.7470, "south": 40.7365, "west": -73.9955, "east": -73.9810}
 # Madison Square Park: the building-free block bounded by 5th Ave/Broadway,
 # Madison Ave, E 23rd St and E 26th St. Origin = centroid of its curb ring.
 PARK_PROBE = (40.74210, -73.98790)
-# Crop in grid meters: from west of 5th Ave to east of Madison Ave, 21st St to
-# 26th St. About 3x3 blocks with the Flatiron near the middle.
-BOX = {"x0": -230.0, "x1": 150.0, "z0": -150.0, "z1": 260.0}
+# Crop boxes in grid meters. "flatiron": west of 5th Ave to east of Madison
+# Ave, 21st St to 26th St, about 3x3 blocks with the Flatiron near the middle.
+# "madison_square": the full default area, 6th Ave to Park Ave S and 20th St
+# to 28th St, each with 30 m past the bounding street's centerline.
+AREAS = {
+    "flatiron": {"x0": -230.0, "x1": 150.0, "z0": -150.0, "z1": 260.0},
+    "madison_square": {"x0": -425.0, "x1": 257.0, "z0": -300.0, "z1": 397.0},
+}
+BOX = dict(AREAS["flatiron"])
 
 SOURCES = {
     "buildings": ("5zhs-2jue", "the_geom"),
@@ -658,5 +664,6 @@ def _dist_to_segment(p, a, b):
 
 
 if __name__ == "__main__":
+    BOX.update(AREAS[sys.argv[3] if len(sys.argv) > 3 else "flatiron"])
     fetch(sys.argv[1])
     convert(sys.argv[1], sys.argv[2])

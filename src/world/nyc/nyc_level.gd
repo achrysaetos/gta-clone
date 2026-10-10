@@ -5,7 +5,8 @@ class_name NycLevel
 ## with the lots inside them). Positions are meters on the Manhattan grid:
 ## X grid east, Z grid south, origin at the center of Madison Square Park.
 
-const PATH := "res://assets/nyc/flatiron.json"
+## World.level -> imported area (tools/import_nyc AREAS).
+const AREAS := {"nyc": "res://assets/nyc/flatiron.json", "nyc_full": "res://assets/nyc/madison_square.json"}
 const CURB := 0.15
 ## Ground and roads continue this far past the imported box.
 const MARGIN := 120.0
@@ -15,10 +16,10 @@ const RESIDENTS := 16
 static var _raw := {}
 
 
-static func raw() -> Dictionary:
-	if _raw.is_empty():
-		_raw = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	return _raw
+static func raw(level := "nyc") -> Dictionary:
+	if not _raw.has(level):
+		_raw[level] = JSON.parse_string(FileAccess.get_file_as_string(AREAS[level]))
+	return _raw[level]
 
 
 static func v2(p: Array) -> Vector2:
@@ -36,8 +37,8 @@ static func ring(pts: Array) -> PackedVector2Array:
 	return out
 
 
-static func data() -> Dictionary:
-	var src := raw()
+static func data(level := "nyc") -> Dictionary:
+	var src := raw(level)
 	var box: Dictionary = src["box"]
 	var extent := Rect2(box["x0"], box["z0"], box["x1"] - box["x0"], box["z1"] - box["z0"])
 	var towers := []
@@ -94,7 +95,7 @@ static func data() -> Dictionary:
 		"places": places,
 		"stroll": stroll,
 		"residents": RESIDENTS,
-		"cars": [{"id": "car_player", "pos": _curbside(lanes, "5ave_f0", 310.0), "rot": PI, "paint": Color("3f7f86"), "owner": "player"}],
+		"cars": [{"id": "car_player", "pos": _curbside(lanes, "5ave_f0", tip.y + 15.0), "rot": PI, "paint": Color("3f7f86"), "owner": "player"}],
 		"traffic": _traffic(lanes),
 		"police": LevelMicro.data()["police"],
 		"player": {"pos": start, "rot": 0.0, "money": 20, "armed": true},
@@ -102,11 +103,11 @@ static func data() -> Dictionary:
 	}
 
 
-## A parked spot: the left-hand lane of a one-way avenue, `at` meters in.
-static func _curbside(lanes: Dictionary, lane: String, at: float) -> Vector3:
+## A parked spot beside the left-hand lane of a one-way avenue, level with z.
+static func _curbside(lanes: Dictionary, lane: String, z: float) -> Vector3:
 	var n: Dictionary = lanes["nodes"][lane + "_0"]
 	var d: Vector3 = n["dir"]
-	return n["pos"] + d * at - d.cross(Vector3.UP) * 3.6 + Vector3.UP * 0.5
+	return n["pos"] + d * (z - n["pos"].z) / d.z - d.cross(Vector3.UP) * 3.6 + Vector3.UP * 0.5
 
 
 ## One car on each entry lane, the rest spread down the longest lanes.

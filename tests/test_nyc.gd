@@ -87,6 +87,10 @@ func test_flatiron_is_a_triangle_at_broadway_fifth_and_23rd(h: GameHarness) -> v
 	var body := _tower(FLATIRON_BIN)
 	var top: float = (body.get_node("Facade") as MeshInstance3D).get_aabb().end.y
 	h.check(absf(top - FLATIRON_HEIGHT_M) < 2.0, "built roof %.2f m within 2 m of the source %.2f m" % [top, FLATIRON_HEIGHT_M])
+	h.world.camera.zoom = IsoCamera.ZOOM_MAX
+	h.world.camera.rotate_step(-1)
+	await h.seconds(1.0)
+	await h.shot("nyc_flatiron")
 
 
 func test_one_way_avenues_follow_the_centerline(h: GameHarness) -> void:
@@ -179,6 +183,36 @@ func test_frame_budget_in_the_box(h: GameHarness) -> void:
 			h.check(s["draws"] < 1000, "%s: draw calls %d within the 1000 gate" % [r[0], s["draws"]])
 			h.check(s["vmem"] < 1024.0, "%s: video memory %.0f MB within 1 GB" % [r[0], s["vmem"]])
 	await h.shot("nyc_towers_max_zoom")
+
+
+## The full default area (6th Ave to Park Ave S, 20th to 28th St) from the
+## same importer: what the prototype costs at full size.
+func test_full_default_area_builds_and_drives(h: GameHarness) -> void:
+	var t0 := Time.get_ticks_msec()
+	h.world.level = "nyc_full"
+	await h.world.rebuild(h.world.world_seed)
+	await h.step(30)
+	h.world.hud._help_t = 0.0
+	var data := NycLevel.data("nyc_full")
+	var built := h.tree.get_nodes_in_group("occluder").size()
+	h.note("full area: %d towers from %d source footprints, %d lane nodes, %d crossings, build %d ms" % [
+		built, data["source_counts"][SOURCE_KEY], data["lanes"]["nodes"].size(), data["crossings"].size(), Time.get_ticks_msec() - t0])
+	h.check(built == data["towers"].size(), "every imported footprint is built (%d of %d)" % [built, data["towers"].size()])
+	h.check(h.player.is_on_floor(), "player stands at %s" % str(h.player.global_position))
+	var car: Car = Game.entity("car_player")
+	await h.walk_to(car.exit_position(), 15.0, 0.8)
+	await h.tap("interact")
+	h.check(h.player.vehicle == car, "got into the parked car")
+	h.world.camera.zoom = 34.0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	h.press("move_forward")
+	var s := await _sample(h, 240)
+	h.release_all()
+	h.note("full area driving: %s frame ms p50=%.2f p95=%.2f max=%.2f, draw calls max=%d, primitives max=%d, static mem %.0f MB, video mem %.0f MB, objects %d" % [
+		"rendered" if h.windowed() else "sim-only", s["p50"], s["p95"], s["max"], s["draws"], s["prims"], s["mem"], s["vmem"], s["objects"]])
+	if h.windowed():
+		h.check(s["draws"] < 1000, "draw calls %d within the 1000 gate" % s["draws"])
+	await h.shot("nyc_full_drive")
 
 
 func _sample(h: GameHarness, frames: int) -> Dictionary:
