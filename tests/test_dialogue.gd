@@ -82,6 +82,7 @@ func test_haggling_moves_the_real_till_and_price(h: GameHarness) -> void:
 	var till := h.world.economy.balance("shop")
 	await h.tap("talk")
 	h.check(Talk.partner == marta.get_node("Brain"), "talking to Marta")
+	h.check(h.focus() == null, "no shelf prompt competes with the chat")
 	var low := await _ask(h, marta, "I'll give you $5 for the medkit")
 	h.check(low.contains("$18"), "a lowball gets her real floor as a counter: %s" % low)
 	h.check_eq(h.world.economy.balance("shop"), till, "no sale, till untouched")

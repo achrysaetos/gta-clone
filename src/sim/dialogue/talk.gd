@@ -61,6 +61,7 @@ func open(brain: NpcBrain) -> bool:
 	partner = brain
 	_controller = Game.player.get_node("Controller")
 	_controller.set_physics_process(false)
+	_controller.focus = null
 	Game.player.move_dir = Vector3.ZERO
 	Game.player.aiming = false
 	box = ChatBox.new()

@@ -116,3 +116,103 @@ gets a role default.
 comes from the executed action ("bought Medkit for $20", "threatened me",
 "asked me to keep quiet about the theft"), so it is deterministic for any
 backend. The scripted greeting and the context refer to the latest gist.
+
+## Report
+
+Status: done against the brief and the coordinator's live-model update.
+Branch `worktree-agent-ac23fe8074cb167c6`, based on milestone-1 at 0727248.
+
+### What landed
+
+- T (`talk`, appended to `Game.ACTIONS`) opens a chat with the nearest NPC
+  within 3 m who can talk. The NPC enters `NpcBrain.State.TALK`: it stops,
+  faces the player, holds any crime it was about to report, and resumes its
+  routine (or REPORT, or FOLLOW) when the chat closes. The player's
+  controller is paused and its interact prompt cleared while the chat box has
+  focus, so typed letters do not walk the player. Esc or an empty Enter
+  leaves without opening the pause menu.
+- Replies show in a wrapping speech bubble, the HUD feed and the chat log.
+- `Dialogue` builds the context, validates every backend proposal at one
+  boundary, and executes the action through Economy, Law, Pickup and
+  NpcBrain. `stay_quiet` is an added row (see Deviations).
+- Backends: `ScriptedBackend` (default, tests, offline fallback),
+  `HttpBackend` (llama-server, live), `DialogueTape` (record and replay).
+- `NpcBrain.talks` keeps the last 8 conversation gists and saves with the
+  brain; the scripted greeting and the model context bring them up.
+- `tools/dialogue_smoke.sh` runs five staged scenes (`tests/dialogue_scenes.gd`)
+  against the live server and writes `tests/fixtures/dialogue_live.json`;
+  `test_recorded_model_replies_replay` replays it in the suite with no server.
+
+### Tests (tests/test_dialogue.gd, 12)
+
+Each was checked to fail under a mutation of the code it guards (scratchpad
+`dialogue/mutate.py`: charge list price, keep held crimes, drop the opinion
+threshold, skip preconditions, run the routine while talking, drop `talks`
+from the save, drop the rumor source, drop the named-item sale guard, drop
+the HTTP fallback). Measured.
+
+| test | proves |
+|---|---|
+| t_opens_a_chat_and_the_npc_stops_to_talk | T opens, reply in bubble + feed + log, routine paused (< 0.3 m), player not moved by typing, Esc closes without pausing, NPC walks on (> 1.5 m) |
+| haggling_moves_the_real_till_and_price | $5 lowball refused with the real floor ($18); $20 accepted: till +20, player -20 (not list $25), medkit taken off the shelf |
+| a_friendly_witness_keeps_quiet | opinion 40 -> 25 after vandalism; asked to keep quiet, no report, Law has no case |
+| a_stranger_witness_reports_anyway | opinion 0 -> -15; refuses; reports after the talk; Law opens a case |
+| a_lenient_model_cannot_buy_a_strangers_silence | a backend proposing stay_quiet for a stranger is overruled by the threshold |
+| a_threat_is_an_assault_others_witness | "Give me your money or else" records assault by the player; the NPC flees; a bystander remembers saw_assault and turns hostile |
+| a_resident_names_who_they_heard_about | before the rumor: no names; after hearing it: names Ruth, Jonah as the source, and the deed |
+| an_invalid_action_degrades_to_talk | unknown action, bad arg type, failed precondition, missing line, unrequested sale, non-object: all say_only with a reason; no money or items move |
+| the_npc_remembers_the_last_conversation | gist "bought Soda for $3" survives save/load and is brought up next time |
+| a_recorded_conversation_replays_exactly | record, rebuild the world, replay: same lines, same till and cash deltas |
+| http_backend_talks_to_an_openai_compatible_server | in-process TCPServer: probe, schema + context + thinking-off in the request, validated sale runs, think/fence stripping, 0.5 s timeout falls back, dead server skipped |
+| recorded_model_replies_replay | the live fixture replays to the same lines and validated actions |
+
+### Measured numbers
+
+- Suite: 170/170 (load 5.3). test_dialogue windowed 12/12; test_controls windowed 1/1.
+- test_perf `frame_budget_while_driving`: p95 4.63 ms (load 5.4) and 4.03 ms
+  (load 7.4) fail the 4.0 ms gate; it passed in the 170/170 run at load 5.3.
+  Talk adds one `Input.is_action_just_pressed` per physics frame when idle.
+  Needs the idle rerun.
+- Live model (Qwen3.5-4B Q4_K_M, llama-server at 127.0.0.1:8080, final
+  prompt, 3 runs x 5 scenes, machine load about 5): 15/15 replies came from
+  the model (no fallbacks); 13/15 proposed actions passed validation. The 2
+  rejected were `sell` on "What have you got, and how much?", stopped by the
+  named-item guard. Latency min 5.1 s, median 6.2 s, mean 6.7 s, max 11.1 s.
+  Per scene, all 3 runs chose the same validated action: haggle sell, menu
+  say_only, quiet_friend stay_quiet, rumor say_only (naming Jonah and Ruth),
+  threat flee.
+- Earlier prompt revisions (recorded in decisions.tsv) failed in ways that
+  shaped the final one: cutting `sells` to 3 hid the medkit; record-shaped
+  rumors were ignored until phrased as sentences; free-text item ids
+  ("Medkit") failed until `item` became an enum.
+
+### Shots
+
+- `docs/evidence/dialogue_chat_open.png`: Priya stopped, chat box, bubble, feed.
+- `docs/evidence/dialogue_haggle.png`: haggle transcript, bubble over Marta, -$20.
+
+### Deviations
+
+- `stay_quiet` added to ACTIONS: withdrawing a report needs an action whose
+  precondition is the opinion threshold. Withdrawal happens before the
+  report reaches Law (held crimes are dropped); Law has no withdraw API and
+  law.gd is outside this track's scope.
+- A threat is recorded as the existing `assault` row (2 stars), not a new
+  `threat` row, to stay out of law.gd.
+- `hire` (optional) not built.
+- Conversation memory is `NpcBrain.talks`, separate from `memory`, so gists
+  do not spread as gossip or crowd out crime memories.
+- `Talk` is an autoload (project.godot, append-only), since world.gd and the
+  player controller are outside scope.
+- Following is not saved; a loaded NPC returns to its routine.
+
+### Follow-ups
+
+| id | item | why |
+|---|---|---|
+| D1 | Law row `threat` (1 star) and `Law.withdraw(reporter, crime_id)` | a threat is not an assault; a report already filed cannot be taken back |
+| D2 | Stream tokens into the bubble (`stream: true`) | 5-11 s waits; first words would land in about 1 s |
+| D3 | Shorter prompt or a 2B model for idle chatter; keep 4B for actions | median 6.2 s under load |
+| D4 | Persist FOLLOW across save/load | followers forget on load |
+| D5 | Bribes: `pay(amount)` raising opinion through Economy | "here's $20, keep quiet" is the obvious next haggle |
+| D6 | NPC-initiated lines (greeting the player by a remembered gist) | memory is only used when the player speaks first |
