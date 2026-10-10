@@ -70,6 +70,7 @@ func setup(p_graph: LaneGraph, p_car: Car, p_edge: int, seed_value: int) -> void
 func _ready() -> void:
 	body = get_parent()
 	add_to_group("traffic_driver")
+	add_to_group("junction_user")
 	_probe_shape.size = Vector3(PROBE_WIDTH, 1.2, PROBE_STEP)
 	Events.noise.connect(_on_noise)
 	if persist_id != "":
@@ -215,8 +216,12 @@ func _target_speed(v: float, delta: float) -> float:
 		if nx["radius"] > 0.0:
 			want = minf(want, sqrt(pow(_turn_speed(nx["radius"]), 2) + 2.0 * DECEL * maxf(remaining - 1.0, 0.0)))
 		var j: String = nx["junction"]
+		# A patrol car with its siren on takes the junction from a car that
+		# claimed it but can still stop short of it.
+		if j != "" and claim == j and not panic and v * v / (2.0 * HARD_DECEL) < remaining - 1.0 and _siren_holds(j):
+			claim = ""
 		if j != "" and claim != j and not panic:
-			if remaining < CLAIM_RANGE and obstacle >= remaining and _junction_free(j):
+			if remaining < CLAIM_RANGE and obstacle >= remaining and junction_free(get_tree(), j, self):
 				claim = j
 			else:
 				want = minf(want, sqrt(2.0 * DECEL * maxf(remaining - 1.0, 0.0)))
@@ -234,9 +239,17 @@ func _turn_speed(radius: float) -> float:
 	return sqrt(LATERAL_ACCEL * radius)
 
 
-func _junction_free(j: String) -> bool:
-	for d in get_tree().get_nodes_in_group("traffic_driver"):
-		if d != self and d.claim == j and d.driving():
+func _siren_holds(j: String) -> bool:
+	for d in get_tree().get_nodes_in_group("junction_user"):
+		if d != self and d.claim == j and d.driving() and d.car.siren:
+			return true
+	return false
+
+
+## Nobody but `asker` holds junction `j`: traffic and patrol cars alike.
+static func junction_free(tree: SceneTree, j: String, asker: Node) -> bool:
+	for d in tree.get_nodes_in_group("junction_user"):
+		if d != asker and d.claim == j and d.driving():
 			return false
 	return true
 

@@ -41,6 +41,8 @@ const PASS_OFFSETS := [1.2, 2 * LevelMicro.LANE]
 const PASS_SLOWER_THAN := 4.0
 ## Sideways meters per meter driven while moving over.
 const SHIFT_SLOPE := 0.5
+## Junctions within this distance along the route are claimed (TrafficDriver.CLAIM_RANGE).
+const CLAIM_RANGE := 20.0
 ## The crew spots a suspect farther out than a guard on foot, over the roof
 ## of the car, and radios it in (Law.suspect_seen).
 const SPOT_RANGE := 45.0
@@ -78,6 +80,12 @@ var _seen := false
 var _search_target := Vector3.INF
 ## Current sideways shift left of the route, for passing.
 var _shift := 0.0
+## The junction this unit holds, "" when none. Traffic reads it through the
+## "junction_user" group: with the siren on the unit takes the junction, and
+## without it waits until the junction is free, as traffic does.
+var claim := ""
+## junction id -> Rect2 (x, z) its lanes cover.
+var _junctions := {}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -87,14 +95,27 @@ func setup(p_graph: LaneGraph, p_car: Car, p_stars: int, p_slot: int) -> void:
 	stars = p_stars
 	_garage = GARAGE + Vector3(p_slot * 8.0, 0.0, 0.0)
 	_rng.seed = p_slot + 7919
+	for e in graph.edges:
+		if e["junction"] == "":
+			continue
+		for p: Vector3 in e["points"]:
+			var r := Rect2(p.x, p.z, 0.0, 0.0)
+			_junctions[e["junction"]] = _junctions[e["junction"]].expand(r.position) if _junctions.has(e["junction"]) else r
+	for j in _junctions:
+		_junctions[j] = _junctions[j].grow(1.5)
 
 
 func _ready() -> void:
 	body = get_parent()
+	add_to_group("junction_user")
 	_probe_shape.size = Vector3(2.0, 1.2, PROBE_STEP)
 	if persist_id != "":
 		Game.register(self)
 	_park.call_deferred()
+
+
+func driving() -> bool:
+	return body.vehicle == car and not body.dead and mode != Mode.PARKED
 
 
 func brain() -> NpcBrain:
@@ -175,6 +196,8 @@ func _show(v: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not driving():
+		claim = ""
 	if mode == Mode.PARKED or body.dead or car.disabled():
 		if body.vehicle == car and car.disabled():
 			body.exit_vehicle()
@@ -408,7 +431,7 @@ func _follow_lanes(target: Vector3, delta: float, top: float, chase_speed := 0.0
 	var probe := _probe_limit(v, quarry, shift)
 	_blocked = probe < 0.3 and want > 1.0
 	_steer_to(ahead + _left(s + look) * move_toward(_shift, shift, look * SHIFT_SLOPE), v)
-	_throttle(minf(want, probe), v)
+	_throttle(minf(want, minf(probe, _junction_limit(s))), v)
 
 
 ## How far left of the route to drive: zero unless a slow car blocks the
@@ -423,6 +446,37 @@ func _pass_shift(v: float, quarry: Node) -> float:
 		if offset > 0.0 and is_inf(_probe_limit(v, quarry, offset)):
 			return offset
 	return _shift
+
+
+## Claims the junction the route enters next. With the siren on it is taken;
+## without, the car stops short of it until it is free. Returns the speed
+## that still stops short of a junction it may not enter.
+func _junction_limit(s: float) -> float:
+	var here := _junction_at(car.global_position)
+	var ahead := ""
+	var dist := 0.0
+	while dist < CLAIM_RANGE:
+		ahead = _junction_at(_point(s + 2.4 + dist))
+		if ahead != "":
+			break
+		dist += PROBE_STEP
+	if claim != "" and claim != here and claim != ahead:
+		claim = ""
+	if here != "" and claim != here:
+		claim = here
+	if ahead == "" or claim == ahead:
+		return INF
+	if car.siren or TrafficDriver.junction_free(get_tree(), ahead, self):
+		claim = ahead
+		return INF
+	return sqrt(2.0 * TrafficDriver.DECEL * maxf(dist - 1.0, 0.0))
+
+
+func _junction_at(p: Vector3) -> String:
+	for j in _junctions:
+		if _junctions[j].has_point(Vector2(p.x, p.z)):
+			return j
+	return ""
 
 
 func _left(at: float) -> Vector3:
