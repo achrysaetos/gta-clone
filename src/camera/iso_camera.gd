@@ -1,12 +1,15 @@
 class_name IsoCamera
 extends Camera3D
-## Angled orthographic follow camera with zoom, 90-degree rotation steps,
-## velocity look-ahead and trauma-based shake.
+## Angled orthographic follow camera with zoom, rotation steps, velocity
+## look-ahead and trauma-based shake. The step and wheel sensitivity are the
+## player's settings.
 
 const PITCH := -40.0
 const DISTANCE := 60.0
 const ZOOM_MIN := 12.0
 const ZOOM_MAX := 42.0
+## Wheel zoom per notch at sensitivity 1.0.
+const ZOOM_STEP := 2.0
 
 var target: Node3D
 var yaw := 45.0
@@ -29,14 +32,18 @@ func shake(amount: float) -> void:
 
 
 func rotate_step(dir: int) -> void:
-	yaw += 90.0 * dir
+	yaw += float(Settings.value("rotate_step")) * dir
+
+
+func zoom_step(dir: int) -> void:
+	zoom = clampf(zoom + ZOOM_STEP * float(Settings.value("zoom_sensitivity")) * dir, ZOOM_MIN, ZOOM_MAX)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("zoom_in"):
-		zoom = clampf(zoom - 2.0, ZOOM_MIN, ZOOM_MAX)
+		zoom_step(-1)
 	elif event.is_action_pressed("zoom_out"):
-		zoom = clampf(zoom + 2.0, ZOOM_MIN, ZOOM_MAX)
+		zoom_step(1)
 	elif event.is_action_pressed("cam_rotate_left"):
 		rotate_step(-1)
 	elif event.is_action_pressed("cam_rotate_right"):

@@ -10,8 +10,6 @@ E  interact / drive / exit     G  steal / set fire
 Q  use healing item     Z / C  rotate camera     Wheel  zoom
 F5  quicksave     F9  quickload     H  this card"""
 const MAP_SIZE := 216.0
-## Zoom step at sensitivity 1.0, matching IsoCamera's own wheel step.
-const ZOOM_STEP := 2.0
 
 var minimap: Minimap
 var stars: WantedStars
@@ -172,29 +170,6 @@ func _inventory_text(p: Humanoid) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("help"):
 		_help_t = 0.0 if _help.visible and _help.modulate.a > 0.5 else 3600.0
-	elif _camera_input(event):
-		get_viewport().set_input_as_handled()
-
-
-## Applies the player's camera settings to wheel zoom and rotate steps. The HUD
-## sits after the camera in the tree, so it sees these events first.
-func _camera_input(event: InputEvent) -> bool:
-	var cam: IsoCamera = Game.world.camera if Game.world else null
-	if cam == null:
-		return false
-	var zoom := ZOOM_STEP * float(Settings.value("zoom_sensitivity"))
-	var step: float = Settings.value("rotate_step")
-	if event.is_action_pressed("zoom_in"):
-		cam.zoom = clampf(cam.zoom - zoom, IsoCamera.ZOOM_MIN, IsoCamera.ZOOM_MAX)
-	elif event.is_action_pressed("zoom_out"):
-		cam.zoom = clampf(cam.zoom + zoom, IsoCamera.ZOOM_MIN, IsoCamera.ZOOM_MAX)
-	elif event.is_action_pressed("cam_rotate_left"):
-		cam.yaw -= step
-	elif event.is_action_pressed("cam_rotate_right"):
-		cam.yaw += step
-	else:
-		return false
-	return true
 
 
 func _process(delta: float) -> void:
