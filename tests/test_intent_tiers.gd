@@ -102,6 +102,15 @@ func test_an_unrouted_intent_falls_to_a_deed(h: GameHarness) -> void:
 	h.note(" / ".join(out.card))
 
 
+func test_a_deed_reads_one_way(h: GameHarness) -> void:
+	h.check_eq(Intent.tones(["kind", "cruel", "cruel"]), [&"kind"], "an opposite and a repeat are dropped")
+	h.check_eq(Intent.tones(["skillful", "funny", "skillful"]), [&"skillful", &"funny"], "tags that agree stay, once each")
+	h.check_eq(Intent.tones(["strange", "rude", "kind"]), [&"strange", &"rude"], "a neutral first tag leaves the sign to the next")
+	h.check_eq(Intent.tones(["glorious", "sad"]), [&"sad"], "an unknown tag is dropped")
+	var offered: Array = Schema.tag()["properties"]["tags"]["items"]["enum"]
+	h.check(not offered.has("readable") and not offered.has("valuable") and offered.has("kind"), "TAG offers tones, not object tags: %s" % str(offered))
+
+
 func test_tier_routing_is_deterministic(h: GameHarness) -> void:
 	var runs := []
 	for i in 2:

@@ -8,4 +8,6 @@ if [ -n "$WINDOWED" ]; then MODE=""; else MODE="--headless"; fi
 [ -d .godot/imported ] || godot --headless --path . --import > /dev/null 2>&1
 # A script that does not parse makes every test fail for the wrong reason.
 tools/check.sh > /dev/null || { tools/check.sh; echo "test.sh: fix script errors first"; exit 1; }
+# The suite runs on scripted model backends, never a live server.
+export FAULTLINE_LLM_URL=off
 exec perl -e 'alarm shift; exec @ARGV' "$LIMIT" godot $MODE --path . --fixed-fps 60 -s tests/run.gd -- "$@"

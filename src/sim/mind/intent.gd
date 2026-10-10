@@ -6,7 +6,7 @@ extends Node
 
 const ROUTE_SYSTEM := "Pick the activity that best matches what the player wants to do. Answer none if no activity fits."
 const BIND_SYSTEM := "The player wants to %s. Fill in each detail with what the PLAYER's words say, using only SCENE's handles. $self is the player."
-const TAG_SYSTEM := "Describe how the player's action comes across: up to 3 tags, and how strongly (0 to 3)."
+const TAG_SYSTEM := "Describe how the player's action comes across: one or two tags, and how strongly (0 to 3)."
 const PROSE_SYSTEM := "Write %s for the player, in their voice: plain modern English, at most 3 sentences. Say only what the player asked for."
 ## Outcomes the card offers besides the plan: the next routes, then a deed.
 const ALTERNATIVES := 2
@@ -87,9 +87,7 @@ func _ready() -> void:
 		interp = get_parent()
 	seed_lexicon()
 	Events.run_ended.connect(_on_run_ended)
-	var url := OS.get_environment("FAULTLINE_LLM_URL")
-	if url == "":
-		url = ProjectSettings.get_setting("faultline/dialogue/llm_url", "")
+	var url := LlamaModel.configured_url()
 	if url != "":
 		var llama := LlamaModel.new(url)
 		if await llama.probe():
@@ -286,10 +284,15 @@ static func bind_args(answer: Dictionary, row: Dictionary, card: SceneCard) -> V
 	return out
 
 
-## Fills params the words imply but nobody said: an unbound Place is the place
-## a bound door opens into, else a bound person's home.
+## Fills params the words imply but nobody said: a price is what the thing
+## on offer costs; an unbound Place is the place a bound door opens into,
+## else a bound person's home.
 func _complete(call: IR.MacroCall, card: SceneCard) -> void:
 	var row: Dictionary = catalog[call.id]
+	for p in row["params"]:
+		var of: String = row["params"][p][1].get("offer_of", "")
+		if of != "" and not call.args.has(p) and call.args.get(of) is int and world().has_c(call.args[of], &"offer"):
+			call.args[p] = int(world().get_c(call.args[of], &"offer").get("price", 0))
 	for p in row["params"]:
 		if call.args.has(p) or row["params"][p][0] != &"Place":
 			continue
@@ -332,10 +335,26 @@ func _deed(_actor: int, clause: String, card: SceneCard, picked: StringName) -> 
 			call.args["where"] = card.mentions[m]
 			break
 	var a: Dictionary = await _ask(ModelBackend.Task.Job.TAG, TAG_SYSTEM, "PLAYER: %s" % clause, Schema.tag())
-	var tone: Array = a.get("tags", []).filter(func(t): return StringName(t) in Ontology.TAGS).map(func(t): return StringName(t))
+	var tone := tones(a.get("tags", []))
 	if not tone.is_empty():
 		call.args["tags"] = tone
 	return call
+
+
+## TAG's answer as a deed's tags: known, once each, and none that reads
+## opposite to the first (the model pairs "kind" with "cruel").
+static func tones(raw: Array) -> Array:
+	var out := []
+	var sign := 0.0
+	for t in raw:
+		var tag := StringName(t)
+		var v: float = Reactions.VALENCE.get(tag, 0.0)
+		if tag not in Ontology.TAGS or tag in out or v * sign < 0.0:
+			continue
+		out.append(tag)
+		if sign == 0.0:
+			sign = signf(v)
+	return out
 
 
 func _alternatives(clause: String, card: SceneCard, picked: StringName) -> Array[IR.MacroCall]:

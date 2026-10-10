@@ -150,3 +150,26 @@ func test_a_typed_intent_nothing_matches_is_still_done_as_a_deed(h: GameHarness)
 	Events.deed.disconnect(on_deed)
 	var me := interp.store.eid_of(h.player)
 	h.check(deeds.any(func(d): return d[0] == me and "funny" in d[1]), "the deed reached the world, tagged as TAG said (%s)" % str(deeds))
+
+
+func test_a_typed_purchase_pays_the_asking_price(h: GameHarness) -> void:
+	var interp := Interp.of()
+	var s := interp.store
+	var it: Intent = interp.intent
+	it.backend = ScriptedModel.new([])
+	await h.set_hour(11.0)
+	var me := s.eid_of(Game.player)
+	var marta: Humanoid = Game.entity("npc_shopkeeper")
+	h.player.global_position = marta.global_position + Vector3(0, 0, 3.0)
+	await h.seconds(0.5)
+	var cash0: int = Game.player.money
+	await _say(h, "buy a notebook from Marta")
+	var pc := _pc(h)
+	h.check(await IntentKit.until(h, func(): return pc.plan_card != null, 5.0), "a card came up")
+	if pc.plan_card == null:
+		return
+	h.note(" | ".join(pc.plan_card.lines()))
+	h.check(pc.plan_card.outcome.ok(), "the trigger ran at once, at the price on offer")
+	await _follow(h, it, 20.0)
+	h.check_eq(Game.player.money, cash0 - 2, "the player paid the $2 the notebook costs")
+	h.check(s.find_one({"cat": &"paper", "at_in": me}) >= 0, "and carries a notebook")

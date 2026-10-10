@@ -7,6 +7,10 @@ class_name Schema
 ## Tags the TAG call may pick: everything after the verb affordances, which
 ## describe things, not deeds.
 static var DEED_TAGS: Array = Ontology.TAGS.slice(Ontology.TAGS.find(&"readable"))
+## How a deed comes across. Offered the object tags too ("readable",
+## "valuable"), the live 4B model filled 6 of 10 deeds with them, and a third
+## slot was mostly a repeat or an opposite (measured, docs/tracks/mvp.md).
+static var TONE_TAGS: Array = Ontology.TAGS.slice(Ontology.TAGS.find(&"romantic"))
 
 
 static func route(_card: SceneCard, shortlist: Array[StringName]) -> Dictionary:
@@ -44,6 +48,8 @@ static func bind(card: SceneCard, row: Dictionary) -> Dictionary:
 static func param(card: SceneCard, arg: Array) -> Variant:
 	var t: StringName = arg[0]
 	var opts: Dictionary = arg[1]
+	if opts.has("offer_of"):
+		return null
 	var one: Variant = null
 	match t:
 		&"Ent", &"Place":
@@ -159,7 +165,7 @@ static func vocabulary(of: StringName) -> Array:
 ## Up to 3 tags plus intensity 0..3.
 static func tag() -> Dictionary:
 	return _object({
-		"tags": {"type": "array", "items": {"type": "string", "enum": DEED_TAGS.map(func(s): return String(s))}, "minItems": 1, "maxItems": 3},
+		"tags": {"type": "array", "items": {"type": "string", "enum": TONE_TAGS.map(func(s): return String(s))}, "minItems": 1, "maxItems": 2},
 		"intensity": {"type": "integer", "minimum": 0, "maximum": 3},
 	})
 

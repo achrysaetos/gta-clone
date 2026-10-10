@@ -49,7 +49,7 @@ const ROWS := {
 		"params": {
 			"seller": [&"Ent", {"kind": &"person"}],
 			"item": [&"Ent", {}],
-			"price": [&"Int", {"lo": 0, "hi": 100000}],
+			"price": [&"Int", {"lo": 0, "hi": 100000, "offer_of": "item"}],
 		},
 		"goal": {"has": ["$self", "?item"]},
 		"steps": [

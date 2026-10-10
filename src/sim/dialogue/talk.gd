@@ -34,9 +34,7 @@ var _scan_t := 0.0
 
 
 func _ready() -> void:
-	var url := OS.get_environment("FAULTLINE_LLM_URL")
-	if url == "":
-		url = ProjectSettings.get_setting("faultline/dialogue/llm_url", "")
+	var url := LlamaModel.configured_url()
 	if url != "":
 		_select(url)
 

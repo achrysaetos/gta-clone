@@ -41,6 +41,39 @@ func test_a_model_plan_waits_for_enter(h: GameHarness) -> void:
 	h.check(pc.intent_box == null, "the box closed")
 
 
+## PROSE answers after `delay` seconds, as the live model does.
+class SlowProse extends ScriptedModel:
+	var delay := 8.0
+
+	func complete(task: Task) -> Dictionary:
+		if task.job == Task.Job.PROSE:
+			await (Engine.get_main_loop() as SceneTree).create_timer(delay, true, true).timeout
+		return await super(task)
+
+
+func test_the_card_says_it_is_working_while_the_model_writes(h: GameHarness) -> void:
+	var slow := SlowProse.new(IntentKit.scripted().rules)
+	var it := IntentKit.stage(slow)
+	await h.seconds(0.5)
+	await _say(h, LETTER)
+	var pc := _pc(h)
+	h.check(await IntentKit.until(h, func(): return pc.plan_card != null), "a plan card came up")
+	if pc.plan_card == null:
+		return
+	await IntentKit.key(h, KEY_ENTER)
+	await h.step(2)
+	h.check(pc.plan_card != null and pc.plan_card.lines()[0] == "Working on it...", "Enter shows the card working at once: %s" % (str(pc.plan_card.lines()) if pc.plan_card else "gone"))
+	h.check(pc.plan_card != null and not "\n".join(pc.plan_card.lines()).contains("Enter: do it"), "and stops offering keys")
+	h.shot("intent_card_working")
+	await h.seconds(PlayerController.CARD_SECONDS + 1.0)
+	h.check(pc.plan_card != null, "the card outlasts its timeout while the model writes")
+	await IntentKit.key(h, KEY_ESCAPE)
+	h.check(pc.plan_card != null, "Esc does not drop a plan the model is writing")
+	h.check(not h.tree.paused, "nor open the pause menu")
+	h.check(await IntentKit.until(h, func(): return not it.submitted.is_empty(), slow.delay), "the plan runs once the prose is in")
+	h.check(pc.plan_card != null and pc.plan_card.lines()[0] == "Doing", "and the card says so")
+
+
 func test_a_lexicon_hit_runs_at_once(h: GameHarness) -> void:
 	var it := IntentKit.stage(IntentKit.scripted())
 	await h.seconds(0.5)

@@ -84,9 +84,12 @@ func _on_intent(text: String) -> void:
 func _on_chosen(pick: int) -> void:
 	_key_taken = true
 	var card := plan_card
+	card.busy = true
+	card.refresh()
 	await Interp.of().intent.confirm(card.outcome, pick)
 	_card_t = CARD_SECONDS
 	if is_instance_valid(card):
+		card.busy = false
 		card.refresh()
 
 
@@ -99,7 +102,7 @@ func _close_card() -> void:
 ## The plan card times out once nothing waits on it; the player's runs that
 ## point their body somewhere advance when the body gets there.
 func _follow_plans(delta: float) -> void:
-	if plan_card != null and not plan_card.outcome.needs_confirm:
+	if plan_card != null and not plan_card.outcome.needs_confirm and not plan_card.busy:
 		_card_t -= delta
 		if _card_t <= 0.0:
 			_close_card()

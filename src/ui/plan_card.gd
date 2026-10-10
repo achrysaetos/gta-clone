@@ -12,6 +12,9 @@ const HEADS := {&"route": "Plan", &"deed": "Just do it", &"none": "Can't do that
 var outcome: IR.Outcome
 ## One label per alternative, in outcome.alternatives order.
 var alt_labels: PackedStringArray = []
+## A choice was made and the model is still writing (PROSE, a second BIND):
+## the card says so and takes no more keys.
+var busy := false
 var _col: VBoxContainer
 
 
@@ -45,11 +48,11 @@ func refresh() -> void:
 	for c in _col.get_children():
 		c.free()
 	var refused := not outcome.ok() and not outcome.needs_confirm
-	var head: String = HEADS[&"none"] if refused else "Doing" if outcome.ok() else HEADS.get(outcome.source, "Plan")
+	var head: String = "Working on it..." if busy else HEADS[&"none"] if refused else "Doing" if outcome.ok() else HEADS.get(outcome.source, "Plan")
 	_col.add_child(UiTheme.label(head, 24, UiTheme.ACCENT, true, 0))
 	for line in outcome.card:
 		_col.add_child(_wrapped(line, 22, UiTheme.INK))
-	if outcome.needs_confirm:
+	if outcome.needs_confirm and not busy:
 		var keys := PackedStringArray(["Enter: do it"])
 		for i in alt_labels.size():
 			keys.append("%d: %s" % [i + 1, alt_labels[i]])
@@ -73,6 +76,10 @@ func _wrapped(text: String, size: int, color: Color) -> Label:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if busy:
+		if event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]:
+			get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()

@@ -264,6 +264,13 @@ func test_help_card_lists_every_action(h: GameHarness) -> void:
 	h.check_eq(by_label.get("Weapon slots"), "1-5", "weapon slots read 1-5")
 	h.check_eq(by_label.get("Next weapon"), "X", "next weapon is listed on X")
 	h.check_eq(by_label.get("Move"), "WASD", "movement reads WASD")
+	h.check_eq(by_label.get("Say what you do"), "Enter", "typing an intent is listed on Enter")
+	hud.show_tip()
+	await h.step(2)
+	var card: Rect2 = hud._help.get_global_rect()
+	var centre := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height")) / 2.0
+	h.note("help card %s, screen centre %s" % [card, centre])
+	h.check(card.end.y < centre.y - 40.0, "the card ends above the player at the screen centre (card %s, centre %s)" % [card, centre])
 
 
 func test_help_tip_fades_on_first_input_and_h_toggles_it(h: GameHarness) -> void:

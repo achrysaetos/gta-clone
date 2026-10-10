@@ -16,6 +16,16 @@ var last_timings := {}
 var _down_until := 0
 
 
+## The server the game asks: FAULTLINE_LLM_URL, else the project setting
+## faultline/dialogue/llm_url, else URL. "off" in either means none. Callers
+## probe it and keep their scripted backend when it does not answer.
+static func configured_url() -> String:
+	var url := OS.get_environment("FAULTLINE_LLM_URL")
+	if url == "":
+		url = ProjectSettings.get_setting("faultline/dialogue/llm_url", URL)
+	return "" if url == "off" else url
+
+
 func _init(url := URL) -> void:
 	http = HttpBackend.new(url)
 

@@ -9,6 +9,9 @@ extends CanvasLayer
 ## the card cannot drift from the bindings.
 const HELP := [
 	["Move", ["move_forward", "move_left", "move_back", "move_right"]],
+	["Say what you do", ["intent"]],
+	["Talk", ["talk"]],
+	["Journal", ["journal"]],
 	["Sprint", ["sprint"]],
 	["Aim", ["aim"]],
 	["Fire / swing", ["fire"]],
@@ -179,9 +182,10 @@ func _ready() -> void:
 	_help.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, 8, Vector4(24, 16, 24, 18)))
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_place(root, _help, Control.PRESET_CENTER_TOP, Rect2(-330, 24, 660, 0))
+	# Three pairs to a row keep the card above the player at the screen centre.
+	_place(root, _help, Control.PRESET_CENTER_TOP, Rect2(-480, 24, 960, 0))
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 6)
 	_help.add_child(grid)
