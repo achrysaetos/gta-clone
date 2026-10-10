@@ -77,3 +77,15 @@ Each track runs in its own worktree and writes its report to `docs/tracks/<track
 | 4.6 | ui-audio | HUD redesign with minimap and wanted display, title and pause menus, settings, CC0 audio | done | merged via integration 73e67a1; test_menus, test_audio |
 
 Pass 1 closed on the merged build e4b7fc4 (measured, load ~4): 120/120 tests; headless sim p95 1.96 ms (gate 4.0); windowed rendered p95 13.36 ms (gate 16.6), draw calls 387 (was 812), video memory 266 MB. Shots: docs/evidence/pass1_*.png.
+
+## Phase 5. Production pass 2
+
+| # | Track | Item | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| 5.1 | look2 | Normal-map decode fix (foil sidewalks), fire VFX, rain overcast and wet ground, storefront light, stylized trees with wind, gravel lots, road paint | done | docs/tracks/look2.md, look2_*.png |
+| 5.2 | ai2 | Patrol cars pass yielding/stalled cars and take junction claims; 2-star arrests; explosion flight; errands pay the right vendor; 1.4 m/s walk; corner posts removed; police spawn overlap (test-order failure) fixed | done | docs/tracks/ai2.md, ai2_*.png |
+| 5.3 | characters2 | Three builds, clothing, role uniforms, punch/bat/hit-direction/cuffed/surrender, aim pitch, measured footstep timing, held weapon meshes | done | docs/tracks/characters2.md |
+| 5.4 | ui2 | Generated help card that auto-hides, weapon names, notification feed, camera settings in IsoCamera, CC0 music and rain loop | done | docs/tracks/ui2.md |
+| 5.5 | weapons | Weapon table (fists, bat, pistol, shotgun, SMG), slots, pickups; harness shots cost zero sim time and never wait on the window | done | docs/tracks/weapons.md |
+
+Pass 2 closed on 5932748 (measured, load ~3.5): 158/158 tests; windowed rendered p95 14.47 ms (gate 16.6), draw calls 398, video memory 256 MB. Open follow-ups are in each track report (4.7a-e, 4.6k-m, 4.2g-l, W4-W6, car fires on Fx.fire).
