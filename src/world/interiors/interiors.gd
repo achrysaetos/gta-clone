@@ -4,9 +4,13 @@ class_name Interiors
 
 ## building: the LevelMicro "buildings" row's position. entrance: world x,z
 ## the street door faces. facade: color of the outside wall faces.
+## wall_material: what the facade breaks like (Destruction.MATERIALS);
+## owner: whose walls they are (Law's victim when they break).
 const MICRO := [
-	{"id": "apt_nw", "building": Vector3(-30, 0, -20), "use": "walkup", "facade": "8c4a38", "entrance": Vector2(-30, -13)},
-	{"id": "office_n", "building": Vector3(6, 0, -21), "use": "office", "facade": "c9c3b6", "entrance": Vector2(6, -13)},
+	{"id": "apt_nw", "building": Vector3(-30, 0, -20), "use": "walkup", "facade": "8c4a38", "entrance": Vector2(-30, -13),
+		"wall_material": "brick", "owner": "tenants"},
+	{"id": "office_n", "building": Vector3(6, 0, -21), "use": "office", "facade": "c9c3b6", "entrance": Vector2(6, -13),
+		"wall_material": "concrete", "owner": "civilian"},
 ]
 
 
@@ -27,7 +31,7 @@ static func build_micro(content: Node3D, nav: Node3D, data: Dictionary) -> void:
 			levels.append(levels[-1] + win["floor_h"])
 		var bld := InteriorBuilding.create({"id": row["id"], "footprint": footprint(b["pos"], b["rot"], meta["footprint"]),
 			"floors": levels.size() - 1, "levels": levels, "use": row["use"], "seed": hash(row["id"]) ^ Game.world.world_seed,
-			"entrance": row["entrance"], "exterior": glb, "facade": row["facade"]})
+			"entrance": row["entrance"], "exterior": glb, "facade": row["facade"], "wall_material": row["wall_material"], "owner": row["owner"]})
 		content.add_child(bld)
 
 

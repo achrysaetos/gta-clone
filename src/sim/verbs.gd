@@ -41,6 +41,8 @@ const ROWS := [
 	{"id": "deposit", "key": "interact_alt", "label": "Deposit ${cash} cash", "target": {"atm": true}, "require": {"cash_on_hand": "no cash on you"}, "duration": 0.6, "effect": "_deposit"},
 	{"id": "ride_up", "key": "interact", "label": "Ride {name} up to floor {up_to}", "target": {"elevator": true, "can_up": true}, "effect": "_ride_up"},
 	{"id": "ride_down", "key": "interact_alt", "label": "Ride {name} down to {down_to}", "target": {"elevator": true, "can_down": true}, "effect": "_ride_down"},
+	{"id": "breach", "key": "interact_alt", "label": "Smash the {name} with {held}", "target": {"breachable": true}, "held": {"breaches": true},
+		"duration": 0.6, "effect": "_breach"},
 ]
 const CONSUME := ["eat", "drink", "treat"]
 ## A hungrier receiver eats a gift at once; giving raises their regard.
@@ -360,3 +362,7 @@ static func _deposit(actor: Humanoid, atm: Destructible, _held: Variant) -> void
 	Sfx.play("cash", atm.global_position)
 	if actor == Game.player:
 		Events.toast.emit("Deposited $%d" % put)
+
+
+static func _breach(actor: Humanoid, _focus: BreachFocus, _held: Variant) -> void:
+	Destruction.ensure().sledge(actor)

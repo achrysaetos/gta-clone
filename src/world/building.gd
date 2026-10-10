@@ -9,6 +9,9 @@ const PALETTE_MAT := "res://assets/generated/palette_material.tres"
 const WALL := 0.2
 const DOOR_GAP := 1.4
 const STOOP := 0.45
+## Breakable wall panels are about this wide, split at this height.
+const PANEL_W := 1.5
+const LOW_H := 2.6
 
 var interior: AABB
 var roof: Node3D
@@ -82,53 +85,61 @@ static func shell(row: Dictionary) -> Node3D:
 	boxes_mesh(root, "Floor", floor_boxes)
 	WorldBuilder.solid(root, Vector3(0, 0.05, 0), Vector3(w, 0.1, d), null, false)
 
+	var walls := PanelWalls.new()
+	walls.persist_id = "walls_" + row["id"]
+	walls.owner_faction = row.get("owner", row["id"])
+	root.add_child(walls)
 	var back := []
 	var bc := Vector3(0, h / 2, d / 2 - WALL / 2)
-	back.append([bc, Vector3(w, h, WALL), wall])
+	_wall_panels(walls, "back", "b", bc, Vector3(w, h, WALL), "brick", wall)
 	_trim(back, bc, Vector3(w, h, WALL), Vector3.BACK, trim, base)
 	var left := []
 	var lc := Vector3(-w / 2 + WALL / 2, h / 2, 0)
-	left.append([lc, Vector3(WALL, h, d - 2 * WALL), wall])
+	_wall_panels(walls, "left", "l", lc, Vector3(WALL, h, d - 2 * WALL), "brick", wall)
 	_trim(left, lc, Vector3(WALL, h, d - 2 * WALL), Vector3.LEFT, trim, base)
 	var right := []
 	var rc := Vector3(w / 2 - WALL / 2, h / 2, 0)
-	right.append([rc, Vector3(WALL, h, d - 2 * WALL), wall])
+	_wall_panels(walls, "right", "r", rc, Vector3(WALL, h, d - 2 * WALL), "brick", wall)
 	_trim(right, rc, Vector3(WALL, h, d - 2 * WALL), Vector3.RIGHT, trim, base)
-	for c in [[bc, Vector3(w, h, WALL)], [lc, Vector3(WALL, h, d)], [rc, Vector3(WALL, h, d)]]:
-		WorldBuilder.solid(root, c[0], c[1], null, false)
 
 	var front := []
 	var fz := -d / 2 + WALL / 2
 	var door: float = row["door"]
 	var door_top := 2.45
-	for span in [Vector2(-w / 2, door - DOOR_GAP / 2), Vector2(door + DOOR_GAP / 2, w / 2)]:
-		var a: float = span.x
-		var b: float = span.y
+	var spans := [Vector2(-w / 2, door - DOOR_GAP / 2), Vector2(door + DOOR_GAP / 2, w / 2)]
+	for si in spans.size():
+		var a: float = spans[si].x
+		var b: float = spans[si].y
 		if b - a < 0.05:
 			continue
-		WorldBuilder.solid(root, Vector3((a + b) / 2, h / 2, fz), Vector3(b - a, h, WALL), null, false)
 		if b - a < 1.4:
-			front.append([Vector3((a + b) / 2, h / 2, fz), Vector3(b - a, h, WALL), wall])
+			_wall_panels(walls, "front", "f%d_" % si, Vector3((a + b) / 2, h / 2, fz), Vector3(b - a, h, WALL), "brick", wall)
 			continue
-		var post := 0.3
-		for p in [Vector2(a, a + post), Vector2(b - post, b)]:
-			front.append([Vector3((p.x + p.y) / 2, h / 2, fz), Vector3(post, h, WALL), wall])
-		var inner := Vector2(a + post, b - post)
-		var cx := (inner.x + inner.y) / 2
-		var span_w := inner.y - inner.x
-		front.append([Vector3(cx, 0.45, fz), Vector3(span_w, 0.9, WALL), wall])
-		if h > 5.5:
-			front.append([Vector3(cx, 3.3, fz), Vector3(span_w, 1.4, WALL), wall])
-			front.append([Vector3(cx, 4.7, fz + 0.04), Vector3(span_w, 1.4, 0.06), glass])
-			front.append([Vector3(cx, (5.4 + h) / 2, fz), Vector3(span_w, h - 5.4, WALL), wall])
-			front.append([Vector3(cx, 4.03, fz - 0.06), Vector3(span_w + 0.1, 0.06, 0.16), trim])
-		else:
-			front.append([Vector3(cx, (2.6 + h) / 2, fz), Vector3(span_w, h - 2.6, WALL), wall])
-		front.append([Vector3(cx, 1.75, fz + 0.04), Vector3(span_w, 1.7, 0.06), glass])
-		front.append([Vector3(cx, 0.93, fz - 0.06), Vector3(span_w + 0.1, 0.06, 0.16), trim])
-		var mullions := int(span_w / 1.6)
-		for i in range(1, mullions + 1):
-			front.append([Vector3(inner.x + span_w * i / (mullions + 1), 1.75, fz - 0.02), Vector3(0.06, 1.7, 0.1), trim])
+		var post_w := 0.3
+		for k in 2:
+			var px: float = a + post_w / 2 if k == 0 else b - post_w / 2
+			_wall_panels(walls, "front", "f%dp%d_" % [si, k], Vector3(px, h / 2, fz), Vector3(post_w, h, WALL), "brick", wall)
+		var x0 := a + post_w
+		var span_w := b - a - 2 * post_w
+		var cols := int(span_w / 1.6) + 1
+		var col_w := span_w / cols
+		for j in cols:
+			var cx := x0 + col_w * (j + 0.5)
+			var key := "f%dc%d_" % [si, j]
+			walls.add_panel(key + "sill", "front", "drywall", Vector3(cx, 0.45, fz), Vector3(col_w, 0.9, WALL), [
+				[Vector3(cx, 0.45, fz), Vector3(col_w, 0.9, WALL), wall],
+				[Vector3(cx, 0.93, fz - 0.06), Vector3(col_w + 0.02, 0.06, 0.16), trim]])
+			var pane := [[Vector3(cx, 1.75, fz + 0.04), Vector3(col_w, 1.7, 0.06), glass]]
+			if j < cols - 1:
+				pane.append([Vector3(x0 + col_w * (j + 1), 1.75, fz - 0.02), Vector3(0.06, 1.7, 0.1), trim])
+			walls.add_panel(key + "glass", "front", "glass", Vector3(cx, 1.75, fz), Vector3(col_w, 1.7, WALL), pane)
+			var head := [[Vector3(cx, (2.6 + h) / 2, fz), Vector3(col_w, h - 2.6, WALL), wall]]
+			if h > 5.5:
+				head = [[Vector3(cx, 3.3, fz), Vector3(col_w, 1.4, WALL), wall],
+					[Vector3(cx, 4.7, fz + 0.04), Vector3(col_w, 1.4, 0.06), glass],
+					[Vector3(cx, (5.4 + h) / 2, fz), Vector3(col_w, h - 5.4, WALL), wall],
+					[Vector3(cx, 4.03, fz - 0.06), Vector3(col_w + 0.02, 0.06, 0.16), trim]]
+			walls.add_panel(key + "head", "front", "drywall", Vector3(cx, (2.6 + h) / 2, fz), Vector3(col_w, h - 2.6, WALL), head)
 	front.append([Vector3(door, (door_top + h) / 2, fz), Vector3(DOOR_GAP, h - door_top, WALL), wall])
 	WorldBuilder.solid(root, Vector3(door, (door_top + h) / 2, fz), Vector3(DOOR_GAP, h - door_top, WALL), null, false)
 	front.append([Vector3(door, door_top + 0.04, fz - 0.06), Vector3(DOOR_GAP + 0.16, 0.08, 0.14), trim])
@@ -168,7 +179,7 @@ static func shell(row: Dictionary) -> Node3D:
 	spill.shadow_enabled = false
 	spill.position = Vector3(0, 1.4, -d / 2 - 0.9)
 	root.add_child(spill)
-	var front_mesh := boxes_mesh(root, "WallFront", front)
+	var front_mesh := _side(root, walls, "WallFront", "front", front)
 	var label := Label3D.new()
 	label.name = "SignText"
 	label.text = row["sign"]
@@ -188,9 +199,9 @@ static func shell(row: Dictionary) -> Node3D:
 	roof_boxes.append([Vector3(w * 0.15, h + 0.6, d * 0.2), Vector3(1.2, 0.8, 0.9), _lin("cfcac0")])
 	roof_boxes.append([Vector3(-w * 0.2, h + 0.35, -d * 0.15), Vector3(0.7, 0.3, 0.7), _lin("8f897e")])
 	var roof_mesh := boxes_mesh(root, "Roof", roof_boxes)
-	var back_mesh := boxes_mesh(root, "WallBack", back)
-	var left_mesh := boxes_mesh(root, "WallLeft", left)
-	var right_mesh := boxes_mesh(root, "WallRight", right)
+	var back_mesh := _side(root, walls, "WallBack", "back", back)
+	var left_mesh := _side(root, walls, "WallLeft", "left", left)
+	var right_mesh := _side(root, walls, "WallRight", "right", right)
 
 	var bld := Building.new()
 	bld.name = "Cutaway"
@@ -206,18 +217,47 @@ static func shell(row: Dictionary) -> Node3D:
 	light.omni_range = maxf(w, d) * 0.75
 	light.position = Vector3(0, h - 0.6, 0)
 	bld.contents.add_child(light)
-	var partitions := []
-	for p in row.get("partitions", []):
-		partitions.append([p[0], p[1], wall.lightened(0.25)])
-		WorldBuilder.solid(root, p[0], p[1], null, false)
-	if not partitions.is_empty():
-		boxes_mesh(bld.contents, "Partitions", partitions)
+	var parts: Array = row.get("partitions", [])
+	if not parts.is_empty():
+		_side(bld.contents, walls, "Partitions", "partitions", [])
+	for i in parts.size():
+		_wall_panels(walls, "partitions", "p%d_" % i, parts[i][0], parts[i][1], "drywall", wall.lightened(0.25))
+	walls.build()
 	bld.add_side(root.basis * Vector3.FORWARD, [front_mesh])
 	bld.add_side(root.basis * Vector3.BACK, [back_mesh])
 	bld.add_side(root.basis * Vector3.LEFT, [left_mesh])
 	bld.add_side(root.basis * Vector3.RIGHT, [right_mesh])
 	root.add_child(bld)
 	return root
+
+
+## An empty side mesh that `walls` fills with its static boxes and panels.
+static func _side(parent: Node3D, walls: PanelWalls, name_: String, side: String, static_boxes: Array) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = name_
+	parent.add_child(mi)
+	walls.add_side(side, mi, static_boxes)
+	return mi
+
+
+## Splits a straight wall box into breakable panels about PANEL_W wide: a
+## low row up to the storefront head and, on a taller wall, a row above.
+static func _wall_panels(walls: PanelWalls, side: String, prefix: String, c: Vector3, size: Vector3, material: String, col: Color) -> void:
+	var along_x := size.x >= size.z
+	var length := size.x if along_x else size.z
+	var n := maxi(1, roundi(length / PANEL_W))
+	var foot := c.y - size.y / 2
+	var rows := [Vector2(0.0, size.y)]
+	if size.y > LOW_H + 0.3:
+		rows = [Vector2(0.0, LOW_H), Vector2(LOW_H, size.y)]
+	for i in n:
+		var mid := -length / 2 + length * (i + 0.5) / n
+		for r in rows.size():
+			var y: Vector2 = rows[r]
+			var pc := c + (Vector3(mid, 0, 0) if along_x else Vector3(0, 0, mid))
+			pc.y = foot + (y.x + y.y) / 2
+			var ps := Vector3(length / n, y.y - y.x, size.z) if along_x else Vector3(size.x, y.y - y.x, length / n)
+			walls.add_panel("%s%d_%d" % [prefix, i, r], side, material, pc, ps, [[pc, ps, col]])
 
 
 ## Window grid (asset_meta "windows" format) over the shell's glazing: the

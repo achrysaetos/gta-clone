@@ -261,6 +261,12 @@ static func burst(pos: Vector3, normal: Vector3, color: Color, amount := 10, spe
 	p.finished.connect(p.queue_free)
 
 
+## The cloud a breaking wall throws off: slow, wide, settling.
+static func dust(pos: Vector3, color: Color) -> void:
+	burst(pos, Vector3.UP, color.lerp(Color(0.6, 0.58, 0.55), 0.5), 12, 1.2, 0.14, 0.9, 1.5)
+	burst(pos + Vector3.DOWN * 0.8, Vector3.UP, color.darkened(0.2), 14, 3.0, 0.1, 0.9, 9.8)
+
+
 ## A bullet or blow landing on a surface: "flesh", "metal" or "stone".
 static func impact(pos: Vector3, normal: Vector3, surface: String) -> void:
 	for b in SURFACES[surface]:

@@ -442,7 +442,9 @@ func lose_part(part: String) -> void:
 	Fx.burst(at, Vector3.UP, Color(0.15, 0.16, 0.17), 14, 4.0, 0.16, 1.2)
 
 
-func _on_body_entered(_other: Node) -> void:
+func _on_body_entered(other: Node) -> void:
+	if other is WallBody:
+		other.rammed.call_deferred(self, _prev_velocity)
 	var dv_vec := _prev_velocity - linear_velocity
 	var dv := dv_vec.length()
 	if dv < 4.0:

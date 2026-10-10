@@ -3,7 +3,8 @@ extends Node3D
 ## Hinged door, hinge at the origin, leaf along +X, outside toward -Z (the
 ## asset convention). A faction-owned door refuses entry to actors that faction
 ## is hostile to. It can be locked from the inside (key_side), and it is
-## wedged while a blocking prop rests in the doorway (Verbs.wedge).
+## wedged while a blocking prop rests in the doorway (Verbs.wedge). It is
+## one breakable panel (Destruction): broken, the leaf is gone for good.
 
 const PATH := "res://assets/generated/door.glb"
 ## Positive yaw swings the leaf outward (toward -Z).
@@ -17,6 +18,8 @@ const OPEN_ANGLE := 1.75
 var is_open := false
 var locked := false
 var interact_radius := 1.8
+var broken := false
+var panel_hp := {}
 var _leaf: AnimatableBody3D
 var _shape: CollisionShape3D
 var _angle := 0.0
@@ -25,6 +28,7 @@ var _angle := 0.0
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("door")
+	add_to_group("wall_set")
 	_leaf = AnimatableBody3D.new()
 	_leaf.collision_layer = Layers.WORLD
 	_leaf.sync_to_physics = false
@@ -52,6 +56,8 @@ func _ready() -> void:
 	add_child(_leaf)
 	if persist_id != "":
 		Game.register(self)
+	Destruction.ensure()
+	_apply_broken()
 
 
 var _auto_close := 0.0
@@ -75,7 +81,7 @@ func _physics_process(delta: float) -> void:
 	_leaf.rotation.y = _angle
 	# An open leaf stands across the approach and is not in the navmesh,
 	# so it only blocks while shut.
-	_shape.disabled = absf(_angle) > 0.2
+	_shape.disabled = broken or absf(_angle) > 0.2
 
 
 ## Hostility bars entry only. Anyone inside can always let themselves out.
@@ -96,6 +102,8 @@ func interact_position() -> Vector3:
 
 
 func verb_props(actor: Humanoid) -> Dictionary:
+	if broken:
+		return {}
 	var key_side := to_local(actor.global_position).z >= 0.0
 	return {"door": true, "name": "door", "open": is_open, "lockable": true, "locked": locked, "key_side": key_side,
 		"unlocked": not locked_for(actor) and not locked, "unwedged": not wedged()}
@@ -119,11 +127,33 @@ func lock_against(actor: Humanoid) -> void:
 		set_open(false)
 
 
+func panels_near(at: Vector3, radius: float) -> Array:
+	if broken:
+		return []
+	var c := global_transform * Vector3(width / 2, height / 2, 0)
+	var d := maxf(c.distance_to(at) - width / 2, 0.0)
+	return [{"key": "door", "material": "door", "at": c, "dist": d}] if d <= radius else []
+
+
+func break_panel(_key: String) -> Array:
+	broken = true
+	_apply_broken()
+	return []
+
+
+func _apply_broken() -> void:
+	if _leaf:
+		_leaf.visible = not broken
+		_shape.disabled = broken or absf(_angle) > 0.2
+
+
 func save_state() -> Dictionary:
-	return {"open": is_open, "locked": locked}
+	return {"open": is_open, "locked": locked, "broken": broken}
 
 
 func load_state(d: Dictionary) -> void:
 	is_open = d["open"]
 	locked = d.get("locked", false)
+	broken = d.get("broken", false)
 	_angle = OPEN_ANGLE if is_open else 0.0
+	_apply_broken()
