@@ -143,7 +143,7 @@ path with the Flatiron's wedge footprint, 22 floors, off the main thread.
 ## Report
 
 Status: done. Branch `worktree-agent-a31d7613256ab433f` on milestone-1
-6c7f527.
+6c7f527, commits 3728589 and e6697ef. No assets downloaded.
 
 ### What landed
 
@@ -182,6 +182,24 @@ Each acceptance test was checked against a planted defect (measured):
 dropping a third of the doors fails both plan tests (444 of 445 NYC plans
 invalid); disabling the diff recording fails the persistence test on all
 five properties; showing every floor's interior fails the slicing checks.
+
+### Commands and results (all measured on a machine shared with other agents)
+
+| command | result |
+|---|---|
+| `tools/test.sh` before any change | 188 passed, 0 failed |
+| `tools/check.sh` | no script errors |
+| `tools/test.sh test_interiors` | 9 passed, 0 failed; the plan property test takes 6.9 to 8.1 s (threaded) |
+| `tools/test.sh` (pre-commit run of e6697ef, load 8) | 196 passed, 1 failed: `test_frame_budget_while_driving` headless p95 4.99 ms against the 4.0 ms gate |
+| `test_frame_budget_while_driving` headless, same load, hook on vs off | p95 4.66 / 5.15 ms with interiors, 4.92 / 5.36 ms with the micro hook commented out: the gate fails under load either way |
+| `WINDOWED=1 tools/test.sh test_perf`, hook on vs off | p95 18.60 ms and 22.69 ms with, 19.31 ms without; draw calls 409 with, 405 without; video memory 257 MB both |
+| `WINDOWED=1 tools/test.sh test_controls` | 1 passed |
+| `WINDOWED=1 tools/test.sh test_showcase` | 6 passed |
+| `WINDOWED=1 tools/test.sh test_entering_and_leaving --shots evidence/shots` | 0 frames over 33 ms, p95 15.40 ms |
+
+The coordinator should rerun `test_perf` idle; the A/B above says the
+interiors add no measurable frame cost while passing by (guess, given the
+noise: under 0.5 ms headless).
 
 ### Shots
 
