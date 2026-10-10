@@ -39,6 +39,8 @@ const ROWS := [
 	{"id": "sleep", "key": "interact", "label": "Sleep until morning", "target": {"sleepable": true}, "require": {"rented": "not your bed"}, "effect": "_sleep"},
 	{"id": "ride_up", "key": "interact", "label": "Ride {name} up to floor {up_to}", "target": {"elevator": true, "can_up": true}, "effect": "_ride_up"},
 	{"id": "ride_down", "key": "interact_alt", "label": "Ride {name} down to {down_to}", "target": {"elevator": true, "can_down": true}, "effect": "_ride_down"},
+	{"id": "breach", "key": "interact_alt", "label": "Smash the {name} with {held}", "target": {"breachable": true}, "held": {"breaches": true},
+		"duration": 0.6, "effect": "_breach"},
 ]
 const CONSUME := ["eat", "drink", "treat"]
 ## A hungrier receiver eats a gift at once; giving raises their regard.
@@ -344,3 +346,7 @@ static func _ride_up(actor: Humanoid, lift: Elevator, _held: Variant) -> void:
 
 static func _ride_down(actor: Humanoid, lift: Elevator, _held: Variant) -> void:
 	lift.ride(actor, -1)
+
+
+static func _breach(actor: Humanoid, _focus: BreachFocus, _held: Variant) -> void:
+	Destruction.ensure().sledge(actor)

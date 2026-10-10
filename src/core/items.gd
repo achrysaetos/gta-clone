@@ -26,6 +26,8 @@ const DEFS := {
 	## carries it, so a hungry recipient keeps it.
 	"takeout": {"name": "Takeout Order", "price": 12, "mesh": "chips_bag", "color": Color("ece8de")},
 	"lockpick": {"name": "Lockpick", "price": 30, "mesh": "lighter", "color": Color("9aa3ad"), "picks_locks": true},
+	## breaches: the Verbs breach row swings it at the wall or door ahead (Destruction).
+	"sledgehammer": {"name": "Sledgehammer", "price": 45, "mesh": "bat", "color": Color("6b7078"), "breaches": true},
 	## wear: clothes; look: how a body looks in them (HumanoidRig garment, hat, sleeve and trouser
 	## ends, colors). Law describes a suspect by the outfit they had on.
 	"hoodie": {"name": "Grey Hoodie", "price": 35, "mesh": "chips_bag", "color": Color("8a8f96"),

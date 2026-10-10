@@ -5,7 +5,8 @@ extends Node3D
 ## is built when the player comes within LOAD_RADIUS and freed past
 ## UNLOAD_RADIUS. Only the player's floor has contents (furniture, doors,
 ## lights, the elevator call point). What the player changes is kept in
-## `diff` against the plan. See docs/tracks/interiors.md.
+## `diff` against the plan. See docs/tracks/interiors.md. Its walls are
+## breakable panels, one per cell edge per floor (docs/tracks/destruction.md).
 
 const LOAD_RADIUS := 26.0
 const UNLOAD_RADIUS := 36.0
@@ -39,8 +40,16 @@ var plan: Dictionary
 ## Footprint in this node's frame (x, z).
 var ring: PackedVector2Array
 ## furniture key ("<floor>:<n>") or door key ("d<floor>:<n>", "entry") -> saved
-## state; furniture carried out is {"gone": true}.
+## state; furniture carried out is {"gone": true}; a broken wall panel
+## (wall_key) is {"broken": true}.
 var diff := {}
+var owner_faction := ""
+## wall key -> hit points left, damaged panels only.
+var panel_hp := {}
+var _dirty_floors := {}
+var _dirty_outer := false
+## Outer walls built with the skeleton; `_outer` holds the ones built on approach.
+var _skel_outer: Node3D
 var loaded := false
 ## Floor whose contents exist, -1 for none.
 var floor_now := -1
@@ -91,6 +100,9 @@ func _ready() -> void:
 	process_physics_priority = -10
 	if persist_id != "":
 		Game.register(self)
+	add_to_group("wall_set")
+	owner_faction = spec.get("owner", "civilian")
+	Destruction.ensure()
 	_exterior = spec.get("exterior")
 	if _exterior == null:
 		_exterior = _plain_shell()
@@ -100,7 +112,7 @@ func _ready() -> void:
 		_exterior_meshes.append(_exterior)
 	if spec.get("skeleton", true):
 		_ensure_plan()
-		_outer_walls(_exterior)
+		_skel_outer = _outer_walls(_exterior)
 		_floor_collision(0, self, true)
 
 
@@ -325,6 +337,16 @@ func load_state(d: Dictionary) -> void:
 	diff = d["diff"].duplicate(true)
 	if keep >= 0:
 		_set_floor(keep)
+	var des := Destruction.ensure()
+	for key in diff:
+		if key.begins_with("w"):
+			var w := _parse_key(key)
+			_dirty_floors[w[0]] = true
+			_dirty_outer = true
+			if des:
+				des.queue_nav(_panel_at(w[0], w[1], w[2]))
+	if _dirty_outer:
+		_rebuild_walls()
 
 
 # --- Contents ---------------------------------------------------------------------
@@ -456,10 +478,8 @@ func _floor_collision(i: int, parent: Node3D, nav: bool) -> void:
 
 
 func _body(parent: Node3D, name_: String) -> StaticBody3D:
-	var body := StaticBody3D.new()
+	var body := WallBody.new(self)
 	body.name = name_
-	body.collision_layer = Layers.WORLD
-	body.collision_mask = 0
 	parent.add_child(body)
 	return body
 
@@ -561,6 +581,10 @@ func _floor_geometry(i: int) -> Dictionary:
 			if k < starts.size():
 				s = starts[k]
 				e = s + 1
+	for key in diff:
+		if key.begins_with("w%d:" % i):
+			var w := _parse_key(key)
+			inner.append_array(_rubble(key, w[1], w[2], y0))
 	return {"inner": inner, "ext": ext, "solid": solid}
 
 
@@ -588,12 +612,16 @@ func _edge_kind(c: Vector2i, n: Vector2i, d: Vector2i, i: int, top: int, room_of
 	var ra := room_of[InteriorGen.idx(p, c)]
 	if outside:
 		var e: Dictionary = p["entrance"]
-		return "entry" if i == 0 and e["cell"] == c and e["out"] == d else "ext"
+		if i == 0 and e.get("cell") == c and e.get("out") == d:
+			return "entry"
+		return "" if diff.has(wall_key(i, c, d)) else "ext"
 	var rb := room_of[InteriorGen.idx(p, n)]
 	if ra >= 0 and rb >= 0:
 		if ra == rb:
 			return ""
-		return "door" if doors.has([c, n]) else "int"
+		if doors.has([c, n]):
+			return "door"
+		return "" if diff.has(wall_key(i, c, d)) else "int"
 	var core: Dictionary = p["core"]
 	if ra == InteriorGen.CORE and rb == InteriorGen.CORE:
 		if c == _lift_cell() or n == _lift_cell():
@@ -773,6 +801,8 @@ func _outer_walls(ext: Node3D) -> Node3D:
 		if q.distance_to(door) < best:
 			best = q.distance_to(door)
 			gap_at = q
+	var holes := _holes()
+	var patches := []
 	for k in ring.size():
 		var a := ring[k]
 		var b := ring[(k + 1) % ring.size()]
@@ -788,13 +818,18 @@ func _outer_walls(ext: Node3D) -> Node3D:
 			var lc := gap_at + inward * 0.15
 			_shape(body, Vector3(lc.x, (DOOR_H + 0.2 + height) * 0.5, lc.y), Vector3(DOOR_W + 0.3, height - DOOR_H - 0.2, 0.3), _yaw(t))
 			_door_marker(holder, gap_at - inward * 0.03, t)
+		var mine: Array = holes.get(k, [])
 		for piece in pieces:
 			var pa: Vector2 = piece[0]
 			var pb: Vector2 = piece[1]
 			if pa.distance_to(pb) < 0.05:
 				continue
-			var c := (pa + pb) * 0.5 + inward * 0.15
-			_shape(body, Vector3(c.x, height * 0.5, c.y), Vector3(pa.distance_to(pb) + 0.3, height, 0.3), _yaw(t))
+			_strip(body, a, t, inward, (pa - a).dot(t), (pb - a).dot(t), height, mine)
+		for hole: Vector4 in mine:
+			_hole_patch(patches, a + t * (hole.x + hole.y) * 0.5 - inward * 0.05, t, hole)
+	if not patches.is_empty():
+		var mi := Building.boxes_mesh(holder, "Breaches", patches)
+		_exterior_meshes.append(mi)
 	if e.is_empty():
 		return holder
 	var depth := best
@@ -885,3 +920,269 @@ func _quad(st: SurfaceTool, m: Vector2, t: Vector2, n: Vector2, length_: float, 
 		st.set_color(col)
 		st.set_normal(normal)
 		st.add_vertex(verts[k])
+
+
+# --- Breakable walls --------------------------------------------------------------
+
+## A wall panel's id: floor, the inside cell, and the step across the edge
+## (outward for facade edges, +x or +z between rooms).
+static func wall_key(f: int, c: Vector2i, d: Vector2i) -> String:
+	return "w%d:%d,%d:%d,%d" % [f, c.x, c.y, d.x, d.y]
+
+
+static func _parse_key(key: String) -> Array:
+	var parts := key.substr(1).split(":")
+	var c := parts[1].split(",")
+	var d := parts[2].split(",")
+	return [int(parts[0]), Vector2i(int(c[0]), int(c[1])), Vector2i(int(d[0]), int(d[1]))]
+
+
+## "ext" or "int" for an unbroken breakable edge, else "". Stair core walls,
+## rails, door frames and the street door do not break.
+func _wall_kind(f: int, c: Vector2i, d: Vector2i) -> String:
+	var n := c + d
+	if not InteriorGen.inside(plan, n):
+		var e: Dictionary = plan["entrance"]
+		if f == 0 and e.get("cell") == c and e.get("out") == d:
+			return ""
+		return "" if diff.has(wall_key(f, c, d)) else "ext"
+	var fl: Dictionary = plan["floors"][f]
+	var room_of: PackedInt32Array = fl["room_of"]
+	var ra := room_of[InteriorGen.idx(plan, c)]
+	var rb := room_of[InteriorGen.idx(plan, n)]
+	if ra < 0 or rb < 0 or ra == rb:
+		return ""
+	for door in fl["doors"]:
+		if (door["ca"] == c and door["cb"] == n) or (door["ca"] == n and door["cb"] == c):
+			return ""
+	return "" if diff.has(wall_key(f, c, d)) else "int"
+
+
+func _material(kind: String) -> String:
+	return spec.get("wall_material", "brick") if kind == "ext" else "drywall"
+
+
+## A panel's box in this node's frame. A facade panel reaches out to the
+## footprint, so whatever hits the outer wall in front of it hits it.
+func _panel_box(f: int, c: Vector2i, d: Vector2i, kind: String) -> AABB:
+	var mid := InteriorGen.edge_mid(plan, c, d)
+	var along := Vector2(absf(d.y), absf(d.x))
+	var dd := Vector2(d)
+	var reach := InteriorGen.WALL * 0.5
+	if kind == "ext":
+		reach = _ring_gap(mid) + 0.35
+	var p1 := mid - along * InteriorGen.CELL * 0.5 - dd * InteriorGen.WALL * 0.5
+	var p2 := mid + along * InteriorGen.CELL * 0.5 + dd * reach
+	var lo := p1.min(p2)
+	var hi := p1.max(p2)
+	var y0: float = 0.0 if f == 0 else plan["levels"][f]
+	return AABB(Vector3(lo.x, y0, lo.y), Vector3(hi.x - lo.x, plan["levels"][f + 1] - y0, hi.y - lo.y))
+
+
+func _ring_gap(at: Vector2) -> float:
+	var best := INF
+	for k in ring.size():
+		best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, ring[k], ring[(k + 1) % ring.size()])))
+	return best
+
+
+## Where a panel's effects play: its middle at chest height, world space.
+func _panel_at(f: int, c: Vector2i, d: Vector2i) -> Vector3:
+	var mid := InteriorGen.edge_mid(plan, c, d)
+	return to_global(Vector3(mid.x, plan["levels"][f] + 1.2, mid.y))
+
+
+func _panel(f: int, c: Vector2i, d: Vector2i, kind: String, dist: float) -> Dictionary:
+	return {"key": wall_key(f, c, d), "material": _material(kind), "at": _panel_at(f, c, d), "dist": dist}
+
+
+func panels_near(at: Vector3, radius: float) -> Array:
+	if plan.is_empty() or _distance(at) > radius:
+		return []
+	var l := to_local(at)
+	var q: Vector2 = Vector2(l.x, l.z) - plan["origin"]
+	var span := Vector2.ONE * (radius + 2.0)
+	var lo := Vector2i(((q - span) / InteriorGen.CELL).floor())
+	var hi := Vector2i(((q + span) / InteriorGen.CELL).floor())
+	var out := []
+	for f in floor_count():
+		if l.y < plan["levels"][f] - radius or l.y > plan["levels"][f + 1] + radius:
+			continue
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				var c := Vector2i(x, z)
+				if not InteriorGen.inside(plan, c):
+					continue
+				for d in InteriorGen.DIRS:
+					if InteriorGen.inside(plan, c + d) and (d.x < 0 or d.y < 0):
+						continue
+					var kind := _wall_kind(f, c, d)
+					if kind == "":
+						continue
+					var box := _panel_box(f, c, d, kind)
+					var dist := l.clamp(box.position, box.end).distance_to(l)
+					if dist <= radius:
+						out.append(_panel(f, c, d, kind, dist))
+	return out
+
+
+## Records the break and rebuilds the walls at the end of the frame. Returns
+## the panels on the floor above that lost every support under them.
+func break_panel(key: String) -> Array:
+	diff[key] = {"broken": true}
+	var w := _parse_key(key)
+	if _dirty_floors.is_empty():
+		_rebuild_walls.call_deferred()
+	_dirty_floors[w[0]] = true
+	_dirty_outer = _dirty_outer or not InteriorGen.inside(plan, w[1] + w[2])
+	var lost := []
+	var f: int = w[0] + 1
+	if f >= floor_count():
+		return lost
+	var along := Vector2i(absi(w[2].y), absi(w[2].x))
+	for s in [-1, 0, 1]:
+		var c: Vector2i = w[1] + along * s
+		var kind := _wall_kind(f, c, w[2]) if InteriorGen.inside(plan, c) else ""
+		if kind == "":
+			continue
+		var held := false
+		for t in [-1, 0, 1]:
+			var below: Vector2i = c + along * t
+			if InteriorGen.inside(plan, below) and _wall_kind(f - 1, below, w[2]) != "":
+				held = true
+		if not held:
+			lost.append(_panel(f, c, w[2], kind, 0.0))
+	return lost
+
+
+## Rebuilds what broken panels changed: the ground floor's always-on
+## collision, the outer walls, and the visuals and collision of built floors.
+func _rebuild_walls() -> void:
+	if _dirty_outer:
+		for old in [_skel_outer, _outer]:
+			if old == null:
+				continue
+			_exterior_meshes = _exterior_meshes.filter(func(g): return is_instance_valid(g) and not old.is_ancestor_of(g))
+			var fresh := _outer_walls(_exterior)
+			if old == _skel_outer:
+				_skel_outer = fresh
+			else:
+				_outer = fresh
+			old.free()
+	for f in _dirty_floors:
+		if f == 0 and spec.get("skeleton", true):
+			var old := get_node_or_null("Collision0")
+			if old:
+				remove_child(old)
+				old.free()
+			_floor_collision(0, self, true)
+		if loaded and f < _floors.size() and _floors[f]:
+			_floors[f].free()
+			_stairs[f].free()
+			_build_floor(f)
+	_dirty_floors.clear()
+	_dirty_outer = false
+
+
+## Broken facade panels as holes per footprint edge: k -> [Vector4(from, to,
+## bottom, top)] along the edge from ring[k].
+func _holes() -> Dictionary:
+	var out := {}
+	for key in diff:
+		if not key.begins_with("w"):
+			continue
+		var w := _parse_key(key)
+		if InteriorGen.inside(plan, w[1] + w[2]):
+			continue
+		var mid := InteriorGen.edge_mid(plan, w[1], w[2])
+		var best := 0
+		var best_d := INF
+		for k in ring.size():
+			var q := Geometry2D.get_closest_point_to_segment(mid, ring[k], ring[(k + 1) % ring.size()])
+			if q.distance_to(mid) < best_d:
+				best_d = q.distance_to(mid)
+				best = k
+		var a := ring[best]
+		var t := (ring[(best + 1) % ring.size()] - a).normalized()
+		var g := (mid - a).dot(t)
+		var f: int = w[0]
+		if not out.has(best):
+			out[best] = []
+		out[best].append(Vector4(g - InteriorGen.CELL * 0.5, g + InteriorGen.CELL * 0.5, 0.0 if f == 0 else plan["levels"][f], plan["levels"][f + 1]))
+	return out
+
+
+## Outer wall boxes along edge k between `from` and `to` (meters from `a`
+## along `t`), full height except where holes cut through.
+func _strip(body: StaticBody3D, a: Vector2, t: Vector2, inward: Vector2, from: float, to: float, height: float, holes: Array) -> void:
+	var cuts := [from, to]
+	for h: Vector4 in holes:
+		for v in [h.x, h.y]:
+			if v > from and v < to:
+				cuts.append(v)
+	cuts.sort()
+	for i in cuts.size() - 1:
+		var u0: float = cuts[i]
+		var u1: float = cuts[i + 1]
+		if u1 - u0 < 0.02:
+			continue
+		var open := []
+		for h: Vector4 in holes:
+			if h.x <= u0 + 0.001 and h.y >= u1 - 0.001:
+				open.append(Vector2(h.z, h.w))
+		open.sort_custom(func(p, q): return p.x < q.x)
+		var y := 0.0
+		var spans := []
+		for o: Vector2 in open:
+			if o.x > y:
+				spans.append(Vector2(y, o.x))
+			y = maxf(y, o.y)
+		if y < height:
+			spans.append(Vector2(y, height))
+		var grow0 := 0.15 if is_equal_approx(u0, from) else 0.0
+		var grow1 := 0.15 if is_equal_approx(u1, to) else 0.0
+		var mid := a + t * ((u0 - grow0 + u1 + grow1) * 0.5) + inward * 0.15
+		for sp: Vector2 in spans:
+			if sp.y - sp.x > 0.05:
+				_shape(body, Vector3(mid.x, (sp.x + sp.y) * 0.5, mid.y), Vector3(u1 - u0 + grow0 + grow1, sp.y - sp.x, 0.3), _yaw(t))
+
+
+## A dark opening on the outside face with ragged facade-colored edges, so a
+## breach reads on the exterior the player sees from the street. Boxes are
+## axis-aligned in this frame, which fits rectangular footprints.
+func _hole_patch(boxes: Array, at: Vector2, t: Vector2, hole: Vector4) -> void:
+	var w := hole.y - hole.x - 0.1
+	var h := minf(hole.w, hole.z + 3.2) - hole.z - 0.1
+	var along := Vector2(absf(t.x), absf(t.y))
+	var across := Vector2(absf(t.y), absf(t.x))
+	var span := along * w + across * 0.08
+	boxes.append([Vector3(at.x, hole.z + h * 0.5 + 0.05, at.y), Vector3(span.x, h, span.y), _lin("1c1a18")])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3(at.x, hole.z, at.y))
+	var rim := _lin(spec.get("facade", "b8b0a2"))
+	for i in 7:
+		var u := rng.randf_range(-0.5, 0.5) * w
+		var y := hole.z + h + 0.05
+		if i % 3 != 0:
+			u = (w * 0.5 - 0.08) * (1.0 if i % 3 == 1 else -1.0)
+			y = hole.z + rng.randf_range(0.3, h)
+		var c := at + t * u - across * 0.03
+		var s := rng.randf_range(0.18, 0.4)
+		var sz := along * s + across * 0.12
+		boxes.append([Vector3(c.x, y, c.y), Vector3(sz.x, s, sz.y), rim])
+
+
+## Chunks on the floor either side of a broken panel.
+func _rubble(key: String, c: Vector2i, d: Vector2i, y0: float) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var outside := not InteriorGen.inside(plan, c + d)
+	var col := _lin(spec.get("facade", "b8b0a2") if outside else WALL_COLOR).darkened(0.15)
+	var mid := InteriorGen.edge_mid(plan, c, d)
+	var along := Vector2(absf(d.y), absf(d.x))
+	var out := []
+	for i in 6:
+		var p := mid + along * rng.randf_range(-0.6, 0.6) + Vector2(d) * rng.randf_range(0.15, 0.6) * (1.0 if i % 2 == 0 else -1.0)
+		var size := Vector3(rng.randf_range(0.15, 0.35), rng.randf_range(0.08, 0.2), rng.randf_range(0.15, 0.35))
+		out.append([Vector3(p.x, y0 + size.y * 0.5, p.y), size, col])
+	return out
