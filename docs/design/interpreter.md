@@ -397,4 +397,21 @@ Phase 0 as specified in section 9: freeze `ir.gd`, `ontology.gd`, `ops.gd`, `fau
 
 ## Implementation reconciliation
 
-Empty until implementation records accepted deviations.
+Track K recorded these deviations while building K1 and K2. Each was accepted by K, the owner of the frozen kernel files, and has a row in `docs/decisions.tsv`.
+
+| # | Change | Why |
+|---|---|---|
+| K-1 | `Store` gains reads beyond the frozen set: `exists kind_of origin_of eid_for edges edges_in edge_meta label tagged cat_is state_of pos_of distance within home_of now_min journal_since`, and statics `key_of cell_of made`. | Ops, Pred, Senses and the Linker all need them, and each is a pure read. `edge_meta` carries G2's `{src, since}` for `knows`. `journal_since(cursor)` is the cursor read Senses was promised. |
+| K-2 | Seeding writes outside `apply`: `seed_entity`, `seed_edge`, `place_at` and `forget_run`, called only by `Interp` and `StoreSeed`. Seeded rows are not journaled. | The baseline is rebuilt from the seed on every load, so it is not a change anyone perceives. `save_state` diffs against it. |
+| K-3 | `Overlay` is a deep snapshot of the store's rows and indices at creation, not copy-on-write. | Every read stays the plain `Store` read. Dry runs happen off the frame (intent submission, remedies). |
+| K-4 | `act` takes two optional args, `tags` and `text`, and its verb vocabulary is `Verbs.ROWS` plus `Ops.DEEDS` (12 deed verbs). A deed verb applies a `DEED` delta and emits `Events.deed`. | G5 needs a delta for deeds, and no other op carries tags. This keeps the op count at 21. |
+| K-5 | `Faults.DEFS` gains `bad_program` (every parse refusal) and `cancelled`. | `Program.parse` and `Interp.cancel` need codes. |
+| K-6 | `Program.parse` reads an optional `"$max"` step limit from the scope (default `Ops.MAX_AUTHORED`; model programs pass `Ops.MAX_COMPOSED`). Cash items in `trade` lists are bare ints. A Call is `{"macro", "args"}`. Handles may be `"@<eid>"`. | The parser cannot tell a model program from a macro otherwise. Ints and calls match the scaffold test's shapes. |
+| K-7 | `Macros` gains `has row ids build` and a per-save `learned` table that `Interp` saves. Macro rows may carry `defaults`. Seed rows added: `buy_offer` (the `missing_input` remedy) and the 12 deeds. | `build` returns the Fault that `instantiate` (frozen to return a Program) cannot. |
+| K-8 | `Interp` gains `run(id)` (live or one of the last 64 finished runs), `advance(budget)` and `ensure_seeded()`. `Interp.of()` seeds the store on first use. `StoreSeed` is new. | Callers need a run's state and fault after it ends. Tests step a detached interpreter. |
+| K-9 | `ask` always faults `no_consent` until `Consent.decide` lands (M3). | Calling the Consent stub would assert. |
+| K-10 | A fault named in the op's `crime_if` does not stop an embodied actor: the step runs and `Law.commit` records the crime. `dry_run` still reports the fault so the card can warn. | That is what `crime_if` means in the scaffold. |
+| K-11 | Bodies have no `at` row. A person counts as inside a place while within 6 m of it (`Store.PLACE_RADIUS`). Waits and commitments that read positions re-check every 30 and 60 frames as well as on dirty keys. | Positions are sensors on nodes. Movement makes no delta to wake on. |
+| K-12 | Until K3, a person's `qty.cash` mirrors `Humanoid.money` before a step reads it, and cash deltas write back to the body. | Phase 2 has to charge the player real money for a notebook without the K3 cutover. |
+| K-13 | Residents get a `member` edge to their home place. The first resident (by persist id) owns it. `home_of` reads ownership, then membership. Shop and diner places are owned by their keepers, Marta and Sal. | Apartments are shared, and the `owner` row holds one party. |
+| K-14 | R4 microbench: 1000 Pred evals take 3.5 to 4.1 ms, which passes the 5 ms gate. 1000 interpreter steps take 24 to 28 ms at load 3 to 4, which misses the 20 ms target. The test asserts under 40 ms and reports the number. | GDScript cost per step after removing per-call allocations. At 250 µs per frame this is about 10 steps per frame. Rerun on an idle machine. |
