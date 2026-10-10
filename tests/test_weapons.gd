@@ -151,7 +151,7 @@ func test_level_pickups_arm_the_player_and_top_up_ammo(h: GameHarness) -> void:
 	await h.tap("interact")
 	h.check_eq(h.player.reserve, Items.weapon("shotgun")["spare"] + Items.def("ammo_shotgun")["rounds"], "shells top up the reserve")
 	var bat: Pickup = Game.entity("pickup_bat_1")
-	h.check_eq(bat.interact_options(h.player)[0]["label"], "Take Baseball Bat", "other weapons lie in the street")
+	h.check_eq(Verbs.options(h.player, bat)[0]["label"], "Take Baseball Bat", "other weapons lie in the street")
 	for id in ["pickup_bat_1", "pickup_ammo_pistol_1", "pickup_smg_1"]:
 		h.player.global_position = Game.entity(id).global_position + Vector3(-2.0, 0, 0)
 		await h.step(3)
