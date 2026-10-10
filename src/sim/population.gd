@@ -14,7 +14,7 @@ const HAIR := ["1a1310", "3b2a1e", "8a6a3a", "b7a58a", "2a1d17", "d8d0c0"]
 ## resolve to a concrete place per resident ("home", "work", "shop" picks one
 ## of the places marked "food", or a named pool).
 const ARCHETYPES := {
-	"worker": [[0.0, "home", "home"], [7.5, "work", "work"], [12.0, "shop", "shop"], [12.6, "sit", "bench"], [13.2, "work", "work"],
+	"worker": [[0.0, "home", "home"], [7.5, "work", "work"], [12.0, "shop", "shop"], [12.9, "sit", "bench"], [13.3, "work", "work"],
 		[17.5, "stroll", "stroll"], [19.0, "shop", "shop"], [19.5, "home", "home"]],
 	"retiree": [[0.0, "home", "home"], [9.0, "stroll", "stroll"], [10.5, "shop", "shop"], [11.0, "sit", "bench"], [14.0, "stroll", "stroll"],
 		[17.0, "home", "home"]],

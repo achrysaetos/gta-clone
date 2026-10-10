@@ -418,7 +418,7 @@ func _on_body_entered(_other: Node) -> void:
 	hurt(dv * 2.2, null)
 	if dv >= BUMPER_DV or health < HEAVY_SMOKE_HEALTH:
 		lose_part("BumperFront" if (global_basis.inverse() * dv_vec).z < 0.0 else "BumperRear")
-	Sfx.play_at("crash", at, clampf(dv - 6.0, -10.0, 6.0))
+	Sfx.play("crash", at, clampf(dv - 6.0, -10.0, 6.0))
 	Fx.burst(at, Vector3.UP, Color(0.6, 0.6, 0.62), 10, dv * 0.5, 0.08, 0.7)
 	Events.noise.emit(at, 20.0 + dv * 2.0, "crash", driver)
 	if driver == Game.player:
@@ -455,7 +455,7 @@ func take_damage(amount: float, source: Node, at: Vector3, _dir: Vector3) -> voi
 	if source and owner_id != "" and owner_id != source.get("persist_id"):
 		Game.world.law.commit(source, "vandalism", at, owner_faction)
 	Fx.burst(at, Vector3.UP, Color(1, 0.8, 0.4), 6, 5.0, 0.04, 0.2)
-	Sfx.play_at("impact", at)
+	Sfx.play("impact", at)
 
 
 func save_state() -> Dictionary:
@@ -508,4 +508,4 @@ func interact(actor: Humanoid, action: String) -> void:
 		Game.world.law.commit(actor, "car_theft", global_position, owner_faction)
 		Game.world.factions.transfer(self, actor.persist_id)
 	actor.enter_vehicle(self)
-	Sfx.play_at("door", global_position)
+	Sfx.play("door", global_position)

@@ -147,6 +147,8 @@ func test_three_stars_brings_a_second_car_that_rams(h: GameHarness) -> void:
 	h.make_wanted(3)
 	await h.step(2)
 	h.check(_unit(1).mode == PoliceDriver.Mode.RESPOND and _unit(2).mode == PoliceDriver.Mode.RESPOND, "3 stars sends both units")
+	h.note("units entered at %s and %s" % [str(_unit(1).car.global_position), str(_unit(2).car.global_position)])
+	h.check(_unit(1).car.global_position.distance_to(_unit(2).car.global_position) > PoliceDriver.ENTRY_CLEARANCE, "at different entries")
 	var rammed := false
 	for i in 40 * 60:
 		await h.step()
@@ -155,7 +157,11 @@ func test_three_stars_brings_a_second_car_that_rams(h: GameHarness) -> void:
 				rammed = true
 		if rammed:
 			break
-	h.check(rammed, "a patrol car rams the suspect's car at 3 stars")
+	if not h.check(rammed, "a patrol car rams the suspect's car at 3 stars"):
+		for k in [1, 2]:
+			var u := _unit(k)
+			h.note("unit %d mode %d at %s v%.1f seated %s; officer %s state %d hp %.0f" % [k, u.mode, str(u.car.global_position), u.car.speed(), u.body.vehicle == u.car, str(u.body.global_position), u.brain().state, u.body.hp])
+		h.note("player car at %s health %.0f, player hp %.0f dead %s wanted %d" % [str(car.global_position), car.health, h.player.hp, h.player.dead, h.world.law.wanted])
 	await h.step(20)
 	await h.shot("police_04_ram")
 
@@ -182,3 +188,180 @@ func test_returning_unit_backs_out_of_a_standoff(h: GameHarness) -> void:
 			break
 	h.check_eq(p1.mode, PoliceDriver.Mode.PARKED, "the unit gets out of the standoff and parks")
 	h.check(turner.car.global_position.distance_to(Vector3(34.13, 0, 2.82)) > 10.0, "and the turning car drives on")
+
+
+## Backlog 4.6g: the measured deadlock. A van yielding to the siren on the
+## east road stopped in its lane; the patrol car stopped behind it, backed
+## off, came back, and shuttled there for 20 s.
+func test_responding_unit_gets_past_a_yielding_car(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	var van: TrafficDriver = Game.entity("npc_driver_2").get_node("Driver")
+	Game.entity("npc_guard").global_position = Vector3(140, 0.12, 140)
+	h.player.global_position = Vector3(6, 0.12, -1)
+	van.edge = van.graph.edge_index("west_entry>west_in")
+	van.next_edge = van.graph.edge_index("west_in>west_out")
+	van.car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(97.5, 0.3, -LevelMicro.LANE))
+	van.car.linear_velocity = Vector3.ZERO
+	h.make_wanted(2)
+	await h.step()
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(108.0, 0.5, -LevelMicro.LANE))
+	p1.car.linear_velocity = Vector3.LEFT * 6.0
+	var passed_at := -1.0
+	var in_lane_stop := 0.0
+	var t0 := Game.sim_time
+	for i in 12 * 60:
+		await h.step()
+		if van.car.speed() < 0.5 and absf(van.car.global_position.z + LevelMicro.LANE) < 1.0:
+			in_lane_stop += 1.0 / 60.0
+		if p1.car.global_position.x < van.car.global_position.x - 5.0:
+			passed_at = Game.sim_time - t0
+			break
+	h.note("van at %s v%.1f yielding %s; unit at %s mode %d; passed after %.1f s" % [str(van.car.global_position), van.car.speed(), van.yielding(), str(p1.car.global_position), p1.mode, passed_at])
+	h.check(passed_at > 0.0 and passed_at < 5.0, "the patrol car gets past the yielding van within 5 s")
+	h.check(in_lane_stop < 0.5, "the van does not stand in its lane (%.1f s stopped in lane)" % in_lane_stop)
+
+
+## Backlog 4.3.6: a car nobody drives, stalled in the lane, is passed in
+## the oncoming lane.
+func test_responding_unit_passes_a_stalled_car(h: GameHarness) -> void:
+	var p1 := _unit(1)
+	var stalled: Car = Game.entity("car_civ_1")
+	Game.entity("npc_guard").global_position = Vector3(140, 0.12, 140)
+	h.player.global_position = Vector3(6, 0.12, -1)
+	stalled.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(90.0, 0.5, -LevelMicro.LANE))
+	stalled.linear_velocity = Vector3.ZERO
+	h.make_wanted(2)
+	await h.step()
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), Vector3(108.0, 0.5, -LevelMicro.LANE))
+	p1.car.linear_velocity = Vector3.LEFT * 6.0
+	var passed_at := -1.0
+	var t0 := Game.sim_time
+	for i in 12 * 60:
+		await h.step()
+		if p1.car.global_position.x < stalled.global_position.x - 5.0:
+			passed_at = Game.sim_time - t0
+			break
+	h.note("stalled car at %s; unit at %s; passed after %.1f s" % [str(stalled.global_position), str(p1.car.global_position), passed_at])
+	h.check(passed_at > 0.0 and passed_at < 6.0, "the patrol car passes the stalled car within 6 s")
+	h.check(stalled.global_position.distance_to(Vector3(90.0, 0.0, -LevelMicro.LANE)) < 1.0, "without shoving it out of the way")
+
+
+func _junction_box() -> Rect2:
+	return Rect2(LevelMicro.CROSS_X.x, LevelMicro.ROAD_Z.x, LevelMicro.CROSS_X.y - LevelMicro.CROSS_X.x, LevelMicro.ROAD_Z.y - LevelMicro.ROAD_Z.x).grow(2.0)
+
+
+func _in_box(c: Car) -> bool:
+	return _junction_box().has_point(Vector2(c.global_position.x, c.global_position.z))
+
+
+## A northbound car 14 m from the stop line and a patrol car coming along the
+## main street from the west, timed to reach the intersection together.
+func _junction_race(h: GameHarness, mode: PoliceDriver.Mode) -> Array:
+	for n in h.tree.get_nodes_in_group("npc"):
+		if n.persist_id != "npc_driver_3" and not n.has_node("Police"):
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+			n.global_position = Vector3(-40, LevelMicro.CURB, -30)
+			if n.vehicle:
+				n.vehicle.process_mode = Node.PROCESS_MODE_DISABLED
+				n.vehicle.global_position = Vector3(-60 - n.get_index(), 0.5, 60)
+	var north: TrafficDriver = Game.entity("npc_driver_3").get_node("Driver")
+	north.edge = north.graph.edge_index("north_entry>north_in")
+	north.next_edge = north.graph.edge_index("north_in>north_out")
+	var s := north.graph.length(north.edge) - 14.0
+	north.car.global_transform = Transform3D(Basis.looking_at(Vector3.FORWARD), north.graph.point_at(north.edge, s) + Vector3.UP * 0.3)
+	north.car.linear_velocity = Vector3.FORWARD * TrafficDriver.CRUISE
+	var p1 := _unit(1)
+	p1._show(true)
+	p1.car.global_transform = Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(4.0, 0.5, LevelMicro.LANE))
+	p1.car.linear_velocity = Vector3.RIGHT * 12.0
+	p1._set_mode(mode)
+	return [north, p1]
+
+
+## Backlog 4.3.8: without a siren the patrol car waits its turn.
+func test_returning_unit_waits_for_a_held_junction(h: GameHarness) -> void:
+	var cars := _junction_race(h, PoliceDriver.Mode.RETURN)
+	var north: TrafficDriver = cars[0]
+	var p1: PoliceDriver = cars[1]
+	var shared := false
+	for i in 8 * 60:
+		await h.step()
+		shared = shared or _in_box(north.car) and _in_box(p1.car)
+	var holders := []
+	for d in h.tree.get_nodes_in_group("junction_user"):
+		holders.append("%s:%s@%s" % [d.body.persist_id, d.claim, str(d.car.global_position)])
+	h.note("unit v%.1f throttle %.2f hb %s; claims %s" % [p1.car.forward_speed(), p1.car.throttle, p1.car.handbrake, str(holders)])
+	h.check(not shared, "the returning unit never shares the intersection with the car that holds it")
+	h.check(north.car.global_position.z < -15.0, "the northbound car crossed (z %.1f)" % north.car.global_position.z)
+	h.check(p1.car.global_position.x > LevelMicro.CROSS_X.x, "and the unit went on after it (x %.1f)" % p1.car.global_position.x)
+
+
+## Backlog 4.3.8: with the siren on the patrol car takes the junction and
+## traffic waits for it.
+func test_siren_unit_takes_the_junction(h: GameHarness) -> void:
+	h.player.global_position = Vector3(70, 0.12, 7.5)
+	Game.entity("npc_guard").global_position = Vector3(140, 0.12, 140)
+	h.make_wanted(2)
+	var cars := _junction_race(h, PoliceDriver.Mode.RESPOND)
+	var north: TrafficDriver = cars[0]
+	var p1: PoliceDriver = cars[1]
+	var shared := false
+	var unit_first := false
+	for i in 6 * 60:
+		await h.step()
+		shared = shared or _in_box(north.car) and _in_box(p1.car)
+		if _in_box(p1.car) and not _in_box(north.car) and north.car.global_position.z > LevelMicro.ROAD_Z.y:
+			unit_first = true
+	h.check(unit_first, "the patrol car is in the intersection while the northbound car waits short of it")
+	h.check(not shared, "they never share the intersection")
+	h.check(p1.car.global_position.x > 45.0, "the patrol car crossed (x %.1f)" % p1.car.global_position.x)
+
+
+func _security_shots() -> Array:
+	var shots := []
+	Events.noise.connect(func(_at, _r, kind, src): if kind == "gunshot" and src is Humanoid and src.faction == "security": shots.append(src.persist_id))
+	return shots
+
+
+## Backlog 4.3.1: at 2 stars a stopped driver who has not fired is pulled
+## from the car and BUSTED, not shot.
+func test_two_stars_busts_a_stopped_driver(h: GameHarness) -> void:
+	var car := await _into_car(h)
+	var shots := _security_shots()
+	var busted := []
+	Events.player_busted.connect(func(): busted.append(Game.sim_time))
+	h.make_wanted(2)
+	var hp0 := h.player.hp
+	var car_hp0 := car.health
+	for i in 45 * 60:
+		await h.step()
+		if not busted.is_empty():
+			break
+	h.check(not busted.is_empty(), "the officer arrests the driver")
+	h.check(shots.is_empty(), "without firing a shot (%d shots)" % shots.size())
+	h.check(h.player.hp == hp0 and car.health == car_hp0, "nobody hurt the player or the car (hp %.0f, car %.0f)" % [h.player.hp, car.health])
+	await h.step(10)
+	await h.shot("police_05_busted")
+
+
+## A suspect who fires at 2 stars draws fire.
+func test_two_stars_suspect_who_fires_draws_fire(h: GameHarness) -> void:
+	var car := await _into_car(h)
+	var shots := _security_shots()
+	h.make_wanted(2)
+	var p1 := _unit(1)
+	for i in 40 * 60:
+		await h.step()
+		if p1.body.vehicle == null:
+			break
+	h.check(p1.body.vehicle == null, "the officer got out")
+	h.player.exit_vehicle()
+	h.player.global_position = car.exit_position()
+	await h.step(2)
+	h.aim_at(p1.body.global_position + Vector3(0, 6, 0))
+	await h.tap("fire")
+	for i in 4 * 60:
+		await h.step()
+		if not shots.is_empty():
+			break
+	h.check(not shots.is_empty(), "the officer shoots back")

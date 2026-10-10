@@ -132,3 +132,41 @@ func test_tires_skid_only_when_sliding(h: GameHarness) -> void:
 	for i in 240:
 		await h.step()
 	h.check(not skid[0].playing, "the skid stops once the car settles")
+
+
+func test_music_crossfades_with_the_day_and_the_heat(h: GameHarness) -> void:
+	var fade: float = Sfx.CUES["music_day"]["fade"]
+	await h.set_hour(13.0)
+	await h.seconds(fade + 0.5)
+	h.check_eq(Sfx.bed_gain("music_day"), 1.0, "day music at full by noon")
+	h.check(Sfx.bed("music_day").playing and str(Sfx.bed("music_day").bus) == "Music", "day music plays on the Music bus")
+	h.check(not Sfx.bed("music_chase").playing and not Sfx.bed("music_night").playing, "only one music bed at noon")
+	h.make_wanted(1)
+	await h.seconds(fade * 0.5)
+	var day := Sfx.bed_gain("music_day")
+	var chase := Sfx.bed_gain("music_chase")
+	h.check(day > 0.1 and day < 0.9 and chase > 0.1 and chase < 0.9, "day and chase overlap mid-fade (%.2f, %.2f)" % [day, chase])
+	h.check(Sfx.bed("music_day").playing and Sfx.bed("music_chase").playing, "both beds audible during the crossfade")
+	await h.seconds(fade * 0.5 + 0.5)
+	h.check_eq(Sfx.bed_gain("music_chase"), 1.0, "chase music takes over while wanted")
+	h.check(not Sfx.bed("music_day").playing, "day music stops once faded out")
+	h.world.law.clear()
+	await h.set_hour(23.0)
+	await h.seconds(fade + 0.5)
+	h.check_eq(Sfx.bed_gain("music_night"), 1.0, "night music once the heat is off after dark")
+	h.check(not Sfx.bed("music_chase").playing, "chase music stops when the case closes")
+
+
+func test_rain_bed_follows_the_wet_streets(h: GameHarness) -> void:
+	var weather: Weather = Game.entity("weather")
+	await h.step(2)
+	h.check(not Sfx.bed("rain").playing, "no rain sound on a dry day")
+	weather.raining = true
+	await h.seconds(1.0)
+	h.check(Sfx.bed("rain").playing and str(Sfx.bed("rain").bus) == "Ambience", "rain loop plays on the Ambience bus")
+	h.check(Sfx.bed("rain").stream.loop, "rain stream loops")
+	h.check(absf(Sfx.bed_gain("rain") - weather.wet) < 0.05 and weather.wet > 0.05, "rain swells with the soak (%.2f, wet %.2f)" % [Sfx.bed_gain("rain"), weather.wet])
+	weather.raining = false
+	weather.wet = 0.0
+	await h.step(2)
+	h.check(not Sfx.bed("rain").playing, "rain sound stops when the streets are dry")

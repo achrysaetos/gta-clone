@@ -35,7 +35,7 @@ func test_guard_can_shoot_a_player_sitting_in_a_car(h: GameHarness) -> void:
 	guard.global_position = car.global_transform * Vector3(-8.0, 0, 0)
 	guard.global_position.y = 0.15
 	guard.velocity = Vector3.ZERO
-	h.make_wanted(2)
+	h.make_wanted(3)
 	for i in 8 * 60:
 		await h.step()
 		if h.player.hp < h.player.max_hp:

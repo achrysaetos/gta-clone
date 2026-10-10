@@ -35,6 +35,14 @@ const STUCK_TIME := 1.2
 ## for us to move) also makes the driver back off.
 const BLOCKED_TIME := 3.0
 const REVERSE_TIME := 1.4
+## A slow or stopped car ahead is passed on the left: first by edging over
+## (a car pulled over to the curb), then in the oncoming lane (a stalled one).
+const PASS_OFFSETS := [1.2, 2 * LevelMicro.LANE]
+const PASS_SLOWER_THAN := 4.0
+## Sideways meters per meter driven while moving over.
+const SHIFT_SLOPE := 0.5
+## Junctions within this distance along the route are claimed (TrafficDriver.CLAIM_RANGE).
+const CLAIM_RANGE := 20.0
 ## The crew spots a suspect farther out than a guard on foot, over the roof
 ## of the car, and radios it in (Law.suspect_seen).
 const SPOT_RANGE := 45.0
@@ -70,6 +78,14 @@ var _blocked := false
 var _spot_t := 0.0
 var _seen := false
 var _search_target := Vector3.INF
+## Current sideways shift left of the route, for passing.
+var _shift := 0.0
+## The junction this unit holds, "" when none. Traffic reads it through the
+## "junction_user" group: with the siren on the unit takes the junction, and
+## without it waits until the junction is free, as traffic does.
+var claim := ""
+## junction id -> Rect2 (x, z) its lanes cover.
+var _junctions := {}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -79,14 +95,27 @@ func setup(p_graph: LaneGraph, p_car: Car, p_stars: int, p_slot: int) -> void:
 	stars = p_stars
 	_garage = GARAGE + Vector3(p_slot * 8.0, 0.0, 0.0)
 	_rng.seed = p_slot + 7919
+	for e in graph.edges:
+		if e["junction"] == "":
+			continue
+		for p: Vector3 in e["points"]:
+			var r := Rect2(p.x, p.z, 0.0, 0.0)
+			_junctions[e["junction"]] = _junctions[e["junction"]].expand(r.position) if _junctions.has(e["junction"]) else r
+	for j in _junctions:
+		_junctions[j] = _junctions[j].grow(1.5)
 
 
 func _ready() -> void:
 	body = get_parent()
+	add_to_group("junction_user")
 	_probe_shape.size = Vector3(2.0, 1.2, PROBE_STEP)
 	if persist_id != "":
 		Game.register(self)
 	_park.call_deferred()
+
+
+func driving() -> bool:
+	return body.vehicle == car and not body.dead and mode != Mode.PARKED
 
 
 func brain() -> NpcBrain:
@@ -167,6 +196,8 @@ func _show(v: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not driving():
+		claim = ""
 	if mode == Mode.PARKED or body.dead or car.disabled():
 		if body.vehicle == car and car.disabled():
 			body.exit_vehicle()
@@ -317,7 +348,12 @@ func _entry_for(target: Vector3) -> String:
 	return best
 
 
+## Free of vehicles. Other units are checked by position too: two units
+## deployed in the same frame do not see each other through the physics query.
 func _clear_at(p: Vector3) -> bool:
+	for u in get_tree().get_nodes_in_group("junction_user"):
+		if u != self and u is PoliceDriver and u.mode != Mode.PARKED and _flat(u.car.global_position - p).length() < ENTRY_CLEARANCE:
+			return false
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = ENTRY_CLEARANCE
@@ -395,10 +431,63 @@ func _follow_lanes(target: Vector3, delta: float, top: float, chase_speed := 0.0
 		want = lerpf(top, CORNER_SPEED, clampf(bend / 1.4, 0.0, 1.0))
 	var remaining := _cum[-1] - s
 	want = minf(want, sqrt(2.0 * 6.0 * maxf(remaining - STOP_GAP, 0.0)) + 4.0 + chase_speed)
-	var probe := _probe_limit(v, quarry)
+	var shift := _pass_shift(v, quarry)
+	_shift = move_toward(_shift, shift, v * delta * SHIFT_SLOPE)
+	var probe := _probe_limit(v, quarry, shift)
 	_blocked = probe < 0.3 and want > 1.0
-	_steer_to(ahead, v)
-	_throttle(minf(want, probe), v)
+	_steer_to(ahead + _left(s + look) * move_toward(_shift, shift, look * SHIFT_SLOPE), v)
+	_throttle(minf(want, minf(probe, _junction_limit(s))), v)
+
+
+## How far left of the route to drive: zero unless a slow car blocks the
+## lane, then the smallest shift that clears it.
+func _pass_shift(v: float, quarry: Node) -> float:
+	if is_inf(_probe_limit(v, quarry, 0.0)):
+		return 0.0
+	var blocker := _probe_hit
+	if not (blocker is Car and blocker.speed() < PASS_SLOWER_THAN):
+		return 0.0
+	for offset: float in [_shift] + PASS_OFFSETS:
+		if offset > 0.0 and is_inf(_probe_limit(v, quarry, offset)):
+			return offset
+	return _shift
+
+
+## Claims the junction the route enters next. With the siren on it is taken;
+## without, the car stops short of it until it is free. Returns the speed
+## that still stops short of a junction it may not enter.
+func _junction_limit(s: float) -> float:
+	var here := _junction_at(car.global_position)
+	var ahead := ""
+	var dist := 0.0
+	while dist < CLAIM_RANGE:
+		ahead = _junction_at(_point(s + 2.4 + dist))
+		if ahead != "":
+			break
+		dist += PROBE_STEP
+	if claim != "" and claim != here and claim != ahead:
+		claim = ""
+	if here != "" and claim != here:
+		claim = here
+	if ahead == "" or claim == ahead:
+		return INF
+	if car.siren or TrafficDriver.junction_free(get_tree(), ahead, self):
+		claim = ahead
+		return INF
+	return sqrt(2.0 * TrafficDriver.DECEL * maxf(dist - 1.0, 0.0))
+
+
+func _junction_at(p: Vector3) -> String:
+	for j in _junctions:
+		if _junctions[j].has_point(Vector2(p.x, p.z)):
+			return j
+	return ""
+
+
+func _left(at: float) -> Vector3:
+	var dir := _point(at + 1.0) - _point(at)
+	dir.y = 0.0
+	return Vector3.UP.cross(dir.normalized()) if dir.length() > 0.01 else Vector3.ZERO
 
 
 ## Straight at a point off the lanes. Brakes for anyone in the way other
@@ -460,8 +549,13 @@ func _people_limit(v: float, quarry: Node) -> float:
 	return INF
 
 
-## Speed that still stops short of another vehicle or a wall on the route.
-func _probe_limit(v: float, quarry: Node) -> float:
+## What the last _probe_limit call ran into.
+var _probe_hit: Object = null
+
+
+## Speed that still stops short of another vehicle or a wall on the route,
+## with the route moving over to `shift` meters left of it.
+func _probe_limit(v: float, quarry: Node, shift := 0.0) -> float:
 	var reach := 4.0 + v * v / 12.0
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _probe_shape
@@ -470,14 +564,17 @@ func _probe_limit(v: float, quarry: Node) -> float:
 	var space := car.get_world_3d().direct_space_state
 	var s := _project(car.global_position) + 2.4
 	var d := 0.0
+	_probe_hit = null
 	while d < reach:
-		var p := _point(s + d + PROBE_STEP / 2.0)
+		var p := _point(s + d + PROBE_STEP / 2.0) + _left(s + d) * move_toward(_shift, shift, (d + 2.4) * SHIFT_SLOPE)
 		var dir := _point(s + d + 1.0) - _point(s + d)
 		dir.y = 0.0
 		if dir.length() < 0.01:
 			break
 		q.transform = Transform3D(Basis.looking_at(dir.normalized()), p + Vector3.UP * 0.9)
-		if not space.intersect_shape(q, 1).is_empty():
+		var hits := space.intersect_shape(q, 1)
+		if not hits.is_empty():
+			_probe_hit = hits[0]["collider"]
 			return sqrt(2.0 * 6.0 * maxf(d - 2.0, 0.0))
 		d += PROBE_STEP
 	return INF

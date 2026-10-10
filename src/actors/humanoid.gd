@@ -193,7 +193,7 @@ func _separation() -> Vector3:
 func _on_footstep(strength: float) -> void:
 	var near_player := self == Game.player or (Game.player and global_position.distance_to(Game.player.global_position) < 14.0)
 	if near_player:
-		Sfx.play_at("step", global_position, lerpf(-22.0, -10.0, strength) + (2.0 if self == Game.player else 0.0))
+		Sfx.play("step", global_position, lerpf(-22.0, -10.0, strength) + (2.0 if self == Game.player else 0.0))
 
 
 var interact_radius := 1.6
@@ -221,7 +221,7 @@ func interact(actor: Humanoid, action: String) -> void:
 		found += (", " if found != "" else "") + Items.display_name(id)
 	money = 0
 	inventory.clear()
-	Sfx.play_at("pickup", global_position)
+	Sfx.play("pickup", global_position)
 	Events.toast.emit("Found " + found)
 
 
@@ -250,7 +250,7 @@ func fire_at(point: Vector3) -> Dictionary:
 	if ammo <= 0:
 		_cooldown = w["interval"] * 2.0
 		reload()
-		Sfx.play_at("click", global_position)
+		Sfx.play("click", global_position)
 		return {}
 	ammo -= 1
 	_cooldown = w["interval"]
@@ -269,7 +269,7 @@ func fire_at(point: Vector3) -> Dictionary:
 		if i == 0:
 			first = hit
 	Fx.muzzle(from, aim)
-	Sfx.play_at("gunshot", from, 2.0, w["pitch"])
+	Sfx.play("gunshot", from, 2.0, w["pitch"])
 	Events.noise.emit(from, w["noise"], "gunshot", self)
 	attacked.emit("gun")
 	if self == Game.player:
@@ -299,7 +299,7 @@ func _trace_pellet(from: Vector3, dir: Vector3, reach: float, blows: Dictionary)
 	var target: Object = hit.collider
 	Fx.impact(hit.position, hit.normal, surface_of(target))
 	if not target is Humanoid:
-		Sfx.play_at("impact", hit.position, -6.0)
+		Sfx.play("impact", hit.position, -6.0)
 	if target.has_method("take_damage"):
 		_book(blows, target, hit.position, dir)
 	var occupant := _occupant_in_line(target, hit.position, dir)
@@ -341,7 +341,7 @@ func swing() -> Humanoid:
 	dir = dir.normalized()
 	var at := target.global_position + Vector3.UP * 1.35
 	Fx.impact(at, -dir, "flesh")
-	Sfx.play_at("impact", at, -2.0, 1.4 if weapon == "fists" else 0.9)
+	Sfx.play("impact", at, -2.0, 1.4 if weapon == "fists" else 0.9)
 	target.take_damage(w["damage"], self, at, dir, w["harm"])
 	target.velocity += dir * w["knockback"]
 	Events.noise.emit(at, w["noise"], "scuffle", self)
@@ -443,7 +443,7 @@ func take_damage(amount: float, source: Node, at: Vector3, dir: Vector3, kind :=
 	hurt.emit(amount, dir, kind)
 	_stagger = STAGGER_TIME
 	velocity += Vector3(dir.x, 0, dir.z).normalized() * 2.5
-	Sfx.play_at("hurt", at, -4.0)
+	Sfx.play("hurt", at, -4.0)
 	if kind == "weapon":
 		Fx.blood(global_position, dir)
 	if self == Game.player:
@@ -488,7 +488,7 @@ func use_best_item() -> String:
 	var best: String = enough[0] if not enough.is_empty() else heals[-1]
 	inventory.erase(best)
 	heal(Items.def(best)["heal"])
-	Sfx.play_at("pickup", global_position, -4.0, 0.7)
+	Sfx.play("pickup", global_position, -4.0, 0.7)
 	return best
 
 

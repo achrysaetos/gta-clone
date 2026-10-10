@@ -27,6 +27,19 @@ const VIOLENT := ["discharge", "assault", "murder", "assault_officer", "arson", 
 ## A wanted NPC gives up when an officer chasing it gets this close.
 const SURRENDER_RANGE := 4.0
 const DETAIN_TIME := 6.0
+## Security shoots from this wanted level, or at a suspect it heard fire
+## within the last SHOT_MEMORY seconds; below it, it arrests.
+const LETHAL_STARS := 3
+## Walking pace, below Humanoid's WALK top speed so the walk clip plays near
+## its authored cadence (backlog 4.2c).
+const WALK_SPEED := 1.4
+const SHOT_MEMORY := 30.0
+## A blast this close knocks the body about: the brain lets go of it for
+## KNOCK_TIME. Anyone who heard it runs from the blast, not from whoever set
+## it off, for BLAST_FEAR seconds.
+const KNOCK_RANGE := CarFire.BLAST_RADIUS + 1.0
+const KNOCK_TIME := 0.6
+const BLAST_FEAR := 4.0
 
 ## reports: crime types this role phones in. flees: crime types that scare it.
 ## reports_on_own_faction: any crime against its own faction is reported.
@@ -85,6 +98,10 @@ var _rng := RandomNumberGenerator.new()
 var _grievances := {}
 ## Security: the suspect id of the case this officer is working.
 var _case := ""
+## Security: actor id -> sim time this officer last heard them fire.
+var _heard_fire := {}
+var _knocked_until := -INF
+var _blast_until := -INF
 
 
 func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array = [], p_places := {}, p_stroll: Array = [], p_crossings: Array = []) -> void:
@@ -105,7 +122,7 @@ func setup(p_role: String, p_routine: Array, seed_value: int, p_schedule: Array 
 func _ready() -> void:
 	body = get_parent()
 	_agent = NavigationAgent3D.new()
-	_agent.path_desired_distance = 0.6
+	_agent.path_desired_distance = 0.3
 	_agent.target_desired_distance = 0.7
 	_agent.radius = 0.35
 	# Re-path once pushed off the path (a detour around a car), not after 5 m.
@@ -150,6 +167,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if body.inside:
 		_tick_inside()
+		return
+	if Game.sim_time < _knocked_until:
+		body.move_dir = Vector3.ZERO
 		return
 	_perceive_t -= delta
 	if _perceive_t <= 0.0:
@@ -203,8 +223,9 @@ func _on_crime(crime: Dictionary) -> void:
 		_hold_against(crime["actor_id"], _grievance(crime))
 	if state in [State.SURRENDER, State.DETAINED]:
 		return
-	_threat = actor
-	_threat_pos = actor.global_position
+	if role == "guard" or Game.sim_time >= _blast_until:
+		_threat = actor
+		_threat_pos = actor.global_position
 	if role == "guard":
 		Events.crime_reported.emit(body, crime)
 		if state not in [State.PURSUE]:
@@ -236,6 +257,17 @@ func _grievance(crime: Dictionary) -> float:
 func _on_noise(at: Vector3, radius: float, kind: String, source: Node) -> void:
 	if state == State.DEAD or body.inside or source == body or body.global_position.distance_to(at) > radius:
 		return
+	if role == "guard" and kind == "gunshot" and source is Humanoid:
+		_heard_fire[source.persist_id] = Game.sim_time
+	if kind == "explosion":
+		if body.global_position.distance_to(at) < KNOCK_RANGE:
+			_knocked_until = Game.sim_time + KNOCK_TIME
+		if role != "guard" and body.vehicle == null and state not in [State.SURRENDER, State.DETAINED]:
+			_threat = null
+			_threat_pos = at
+			_blast_until = Game.sim_time + BLAST_FEAR
+			_enter(State.COWER if _cfg["cower"] else State.FLEE)
+			return
 	if kind in ["gunshot", "fire"] and role != "guard" and state in [State.ROUTINE, State.REPORT]:
 		_threat = source
 		_threat_pos = at
@@ -392,8 +424,10 @@ var _sched_row := -1
 ## The indoor place this NPC is in while body.inside.
 var _inside_place := ""
 var _strolling_instead := false
-## Set when hunger sends a resident to the shop outside its schedule.
+## The food place hunger sent this resident to outside its schedule.
 var _errand := ""
+## The food place this meal row goes to, picked when the row starts.
+var _meal := ""
 var _bought := false
 var _dwell := 0.0
 var _stroll_target := Vector3.ZERO
@@ -435,28 +469,58 @@ func _get_hungry(delta: float) -> void:
 	body.hunger = minf(body.hunger + HUNGER_PER_HOUR * delta / World.DAY_SECONDS * 24.0, 100.0)
 
 
-## The shopkeeper, if one is at work and willing to serve this body.
-func _open_vendor() -> Humanoid:
+## The vendor of a food place (its faction is named after the place), if at
+## work and willing to serve this body.
+func _open_vendor(place: String) -> Humanoid:
 	for v in get_tree().get_nodes_in_group("vendor"):
-		if not v.dead and v.get_node("Brain").state == State.ROUTINE and not Game.world.factions.is_hostile(v.faction, body.persist_id):
+		if v.faction == place and not v.dead and v.get_node("Brain").state == State.ROUTINE and not Game.world.factions.is_hostile(v.faction, body.persist_id):
 			return v
 	return null
+
+
+## Walking detour over the straight line, for estimating arrival times.
+const DETOUR := 1.4
+## Time spent at a food place: walk in, buy, eat (see the "shop" row).
+const MEAL_TIME := 6.0
+
+
+## The nearest food place this body can walk to and eat at within `seconds`;
+## with `open_only`, only places whose vendor would serve it. "" if none.
+func _meal_place(seconds: float, open_only: bool) -> String:
+	var best := ""
+	var best_d := INF
+	for id in places:
+		if not places[id].get("food", false) or open_only and _open_vendor(id) == null:
+			continue
+		var d: float = body.global_position.distance_to(places[id]["pos"])
+		if d < best_d:
+			best_d = d
+			best = id
+	if best_d * DETOUR / WALK_SPEED + MEAL_TIME > seconds:
+		return ""
+	return best
+
+
+## Seconds left in the schedule row in force.
+func _row_left(row: int) -> float:
+	var next: Dictionary = schedule[(row + 1) % schedule.size()]
+	return fposmod(next["at"] - Game.world.hour(), 24.0) / 24.0 * World.DAY_SECONDS
 
 
 func _food_price() -> int:
 	return FOOD.map(func(id): return Items.def(id)["price"]).min()
 
 
-## Buys and eats the cheapest food the shop sells, if open and affordable.
-func _buy_food() -> bool:
-	var v := _open_vendor()
+## Buys and eats the cheapest food sold at `place`, if open and affordable.
+func _buy_food(place: String) -> bool:
+	var v := _open_vendor(place)
 	var price := _food_price()
 	if v == null or body.money < price:
 		return false
 	body.money -= price
 	Game.world.economy.deposit(v.faction, price)
 	_eat()
-	Sfx.play_at("cash", body.global_position, -8.0)
+	Sfx.play("cash", body.global_position, -8.0)
 	return true
 
 
@@ -503,14 +567,22 @@ func _tick_schedule(delta: float) -> void:
 		_stroll_target = Vector3.ZERO
 		_strolling_instead = false
 		_bought = false
+		_meal = ""
 		body.sitting = false
 	var entry: Dictionary = schedule[row]
+	if entry["do"] == "shop" and _meal == "" and not _strolling_instead:
+		_meal = _meal_place(_row_left(row), false)
+		if _meal == "":
+			_go_stroll_instead(entry)
 	var can_eat: bool = body.money >= _food_price() or _cfg.get("shoplifts", false)
-	if _errand == "" and body.hunger > HUNGRY and entry["do"] in ["stroll", "sit"] and can_eat and _open_vendor() != null:
-		_errand = "shop"
-		body.sitting = false
-	if _errand == "shop":
-		entry = {"do": "shop", "place": "shop"}
+	if _errand == "" and body.hunger > HUNGRY and entry["do"] in ["stroll", "sit"] and can_eat:
+		_errand = _meal_place(INF, true)
+		if _errand != "":
+			body.sitting = false
+	if _errand != "":
+		entry = {"do": "shop", "place": _errand}
+	elif entry["do"] == "shop" and _meal != "":
+		entry = {"do": "shop", "place": _meal}
 	if _loot:
 		_tick_shoplift()
 		return
@@ -521,7 +593,7 @@ func _tick_schedule(delta: float) -> void:
 	var place: Dictionary = places[entry["place"]]
 	if body.sitting:
 		return
-	if not _go_to(place["pos"], Humanoid.Gait.WALK):
+	if not _go_to(place["pos"], Humanoid.Gait.WALK) and not _at_door(place):
 		return
 	match entry["do"]:
 		"home", "work":
@@ -541,7 +613,7 @@ func _tick_schedule(delta: float) -> void:
 			_dwell += delta
 			if _dwell > 2.0 and not _bought:
 				_bought = true
-				if not _buy_food() and _cfg.get("shoplifts", false) and body.hunger > HUNGRY and body.money < _food_price():
+				if not _buy_food(entry["place"]) and _cfg.get("shoplifts", false) and body.hunger > HUNGRY and body.money < _food_price():
 					_loot = _food_on_shelf()
 			if _dwell > 6.0:
 				_dwell = 0.0
@@ -549,6 +621,16 @@ func _tick_schedule(delta: float) -> void:
 					_errand = ""
 				else:
 					_go_stroll_instead(entry)
+
+
+## Close enough to an indoor place's door to step in: the stoop and jambs can
+## hold a walker short of the exact door point.
+const DOOR_REACH := 1.3
+
+
+func _at_door(place: Dictionary) -> bool:
+	var to: Vector3 = place["pos"] - body.global_position
+	return place.get("inside", false) and Vector2(to.x, to.z).length() < DOOR_REACH
 
 
 func _seats_taken(place: Dictionary) -> int:
@@ -671,7 +753,8 @@ func _tick_pursue(delta: float) -> void:
 	var last_known := law.last_known(_case) if law.has_case(_case) else _threat_pos
 	var target_pos: Vector3 = (suspect.vehicle.global_position if suspect.vehicle else suspect.global_position) if visible else last_known
 	var d := body.global_position.distance_to(target_pos)
-	var lethal: bool = law.stars(_case) >= 2
+	var stars := law.stars(_case)
+	var lethal: bool = stars >= LETHAL_STARS or Game.sim_time - _heard_fire.get(_case, -INF) < SHOT_MEMORY
 	if not visible:
 		body.aiming = false
 		if _go_to(target_pos, Humanoid.Gait.RUN):
@@ -698,7 +781,7 @@ func _tick_pursue(delta: float) -> void:
 	var held: bool = suspect.vehicle == null or suspect.vehicle.speed() < 1.5
 	if d > reach or not held:
 		_arrest_t = 0.0
-		_go_to(target_pos, Humanoid.Gait.SPRINT if lethal else Humanoid.Gait.RUN)
+		_go_to(target_pos, Humanoid.Gait.SPRINT if stars >= 2 else Humanoid.Gait.RUN)
 		return
 	body.move_dir = Vector3.ZERO
 	_face(target_pos)
@@ -762,7 +845,7 @@ func _crossing_waypoint(target: Vector3) -> Vector3:
 		if best == null:
 			continue
 		var near_line := absf(me[across] - best["at"]) < 1.0
-		if near_line and my_side != 0 and not Crossings.walk(best):
+		if near_line and my_side != 0 and (not Crossings.walk(best) or _car_on_band(best)):
 			return me
 		var p := me
 		if my_side == 0 or near_line:
@@ -773,6 +856,17 @@ func _crossing_waypoint(target: Vector3) -> Vector3:
 			p[along] = (road.y + 1.0) if my_side > 0 else (road.x - 1.0)
 		return p
 	return target
+
+
+## A car stands on the crossing's band (nose, middle or tail).
+func _car_on_band(c: Dictionary) -> bool:
+	for car: Car in get_tree().get_nodes_in_group("car"):
+		if not car.visible:
+			continue
+		for end in [-2.0, 0.0, 2.0]:
+			if Crossings.in_band(c, car.global_position + car.global_basis.z * end):
+				return true
+	return false
 
 
 func _side(v: float, road: Vector2) -> int:
@@ -813,7 +907,17 @@ func _go_to(target: Vector3, gait: Humanoid.Gait) -> bool:
 	next = _around_cars(next, target)
 	var dir := next - body.global_position
 	dir.y = 0
-	body.move_dir = dir.normalized()
+	body.move_dir = dir.normalized() * (WALK_SPEED / Humanoid.SPEED[gait] if gait == Humanoid.Gait.WALK and not _on_road() else 1.0)
+	return false
+
+
+## Walkers hurry over the road at full walking speed, so a crossing clears
+## within its walk phase.
+func _on_road() -> bool:
+	for c in crossings:
+		var along: float = body.global_position.z if c["axis"] == "z" else body.global_position.x
+		if along > c["road"].x and along < c["road"].y:
+			return true
 	return false
 
 
