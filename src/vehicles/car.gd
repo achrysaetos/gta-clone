@@ -26,6 +26,10 @@ const HEAVY_SMOKE_HEALTH := 30.0
 ## A hit with this speed change knocks off the bumper on that end.
 const BUMPER_DV := 10.0
 const BURNT := Color(0.07, 0.06, 0.055)
+## Body lean from weight transfer: radians per m/s^2 of acceleration (pitch
+## from braking and throttle, roll from cornering), capped, and how fast the
+## springs settle (1/s).
+const LEAN := {"pitch": 0.0045, "roll": 0.006, "max": 0.06, "rate": 7.0}
 
 @export var persist_id := ""
 @export var model := "sedan"
@@ -336,8 +340,20 @@ func _physics_process(delta: float) -> void:
 		else:
 			_skid.stop()
 	_mark(sliding)
+	_lean(delta)
 	_prev_velocity = linear_velocity
 	_update_look()
+
+
+func _lean(delta: float) -> void:
+	var accel := (linear_velocity - _prev_velocity) / delta
+	var cap: float = LEAN["max"]
+	var want := Vector3(
+		clampf(-global_basis.z.dot(accel) * LEAN["pitch"], -cap, cap), 0.0,
+		clampf(global_basis.x.dot(accel) * LEAN["roll"], -cap, cap))
+	if disabled():
+		want = Vector3.ZERO
+	_visual.rotation = _visual.rotation.lerp(want, 1.0 - exp(-delta * LEAN["rate"]))
 
 
 func _mark(sliding: bool) -> void:

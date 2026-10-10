@@ -179,3 +179,47 @@ func test_handbrake_turn_swings_the_tail(h: GameHarness) -> void:
 		h.check(draws < 600, "draw calls stay under 600 with the marks down (%d)" % draws)
 	await h.seconds(SkidMarks.HOLD + SkidMarks.FADE + 0.5)
 	h.check(marks.showing() == 0, "the marks fade away (%d left)" % marks.showing())
+
+
+## Full lock is narrower at speed, and the body pitches and rolls with the
+## load: nose up under throttle, nose down under the brakes, out of a turn.
+func test_steering_tightens_with_speed_and_the_body_leans(h: GameHarness) -> void:
+	_clear_main_street(h)
+	var car := await _enter_car(h)
+	if h.player.vehicle != car:
+		return
+	car.global_transform = Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-110, 0.45, LevelMicro.LANE))
+	car.linear_velocity = Vector3.ZERO
+	await h.step(10)
+	await h.hold("move_left", 0.6)
+	var lock_at_rest := absf(car.steering)
+	await h.step(30)
+	var squat := 0.0
+	h.press("move_forward")
+	for i in 150:
+		await h.step()
+		squat = maxf(squat, car._visual.rotation.x)
+	var v := car.forward_speed()
+	h.press("move_left")
+	var roll := 0.0
+	var lock_at_speed := 0.0
+	for i in 30:
+		await h.step()
+		roll = minf(roll, car._visual.rotation.z)
+		lock_at_speed = maxf(lock_at_speed, absf(car.steering))
+	h.release("move_left")
+	h.release("move_forward")
+	h.press("move_back")
+	var dive := 0.0
+	while car.forward_speed() > 1.0:
+		await h.step()
+		dive = minf(dive, car._visual.rotation.x)
+	h.release_all()
+	h.note("full lock %.2f rad at rest, %.2f rad at %.1f m/s; pitch +%.3f accelerating, %.3f braking; roll %.3f in a left turn" % [lock_at_rest, lock_at_speed, v, squat, dive, roll])
+	h.check(lock_at_rest > Car.MAX_STEER * 0.9, "full lock at rest (%.2f rad)" % lock_at_rest)
+	h.check(lock_at_speed < lock_at_rest * 0.6, "full lock at %.0f m/s is at most 60%% of it (%.2f rad)" % [v, lock_at_speed])
+	h.check(squat > 0.01, "the nose lifts under throttle (%.3f rad)" % squat)
+	h.check(dive < -0.02, "the nose dips under the brakes (%.3f rad)" % dive)
+	h.check(roll < -0.01, "the body rolls out of a left turn (%.3f rad)" % roll)
+	await h.seconds(1.0)
+	h.check(car._visual.rotation.length() < 0.01, "and settles at rest (%.3f rad)" % car._visual.rotation.length())
