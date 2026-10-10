@@ -13,7 +13,7 @@ func _vocab(name_: StringName) -> Array:
 		&"Ontology.EDGES": return Ontology.EDGES
 		&"Ontology.COMPONENTS": return Ontology.COMPONENTS.keys()
 		&"Ops.HOWS": return Ops.HOWS
-		&"Verbs.ROWS": return Verbs.ROWS.map(func(r): return StringName(r["id"]))
+		&"Verbs.ROWS": return Verbs.ROWS.map(func(r): return StringName(r["id"])) + Ops.DEEDS
 		&"Processes.ROWS": return Processes.ROWS.keys()
 	return []
 
@@ -159,6 +159,8 @@ func _ref_error(v: String, params: Dictionary, slots: Dictionary) -> String:
 func _arg_error(v: Variant, spec: Array, params: Dictionary, slots: Dictionary) -> String:
 	var opts: Dictionary = spec[1]
 	if opts.get("list", false):
+		if _is_ref(v) and String(v).begins_with("?"):
+			return _ref_error(String(v), params, slots)
 		if not v is Array:
 			return "expected a list"
 		for item in v:
