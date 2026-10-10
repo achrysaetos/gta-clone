@@ -137,3 +137,4 @@ ts	phase	decision	why	evidence	result
 2026-10-10T02:01Z	weapons	pistol keeps firing while fire is held (no semi-auto); SMG distinct by rate (0.075 s) and mag 30	five existing tests outside scope hold fire with the pistol (firefight, showcase, car_fire, review_regressions)	held 1 s: pistol 6 rounds, smg 12	done
 2026-10-10T02:01Z	weapons	shotgun pellets that hit one body add up to one blow (one take_damage, one stagger, knockback 5 m/s)	8 separate hits would play 8 hurt sounds and stack 8x2.5 m/s push	8 pellets x 12 = 96 at 1.5 m; 4 of 8 at 8 m	done
 2026-10-10T02:01Z	weapons	switch binding: number keys 1-5 select slot, X cycles; mouse wheel left to zoom	wheel is bound to zoom in iso_camera.gd and hud.gd, both out of scope	Game.ACTIONS weapon_1..5, weapon_next	done
+2026-10-10T02:08Z	weapons	unit finished: report docs/tracks/weapons.md	brief acceptance	test_weapons 7/7 headless and windowed; suite 126/127 (perf only, load 8); windowed draw calls 408	done
