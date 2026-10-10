@@ -196,3 +196,27 @@ func test_fire_reads_as_fire(h: GameHarness) -> void:
 	await h.seconds(1.5)
 	h.check(burning.all(func(e): return e.broken and not e.burning), "the fire burns out")
 	await h.shot("look_fire_burnt")
+
+
+func test_shopfronts_light_the_sidewalk_at_night(h: GameHarness) -> void:
+	var spills := h.world.get_tree().get_nodes_in_group("shop_light")
+	h.check(spills.size() >= 3, "every enterable shop throws light (%d)" % spills.size())
+	await h.set_hour(12.5)
+	await h.step(2)
+	h.check(spills.all(func(l): return l.light_energy == 0.0), "shop light is off by day")
+	await h.set_hour(21.5)
+	await h.step(2)
+	h.check(spills.all(func(l): return l.light_energy > 1.0), "shop light is on at night")
+	for l: OmniLight3D in spills:
+		var shop: Node3D = l.get_parent()
+		var out := (l.global_position - shop.global_position)
+		var front := shop.global_basis * Vector3.FORWARD
+		var inside: bool = shop.get_node("Cutaway").interior.has_point(l.global_position)
+		h.check(out.dot(front) > 0.0 and not inside, "%s light stands on the sidewalk in front" % shop.name)
+	if h.windowed():
+		var diner: Node3D = h.world.find_child("Diner", true, false)
+		h.player.global_position = diner.global_position + diner.global_basis * Vector3(3, 0.15, -9)
+		h.world.camera.zoom = 22.0
+		h.world.camera.snap()
+		await h.seconds(0.5)
+		await h.shot("look_shopfront_night")

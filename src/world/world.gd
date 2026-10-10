@@ -20,6 +20,8 @@ const GRADE := [
 ## Overcast grade blended in by weather wetness.
 const OVERCAST := {"top": Color("6a7380"), "horizon": Color("8c9096"), "fog": Color("7c8088")}
 const SATURATION := 1.08
+## Energy of the light a lit shopfront throws on the sidewalk at full night.
+const SHOP_SPILL := 2.2
 ## What full rain does to the light: sun energy and shadow opacity scale, sky
 ## ambient scale (the cloud light replaces the sun), grade saturation, and how
 ## far the sky and fog move toward OVERCAST.
@@ -217,6 +219,8 @@ func _process(_delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("night_glow", night_glow)
 	for l in get_tree().get_nodes_in_group("street_light"):
 		l.get_node("Light").light_energy = 2.6 if night else 0.0
+	for l: OmniLight3D in get_tree().get_nodes_in_group("shop_light"):
+		l.light_energy = SHOP_SPILL * night_glow
 	_update_occluders()
 	if _outcome_t >= 0.0:
 		_outcome_t -= _delta
