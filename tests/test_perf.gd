@@ -37,3 +37,35 @@ func test_frame_budget_while_driving(h: GameHarness) -> void:
 	if not headless:
 		h.check(draw_calls.max() < 1000, "draw calls %d within the 1000 gate" % draw_calls.max())
 		h.check(vmem < 1024.0, "video memory %.0f MB within 1 GB" % vmem)
+
+
+## Every resident and pedestrian gathered within 12 m of the player, with
+## gossip to pass on: the crowd shape that made separation and gossip O(N^2).
+func test_a_packed_crowd_stays_inside_the_frame_budget(h: GameHarness) -> void:
+	await h.set_hour(13.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var base := Vector3(-3.0, 0.15, 7.5)
+	h.player.global_position = base + Vector3(0, 0, 14)
+	var crowd := 0
+	for n in h.tree.get_nodes_in_group("npc"):
+		var b: NpcBrain = n.get_node_or_null("Brain")
+		if b == null or n.dead or n.inside or n.vehicle or b.role not in ["resident", "pedestrian"]:
+			continue
+		n.global_position = base + Vector3(rng.randf_range(-12, 12), 0, rng.randf_range(-6, 6))
+		n.velocity = Vector3.ZERO
+		b.remember("saw_assault", "npc_ped_9", base, 1.0)
+		crowd += 1
+	await h.step(30)
+	var samples: Array[float] = []
+	for i in 240:
+		var f0 := Time.get_ticks_usec()
+		await h.step()
+		samples.append((Time.get_ticks_usec() - f0) / 1000.0)
+	samples.sort()
+	var p50 := samples[samples.size() / 2]
+	var p95 := samples[int(samples.size() * 0.95)]
+	h.note("crowd of %d: frame ms p50=%.2f p95=%.2f max=%.2f" % [crowd, p50, p95, samples[-1]])
+	h.check(crowd >= 15, "at least 15 people in the crowd (got %d)" % crowd)
+	if DisplayServer.get_name() == "headless":
+		h.check(p95 < 4.0, "p95 frame %.2f ms within 4.0 ms" % p95)
