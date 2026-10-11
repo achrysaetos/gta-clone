@@ -74,6 +74,24 @@ func test_the_card_says_it_is_working_while_the_model_writes(h: GameHarness) -> 
 	h.check(pc.plan_card != null and pc.plan_card.lines()[0] == "Doing", "and the card says so")
 
 
+func test_talking_clears_a_card_that_waits_on_nothing(h: GameHarness) -> void:
+	var it := IntentKit.stage(IntentKit.scripted())
+	var marta: Humanoid = Game.entity("npc_shopkeeper")
+	DialogueScenes.freeze(marta)
+	await DialogueScenes.stand_by(h, marta)
+	await _say(h, "tell Marta that the diner is closing")
+	var pc := _pc(h)
+	h.check(await IntentKit.until(h, func(): return not it.submitted.is_empty()), "the rumor ran")
+	h.check(pc.plan_card != null, "its card is up")
+	await DialogueScenes.stand_by(h, marta)
+	await h.tap("talk")
+	await h.step(2)
+	h.check(Talk.box != null, "T opened a conversation")
+	h.check(pc.plan_card == null, "and the card left the chat box's place (%s)" % (str([pc.plan_card.outcome.needs_confirm, pc.plan_card.busy, pc.plan_card.lines()]) if pc.plan_card else ""))
+	if Talk.box:
+		Talk.close()
+
+
 func test_a_lexicon_hit_runs_at_once(h: GameHarness) -> void:
 	var it := IntentKit.stage(IntentKit.scripted())
 	await h.seconds(0.5)

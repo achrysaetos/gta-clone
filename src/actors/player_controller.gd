@@ -93,6 +93,12 @@ func _on_chosen(pick: int) -> void:
 		card.refresh()
 
 
+## Drops a card that waits on nothing; a conversation's box takes its place.
+func clear_card() -> void:
+	if plan_card != null and not plan_card.outcome.needs_confirm and not plan_card.busy:
+		_close_card()
+
+
 func _close_card() -> void:
 	if is_instance_valid(plan_card):
 		plan_card.queue_free()
